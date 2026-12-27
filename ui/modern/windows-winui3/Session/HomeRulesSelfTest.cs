@@ -1,6 +1,6 @@
 // The checks of the rules of the title bar and of the Home page that need no UI: the tip rotation and its setting, the text
-// of the validation report, the "Opened ..." words, the route of Save and the question of New. Called by Settings.SelfTest;
-// each failing check is added to the list as a sentence.
+// of the validation report, the "Opened ..." words, the route of Save, the busy notice of a command and the question of New. Called by
+// Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype;
@@ -16,6 +16,7 @@ internal static class HomeRulesSelfTest
         CheckReportText(failures);
         CheckRelativeTime(failures);
         CheckSaveRoute(failures);
+        CheckBusyText(failures);
         CheckNewPrompt(failures);
         CheckTitleBarInset(failures);
     }
@@ -150,6 +151,49 @@ internal static class HomeRulesSelfTest
         Expect(failures, ProjectCommands.SaveFallbackReason(true, false, true, true, false) == null &&
                          ProjectCommands.SaveFallbackReason(true, false, false, false, false) == null,
             "save: no fallback reason when Save writes the file, or when a new project asks for its file");
+    }
+
+    // A command that comes while another one runs names both: the running command, then the requested one. An idle
+    // project gives no busy notice.
+    private static void CheckBusyText(List<string> failures)
+    {
+        var rows = new (ProjectCommand Running, ProjectCommand Requested, string Notice)[]
+        {
+            (ProjectCommand.New, ProjectCommand.Save, "New is running: wait for it to finish, then save again."),
+            (ProjectCommand.Open, ProjectCommand.Save, "Open is running: wait for it to finish, then save again."),
+            (ProjectCommand.Save, ProjectCommand.Save, "Save is running: wait for it to finish, then save again."),
+            (ProjectCommand.SaveAs, ProjectCommand.Save, "Save as is running: wait for it to finish, then save again."),
+            (ProjectCommand.Export, ProjectCommand.Save, "Export is running: wait for it to finish, then save again."),
+            (ProjectCommand.New, ProjectCommand.SaveAs, "New is running: wait for it to finish, then save as again."),
+            (ProjectCommand.Open, ProjectCommand.SaveAs, "Open is running: wait for it to finish, then save as again."),
+            (ProjectCommand.Save, ProjectCommand.SaveAs, "Save is running: wait for it to finish, then save as again."),
+            (ProjectCommand.SaveAs, ProjectCommand.SaveAs, "Save as is running: wait for it to finish, then save as again."),
+            (ProjectCommand.Export, ProjectCommand.SaveAs, "Export is running: wait for it to finish, then save as again."),
+            (ProjectCommand.New, ProjectCommand.Export, "New is running: wait for it to finish, then export again."),
+            (ProjectCommand.Open, ProjectCommand.Export, "Open is running: wait for it to finish, then export again."),
+            (ProjectCommand.Save, ProjectCommand.Export, "Save is running: wait for it to finish, then export again."),
+            (ProjectCommand.SaveAs, ProjectCommand.Export, "Save as is running: wait for it to finish, then export again."),
+            (ProjectCommand.Export, ProjectCommand.Export, "Export is running: wait for it to finish, then export again."),
+            (ProjectCommand.New, ProjectCommand.New, "New is running: wait for it to finish, then new again."),
+            (ProjectCommand.Open, ProjectCommand.New, "Open is running: wait for it to finish, then new again."),
+            (ProjectCommand.Save, ProjectCommand.New, "Save is running: wait for it to finish, then new again."),
+            (ProjectCommand.SaveAs, ProjectCommand.New, "Save as is running: wait for it to finish, then new again."),
+            (ProjectCommand.Export, ProjectCommand.New, "Export is running: wait for it to finish, then new again."),
+            (ProjectCommand.New, ProjectCommand.Open, "New is running: wait for it to finish, then open again."),
+            (ProjectCommand.Open, ProjectCommand.Open, "Open is running: wait for it to finish, then open again."),
+            (ProjectCommand.Save, ProjectCommand.Open, "Save is running: wait for it to finish, then open again."),
+            (ProjectCommand.SaveAs, ProjectCommand.Open, "Save as is running: wait for it to finish, then open again."),
+            (ProjectCommand.Export, ProjectCommand.Open, "Export is running: wait for it to finish, then open again."),
+        };
+        foreach (var (running, requested, notice) in rows)
+            Expect(failures, ProjectCommands.BusyText(running, requested) == notice,
+                   "busy: " + requested + " while " + running + " runs must name the running command");
+        Expect(failures, ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.New) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Open) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Save) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.SaveAs) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Export) == null,
+               "busy: an idle new, open, save, save as or export must give no busy notice");
     }
 
     private static void Expect(List<string> failures, bool passed, string check)

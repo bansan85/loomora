@@ -1,7 +1,6 @@
-// The Data sub-tab of the String editor (contracts/ui.md section 4): the name, the support, the fixed nail set, the anchored nail
-// set of the image, the image, the image position and size, and the spools. The String takes one nail source: a fixed nail set
-// of its support, or an anchored set of its image. The exclusive rule (spec FR-020) comes from JobsEntry.NailSourcesOf: a support
-// with fixed nail sets and an image with anchored sets are never chosen together, and the disabled item gives its reason.
+// The Data sub-tab of the String editor (contracts/ui.md section 4): the name, the support, the fixed nail set, the image, the
+// anchored nail set of the image, the placement and the spools. The String takes one nail source, chosen with StringNailRules:
+// exactly one side is a set, and the other side reads No nails.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -9,7 +8,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -17,24 +15,49 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class StringPage
 {
-    private const string SupportFixedReason = "This support has fixed nails. The image has anchored nails.";
-    internal const string ImageAnchoredReason = "This image has anchored nails. The support has fixed nails.";
-    internal const string NoFixedSetReason = "This support has no fixed nail set.";
-    // The placeholder of the fixed nail set dropdown when no reason applies.
-    private const string FixedSetPlaceholder = "No fixed nail set";
+    // The Tag of the No nails item of a nail dropdown. A set item is tagged with its set id.
+    private const string NoNailsTag = "no-nails";
+    // The text of the No nails item of a nail dropdown.
+    private const string NoNailsText = "No nails";
 
     // The spools the String takes, in the order the core stores them (Spools is at least one for a computation).
     private IReadOnlyList<uint> _spools = Array.Empty<uint>();
 
-    // True when the support has fixed nail sets (the core's rule, NailSourcesOf).
-    private bool SupportHasFixed(uint? support) =>
-        support is uint id && _sources.Frames.TryGetValue(id, out FrameSource? source) && source.Fixed;
+    // The nail choice of the String, as the dropdowns show it.
+    private NailChoice CurrentNailChoice() => new NailChoice(_fixedSetId, _anchoredSetId);
 
-    // True when the image has anchored rules (the core's rule, NailSourcesOf).
-    private bool ImageIsAnchored(uint? image) =>
-        image is uint id && _sources.Images.TryGetValue(id, out ImageSource? source) && source.Anchored;
+    // The sets the chosen support and image offer, and whether the image is a solid shape image.
+    private NailFacts CurrentNailFacts() => new NailFacts(FixedSetsOfSupport().Select(set => (uint)set.Id).ToList(),
+        AnchoredSetsOfImage(_imageId).Select(set => set.Id).ToList(), SolidImage);
 
-    // Fills the support dropdown. A support with fixed nails is disabled while the chosen image has anchored rules.
+    // The reason the nail source is not valid, null when it is valid.
+    private string? NailProblem() => StringNailRules.RefusalOf(CurrentNailFacts(), CurrentNailChoice());
+
+    // The reason the nail source blocks a save, null when it does not. A solid shape image always takes the rule. Any other String
+    // is incomplete until its support and its image are chosen: Start names the missing item first, and the save keeps it.
+    private string? SaveNailProblem() => (_supportId != null && _imageId != null) || SolidImage ? NailProblem() : null;
+
+    // Shows the reason the nail source cannot be saved under the nail dropdowns, collapsed when there is none.
+    private void ShowNailProblem()
+    {
+        string? problem = SaveNailProblem();
+        NailProblemText.Text = problem ?? string.Empty;
+        NailProblemText.Visibility = VisibleIf(problem != null);
+    }
+
+    // Saves the String through the nail rule. A refused nail source is shown with its reason, and nothing is saved.
+    private async Task<bool> SaveWithNailRuleAsync()
+    {
+        string? problem = SaveNailProblem();
+        if (problem != null)
+        {
+            ShowRefusal(SaveFailed(problem));
+            return false;
+        }
+        return await SaveAsync();
+    }
+
+    // Fills the support dropdown with the supports of the project, the chosen one selected.
     private void ShowSupportBox()
     {
         Quietly(() =>
@@ -42,9 +65,7 @@ public sealed partial class StringPage
             SupportBox.Items.Clear();
             foreach (SupportItem support in _supports)
             {
-                bool blocked = ImageIsAnchored(_imageId) && SupportHasFixed(support.Id);
-                var item = new ComboBoxItem { Content = support.Name, Tag = support.Id, IsEnabled = !blocked };
-                AutomationProperties.SetHelpText(item, blocked ? SupportFixedReason : string.Empty);
+                var item = new ComboBoxItem { Content = support.Name, Tag = support.Id };
                 SupportBox.Items.Add(item);
                 if (support.Id == _supportId)
                     SupportBox.SelectedItem = item;
@@ -58,7 +79,7 @@ public sealed partial class StringPage
     private static string ImageChoiceText(ImageItem image) =>
         image.TypeName.Length == 0 ? image.Name : image.Name + ", " + image.TypeName;
 
-    // Fills the image dropdown. An image with anchored rules is disabled while the chosen support has fixed nail sets.
+    // Fills the image dropdown with the images of the project, the chosen one selected.
     private void ShowImageBox()
     {
         Quietly(() =>
@@ -66,9 +87,7 @@ public sealed partial class StringPage
             ImageBox.Items.Clear();
             foreach (ImageItem image in _images)
             {
-                bool blocked = SupportHasFixed(_supportId) && ImageIsAnchored(image.Id);
-                var item = new ComboBoxItem { Content = ImageChoiceText(image), Tag = image.Id, IsEnabled = !blocked };
-                AutomationProperties.SetHelpText(item, blocked ? ImageAnchoredReason : string.Empty);
+                var item = new ComboBoxItem { Content = ImageChoiceText(image), Tag = image.Id };
                 ImageBox.Items.Add(item);
                 if (image.Id == _imageId)
                     ImageBox.SelectedItem = item;
@@ -78,71 +97,72 @@ public sealed partial class StringPage
         });
     }
 
-    // Fills the fixed nail set dropdown with the sets of the support, the chosen one selected. Its placeholder shows the reason
-    // of FixedSetReason. Its enabled state comes from FixedSetDisabledReason, applied with the other controls.
+    // Fills the fixed nail set dropdown: No nails, then the sets of the support, the chosen one selected. Its placeholder shows the
+    // reason of FixedSetReason. Its enabled state comes from FixedSetDisabledReason, applied by ApplyEditableState.
     private void ShowFixedSetBox()
     {
+        NailFacts facts = CurrentNailFacts();
         IReadOnlyList<FixedSetSummary> sets = FixedSetsOfSupport();
+        int selected = StringNailRules.FixedShowsNoNails(facts, CurrentNailChoice()) ? 0 : -1;
         Quietly(() =>
         {
             FixedSetBox.Items.Clear();
-            foreach (FixedSetSummary set in sets)
+            FixedSetBox.Items.Add(new ComboBoxItem
             {
-                var item = new ComboBoxItem { Content = set.Name, Tag = set.Id };
-                FixedSetBox.Items.Add(item);
-                if (set.Id == _fixedSetId)
-                    FixedSetBox.SelectedItem = item;
+                Content = NoNailsText, Tag = NoNailsTag, IsEnabled = StringNailRules.FixedNoNailsEnabled(facts),
+            });
+            for (int i = 0; i < sets.Count; i++)
+            {
+                FixedSetSummary set = sets[i];
+                FixedSetBox.Items.Add(new ComboBoxItem { Content = set.Name, Tag = set.Id });
+                if (_fixedSetId == (uint)set.Id)
+                    selected = i + 1;
             }
+            FixedSetBox.SelectedIndex = selected;
         });
-        FixedSetBox.PlaceholderText = FixedSetReason() ?? FixedSetPlaceholder;
+        FixedSetBox.PlaceholderText = FixedSetReason() ?? StringNailRules.FixedNeededReason;
         ApplyEditableState();
     }
 
     private IReadOnlyList<FixedSetSummary> FixedSetsOfSupport() =>
         _supportId is uint support ? Fixed.FixedSetsOf((int)support) : Array.Empty<FixedSetSummary>();
 
-    // The reason of the fixed nail set dropdown (contracts/ui.md section 4, FR-020): the support has no fixed nail set, or the
-    // image has anchored rules. Null when the dropdown lists sets to choose from.
-    private string? FixedSetReason() => FixedSetReasonOf(FixedSetsOfSupport().Count > 0, ImageIsAnchored(_imageId));
+    // The reason the fixed nail set dropdown has no set to list: the support has none, or the image is solid. Null when it lists
+    // sets to choose from.
+    private string? FixedSetReason()
+    {
+        NailFacts facts = CurrentNailFacts();
+        if (facts.Solid)
+            return StringNailRules.SolidFixedReason;
+        return StringNailRules.FixedBoxEnabled(facts) ? null : StringNailRules.NoFixedSetReason;
+    }
 
-    // The reason the fixed nail set dropdown is disabled. Only the anchored rules of the image disable it, because the core
-    // refuses a String with both nail sources. Null when the dropdown can be chosen, with or without a set.
-    private string? FixedSetDisabledReason() => FixedSetBoxEnabled(ImageIsAnchored(_imageId)) ? null : FixedSetReason();
+    // The reason the fixed nail set dropdown is disabled. It is the reason of FixedSetReason.
+    private string? FixedSetDisabledReason() => FixedSetReason();
 
-    // The fixed nail set dropdown is enabled unless the image has anchored nails.
-    internal static bool FixedSetBoxEnabled(bool imageAnchored) => !imageAnchored;
-
-    // The reason of the fixed nail set dropdown: the support has no set, else the image has anchored nails. With no set, the
-    // reason is the missing set, even when the image has anchored nails. Null when the support has sets and the image has no
-    // anchored nails.
-    internal static string? FixedSetReasonOf(bool supportHasSets, bool imageAnchored) =>
-        !supportHasSets ? NoFixedSetReason : imageAnchored ? ImageAnchoredReason : null;
-
-    // A support change clears the fixed nail set, and the new support selects its set when it has exactly one.
+    // A support change chooses the nail source the new support gives (StringNailRules.AfterSupportChange).
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || SupportBox.SelectedItem is not ComboBoxItem { Tag: uint id })
             return;
         _supportId = id;
-        _fixedSetId = FixedSetOf(id);
-        // A support with fixed nail sets takes no anchored set (the core refuses both).
-        if (FixedSetsOfSupport().Count > 0)
-            _anchoredSetId = null;
+        SetNailChoice(StringNailRules.AfterSupportChange(CurrentNailFacts(), CurrentNailChoice()));
         ShowFixedSetBox();
-        ShowImageBox();
+        ShowAnchoredSetBox();
+        ShowParameterControls();
         RangeChanged();
     }
 
+    // An image change chooses the nail source the new image gives (StringNailRules.AfterImageChange).
     private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || ImageBox.SelectedItem is not ComboBoxItem { Tag: uint id })
             return;
         _imageId = id;
-        _anchoredSetId = AnchoredSetOfImage(id);
         _geometry = JobsEntry.ImageGeometryOf(Session, id);
         _adjustments = JobsEntry.ImageAdjustmentsOf(Session, id);
         _canvas = null;
-        ShowSupportBox();
+        SetNailChoice(StringNailRules.AfterImageChange(CurrentNailFacts(), CurrentNailChoice()));
         ShowFixedSetBox();
         ShowAnchoredSetBox();
         ShowParameterControls();
@@ -151,30 +171,43 @@ public sealed partial class StringPage
 
     private void FixedSetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || FixedSetBox.SelectedItem is not ComboBoxItem { Tag: int set })
+        if (_loading || FixedSetBox.SelectedItem is not ComboBoxItem item)
             return;
-        SetNailChoice(AfterLayoutChoice((uint)set));
+        NailChoice next = item.Tag is int set
+            ? StringNailRules.AfterFixedSet((uint)set)
+            : StringNailRules.AfterFixedNoNails(CurrentNailFacts());
+        SetNailChoice(next);
+        // The fixed dropdown raised this event and keeps its items: rebuilding it inside its own SelectionChanged crashes XAML.
+        // Its items depend on the support and the image only, and its selection is the one just chosen.
+        ShowAnchoredSetBox();
+        ShowParameterControls();
         RangeChanged();
     }
 
-    // Fills the anchored nail set dropdown with the sets of the chosen image, the chosen one selected. The dropdown is shown only
-    // when the image has sets. Its enabled state and reason come from AnchoredSetReason, applied with the other controls.
+    // Fills the anchored nail set dropdown: No nails, then the sets of the chosen image, the chosen one selected. The dropdown is
+    // always shown. Its placeholder shows the reason of AnchoredSetReason, and its enabled state comes from ApplyEditableState.
     private void ShowAnchoredSetBox()
     {
+        NailFacts facts = CurrentNailFacts();
         IReadOnlyList<AnchoredSet> sets = AnchoredSetsOfImage(_imageId);
+        int selected = StringNailRules.AnchoredShowsNoNails(facts, CurrentNailChoice()) ? 0 : -1;
         Quietly(() =>
         {
             AnchoredSetBox.Items.Clear();
-            foreach (AnchoredSet set in sets)
+            AnchoredSetBox.Items.Add(new ComboBoxItem
             {
-                var item = new ComboBoxItem { Content = set.Name, Tag = set.Id };
-                AnchoredSetBox.Items.Add(item);
-                if (set.Id == _anchoredSetId)
-                    AnchoredSetBox.SelectedItem = item;
+                Content = NoNailsText, Tag = NoNailsTag, IsEnabled = StringNailRules.AnchoredNoNailsEnabled(facts),
+            });
+            for (int i = 0; i < sets.Count; i++)
+            {
+                AnchoredSet set = sets[i];
+                AnchoredSetBox.Items.Add(new ComboBoxItem { Content = set.Name, Tag = set.Id });
+                if (_anchoredSetId == set.Id)
+                    selected = i + 1;
             }
+            AnchoredSetBox.SelectedIndex = selected;
         });
-        AnchoredSetTitle.Visibility = VisibleIf(sets.Count > 0);
-        AnchoredSetBox.Visibility = VisibleIf(sets.Count > 0);
+        AnchoredSetBox.PlaceholderText = AnchoredSetReason() ?? StringNailRules.AnchoredNeededReason;
         ApplyEditableState();
     }
 
@@ -182,12 +215,9 @@ public sealed partial class StringPage
     private IReadOnlyList<AnchoredSet> AnchoredSetsOfImage(uint? image) =>
         image is uint id ? SetsOfImage(JobsEntry.AnchoredSetsOf(Session), id) : Array.Empty<AnchoredSet>();
 
-    // The anchored set an image selects on its own (AnchoredSetAfterImageChange), or none.
-    private uint? AnchoredSetOfImage(uint? image) => AnchoredSetAfterImageChange(AnchoredSetsOfImage(image));
-
-    // The reason the anchored nail set dropdown is disabled: the support has fixed nail sets, which the core refuses with an
-    // anchored set. Null when a set can be chosen.
-    private string? AnchoredSetReason() => FixedSetsOfSupport().Count > 0 ? SupportFixedReason : null;
+    // The reason the anchored nail set dropdown has no set to list: the image has none. Null when a set can be chosen.
+    private string? AnchoredSetReason() =>
+        StringNailRules.AnchoredBoxEnabled(CurrentNailFacts()) ? null : StringNailRules.NoAnchoredSetReason;
 
     // Stores the nail source a choice gives: a fixed nail set or an anchored set, never both.
     private void SetNailChoice(NailChoice choice)
@@ -198,19 +228,16 @@ public sealed partial class StringPage
 
     private void AnchoredSetBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || AnchoredSetBox.SelectedItem is not ComboBoxItem { Tag: uint set })
+        if (_loading || AnchoredSetBox.SelectedItem is not ComboBoxItem item)
             return;
-        SetNailChoice(AfterAnchoredChoice(set));
+        NailChoice next = item.Tag is uint set
+            ? StringNailRules.AfterAnchoredSet(set)
+            : StringNailRules.AfterAnchoredNoNails(CurrentNailFacts());
+        SetNailChoice(next);
+        // The anchored dropdown raised this event and keeps its items (see FixedSetBox_SelectionChanged).
+        ShowFixedSetBox();
+        ShowParameterControls();
         RangeChanged();
-    }
-
-    // The fixed nail set a support selects: the only one it has (FixedSetAfterSupportChange), none otherwise.
-    private uint? FixedSetOf(uint? support)
-    {
-        if (support is not uint id)
-            return null;
-        int? only = FixedSetAfterSupportChange(Fixed.FixedSetsOf((int)id).Select(set => set.Id).ToList());
-        return only is int single ? (uint)single : null;
     }
 
     private void NameBox_TextChanged(object sender, TextChangedEventArgs e)

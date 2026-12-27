@@ -220,12 +220,9 @@ void check_describe(int32_t convention, const char *key) {
     }
 }
 
-loomora_progress make_state(uint64_t step, const std::vector<uint64_t> &bookmarks) {
+loomora_progress make_state(uint64_t step) {
     loomora_progress state = loomora_progress();
     state.step = step;
-    state.bookmark_count = static_cast<uint32_t>(bookmarks.size());
-    for (std::size_t i = 0; i < bookmarks.size(); ++i)
-        state.bookmarks[i] = bookmarks[i];
     return state;
 }
 
@@ -344,24 +341,50 @@ TEST_CASE("workshop.unweave: impossible input is not found and changes nothing",
     CHECK(found == (*known)["found"].GetUint64());
 }
 
-TEST_CASE("workshop.progress: save then load gives back the step and the bookmarks", "[workshop]") {
+TEST_CASE("workshop.progress: save then load keeps the step and writes no bookmarks",
+          "[workshop]") {
     fstest::ScratchDir dir("workshop");
-    const loomora_progress saved = make_state(1200, {3, 124, 1199});
+    const loomora_progress saved = make_state(1200);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &saved, kUpdatedAt1) == 0);
+    REQUIRE(dir.names().size() == 1);
+    const std::string text = as_text(read_all(dir.file(dir.names()[0])));
+    CHECK(text.find("bookmarks") == std::string::npos);
     loomora_progress loaded = loomora_progress();
     REQUIRE(loomora_progress_load(dir.path().c_str(), kProjectA, 1, &loaded) == 0);
     CHECK(loaded.step == 1200);
-    REQUIRE(loaded.bookmark_count == 3);
-    CHECK(loaded.bookmarks[0] == 3);
-    CHECK(loaded.bookmarks[1] == 124);
-    CHECK(loaded.bookmarks[2] == 1199);
+    CHECK(loaded.bookmark_count == 0);
+}
+
+TEST_CASE("workshop.progress: a save with bookmarks is refused and writes nothing", "[workshop]") {
+    fstest::ScratchDir dir("workshop");
+    loomora_progress state = make_state(9);
+    state.bookmark_count = 1;
+    state.bookmarks[0] = 3;
+    CHECK(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &state, kUpdatedAt1) ==
+          LOOMORA_ERR_INVALID);
+    CHECK(dir.names().empty());
+}
+
+TEST_CASE("workshop.progress: a record with a bookmarks member is refused as corrupt",
+          "[workshop]") {
+    fstest::ScratchDir dir("workshop");
+    const loomora_progress state = make_state(5);
+    REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &state, kUpdatedAt1) == 0);
+    REQUIRE(dir.names().size() == 1);
+    const std::string old_record =
+        std::string("{\"version\":1,\"project_id\":\"") + kProjectA +
+        "\",\"result_id\":1,\"step\":5,\"bookmarks\":[3],\"updated_at\":\"" + kUpdatedAt1 + "\"}\n";
+    REQUIRE(
+        fstest::write_file(dir.file(dir.names()[0]), Bytes(old_record.begin(), old_record.end())));
+    loomora_progress loaded = loomora_progress();
+    CHECK(loomora_progress_load(dir.path().c_str(), kProjectA, 1, &loaded) == LOOMORA_ERR_CORRUPT);
 }
 
 TEST_CASE("workshop.progress: a second save replaces the first atomically", "[workshop]") {
     fstest::ScratchDir dir("workshop");
-    const loomora_progress first = make_state(10, {});
+    const loomora_progress first = make_state(10);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &first, kUpdatedAt1) == 0);
-    const loomora_progress second = make_state(1200, {124});
+    const loomora_progress second = make_state(1200);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &second, kUpdatedAt2) == 0);
     // One file only: the temporary file of the replace is gone.
     REQUIRE(dir.names().size() == 1);
@@ -371,12 +394,12 @@ TEST_CASE("workshop.progress: a second save replaces the first atomically", "[wo
     loomora_progress loaded = loomora_progress();
     REQUIRE(loomora_progress_load(dir.path().c_str(), kProjectA, 1, &loaded) == 0);
     CHECK(loaded.step == 1200);
-    CHECK(loaded.bookmark_count == 1);
+    CHECK(loaded.bookmark_count == 0);
 }
 
 TEST_CASE("workshop.progress: a corrupt file is refused and the next save repairs it", "[workshop]") {
     fstest::ScratchDir dir("workshop");
-    const loomora_progress good = make_state(77, {5});
+    const loomora_progress good = make_state(77);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &good, kUpdatedAt1) == 0);
     REQUIRE(dir.names().size() == 1);
     const std::string path = dir.file(dir.names()[0]);
@@ -388,7 +411,7 @@ TEST_CASE("workshop.progress: a corrupt file is refused and the next save repair
         loomora_progress loaded = loomora_progress();
         CHECK(loomora_progress_load(dir.path().c_str(), kProjectA, 1, &loaded) == LOOMORA_ERR_CORRUPT);
     }
-    const loomora_progress repaired = make_state(78, {});
+    const loomora_progress repaired = make_state(78);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &repaired, kUpdatedAt2) == 0);
     loomora_progress loaded = loomora_progress();
     REQUIRE(loomora_progress_load(dir.path().c_str(), kProjectA, 1, &loaded) == 0);
@@ -397,7 +420,7 @@ TEST_CASE("workshop.progress: a corrupt file is refused and the next save repair
 
 TEST_CASE("workshop.progress: another project's or result's file is never used", "[workshop]") {
     fstest::ScratchDir dir("workshop");
-    const loomora_progress state = make_state(40, {2});
+    const loomora_progress state = make_state(40);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &state, kUpdatedAt1) == 0);
     loomora_progress loaded = loomora_progress();
     // Another result of the same project, and another project: no file under those identifiers.
@@ -416,7 +439,7 @@ TEST_CASE("workshop.progress: another project's or result's file is never used",
 
 TEST_CASE("workshop.progress: the stored updated_at is the one the caller passed", "[workshop]") {
     fstest::ScratchDir dir("workshop");
-    const loomora_progress state = make_state(5, {});
+    const loomora_progress state = make_state(5);
     REQUIRE(loomora_progress_save(dir.path().c_str(), kProjectA, 1, &state, kUpdatedAt1) == 0);
     CHECK(file_holding(dir, kUpdatedAt1).size() > 0);
     loomora_progress loaded = loomora_progress();

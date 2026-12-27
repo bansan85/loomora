@@ -123,11 +123,62 @@ void write_motif(JsonWriter &w, const ::loomora::placement::Motif &m) {
         w.field_number("cell_size_mm", static_cast<double>(m.polygonal.cell_size_um) / 1000.0);
         w.end_object();
         break;
+    case MotifPattern::kEulerianPath:
+        w.field_string("pattern", "eulerian_path");
+        w.key("eulerian_path");
+        w.begin_object();
+        w.field_number("spacing_mm", static_cast<double>(m.eulerian.spacing_um) / 1000.0);
+        w.end_object();
+        break;
     }
     w.end_object();
 }
 
 // ---- reading -----------------------------------------------------------------------------------
+
+// The present members of an export object, in the order of the model.
+void write_export_members(JsonWriter &w, const model::ExportSettings &e) {
+    if (e.has_safety_margin_percent)
+        w.field_number("safety_margin_percent", e.safety_margin_percent);
+    if (e.has_feed_rate)
+        w.field_number("feed_rate", e.feed_rate);
+    if (e.has_transfer) {
+        w.key("transfer");
+        w.begin_object();
+        w.field_string("profile", model::to_string(e.transfer.profile));
+        w.field_string("results", model::to_string(e.transfer.results));
+        w.key("checked");
+        w.begin_array();
+        for (std::size_t i = 0; i < e.transfer.checked.size(); ++i)
+            w.uint(e.transfer.checked[i]);
+        w.end_array();
+        w.end_object();
+    }
+    if (e.has_template) {
+        const model::TemplateSettings &t = e.template_settings;
+        w.key("template");
+        w.begin_object();
+        w.field_string("paper", model::to_string(t.paper));
+        w.field_string("output", model::to_string(t.output));
+        w.field_string("printer", t.printer);
+        w.field_number("margin_mm", t.margin_mm);
+        w.field_number("overlap_mm", t.overlap_mm);
+        w.end_object();
+    }
+    if (e.has_nail_file) {
+        w.key("nail_file");
+        w.begin_object();
+        w.field_string("format", model::to_string(e.nail_file.format));
+        w.field_number("feed_rate", e.nail_file.feed_rate);
+        w.end_object();
+    }
+    if (e.has_nail_plan) {
+        w.key("nail_plan");
+        w.begin_object();
+        w.field_string("paper", model::to_string(e.nail_plan.paper));
+        w.end_object();
+    }
+}
 
 // Parses `text` as the JSON of an item. A parse failure is an invalid item, not a corrupt file.
 void parse_text(const std::string &text, json::Document &doc, const std::string &what) {
@@ -310,6 +361,22 @@ std::string anchored_json(const model::AnchoredSet &set) {
     return out;
 }
 
+std::string anchored_listing_json(const model::AnchoredSet &set, const std::string *placement) {
+    std::string out;
+    JsonWriter w(out);
+    w.begin_object();
+    w.field_uint("id", set.id);
+    w.field_string("name", set.name);
+    w.field_uint("image", set.image);
+    w.key("placement");
+    if (placement == nullptr)
+        w.null_value();
+    else
+        w.string(*placement);
+    w.end_object();
+    return out;
+}
+
 std::string image_json(const model::Image &img) {
     std::string out;
     JsonWriter w(out);
@@ -387,6 +454,25 @@ std::string result_json(const model::Result &r) {
     w.field_uint("left_out_strings", r.left_out_strings);
     if (r.has_stop_reason)
         w.field_uint("stop_reason", r.stop_reason);
+    if (!r.bookmarks.empty()) {
+        w.key("bookmarks");
+        w.begin_array();
+        for (std::size_t i = 0; i < r.bookmarks.size(); ++i) {
+            w.begin_object();
+            w.field_uint("step", r.bookmarks[i].step);
+            w.end_object();
+        }
+        w.end_array();
+    }
+    w.end_object();
+    return out;
+}
+
+std::string export_settings_json(const model::ExportSettings &settings) {
+    std::string out;
+    JsonWriter w(out);
+    w.begin_object();
+    write_export_members(w, settings);
     w.end_object();
     return out;
 }
@@ -459,6 +545,12 @@ std::string manifest_json(const model::Manifest &m) {
         w.end_object();
     }
     w.end_object();
+    if (m.export_settings.any()) {
+        w.key("export");
+        w.begin_object();
+        write_export_members(w, m.export_settings);
+        w.end_object();
+    }
     w.field_raw("extensions", m.extensions_json.empty() ? std::string("{}") : m.extensions_json);
     w.end_object();
     return out;
@@ -647,6 +739,21 @@ void parse_result_json(const std::string &text, model::Result &out, model::NailT
             r.levels = f.boolean("levels");
         model::read_result_run_members(f, r);
         out = r;
+    });
+}
+
+void parse_bookmarks_json(const std::string &text, std::vector<model::Bookmark> &out) {
+    as_item(text, "bookmarks", [&](const json::Document &doc) {
+        model::parse_bookmarks(doc, "bookmarks", "bookmarks", out);
+    });
+}
+
+void parse_export_settings_json(const std::string &text, model::ExportSettings &out) {
+    as_item(text, "export", [&](const json::Document &doc) {
+        json::Fields f(doc, "export", "export");
+        model::ExportSettings settings;
+        model::parse_export_settings(f, settings);
+        out = settings;
     });
 }
 

@@ -1,6 +1,7 @@
 // Motif rules of the vector mode (spec 010, data-model.md sections 2 and 3): the reason-text table
 // of the refusal codes, the parsing of the motif members, the shared rule checks V1 to V6 and the
-// placement of the nails of a motif (hatching, triangulation and the three lattices, research R-03
+// placement of the nails of a motif (hatching, triangulation, the three lattices and the Eulerian
+// outline, research R-03
 // to R-07). Every function is pure: it takes a text, values or counts, never a file, and reads no
 // clock and no project seed.
 #include "placement/motif.hpp"
@@ -96,6 +97,8 @@ const char *pattern_token(MotifPattern pattern) {
         return "triangulation";
     case MotifPattern::kPolygonalPatterns:
         return "polygonal_patterns";
+    case MotifPattern::kEulerianPath:
+        return "eulerian_path";
     }
     return "";
 }
@@ -268,6 +271,19 @@ bool parse_polygonal(const rapidjson::Value &params, PolygonalParams &out, Refus
     return true;
 }
 
+bool parse_eulerian(const rapidjson::Value &params, EulerianParams &out, Refusal &refusal) {
+    static const char *const members[] = {"spacing_mm"};
+    if (!check_members(params, members, 1, "eulerian_path", refusal))
+        return false;
+    EulerianParams defaults;
+    EulerianParams result;
+    if (!read_length(params, "eulerian_path", "spacing_mm", defaults.spacing_um, result.spacing_um,
+                     refusal))
+        return false;
+    out = result;
+    return true;
+}
+
 } // namespace
 
 const char *refusal_token(RefusalCode code) {
@@ -357,7 +373,8 @@ bool parse_motif(const std::string &json, Motif &out, Refusal &refusal) {
                       "the motif is not a valid JSON object");
 
     // The pattern token comes first, since the other members depend on it.
-    static const char *const kPatternList = "hatching, triangulation, polygonal_patterns";
+    static const char *const kPatternList =
+        "hatching, triangulation, polygonal_patterns, eulerian_path";
     const rapidjson::Value *pattern_value = find_member(doc, "pattern");
     if (pattern_value == 0)
         return refuse(refusal, RefusalCode::kUnknownToken,
@@ -374,34 +391,35 @@ bool parse_motif(const std::string &json, Motif &out, Refusal &refusal) {
         result.pattern = MotifPattern::kTriangulation;
     else if (token == "polygonal_patterns")
         result.pattern = MotifPattern::kPolygonalPatterns;
+    else if (token == "eulerian_path")
+        result.pattern = MotifPattern::kEulerianPath;
     else
         return refuse(refusal, RefusalCode::kUnknownToken,
                       "pattern value " + token + " is not one of " + kPatternList);
 
-    // The motif object is closed: `pattern` and the object named after the pattern.
-    const char *const owner = pattern_token(result.pattern);
-    const char *const members[] = {"pattern", owner};
-    if (!check_members(doc, members, 2, owner, refusal))
+    // The motif object is closed: `pattern` and the four pattern objects. Every present object is
+    // parsed, so that each stored value is valid. The object named by `pattern` is the one the run
+    // uses.
+    const char *const members[] = {"pattern", "hatching", "triangulation", "polygonal_patterns",
+                                   "eulerian_path"};
+    if (!check_members(doc, members, 5, "motif", refusal))
         return false;
-    const rapidjson::Value *params = 0;
-    if (!find_params(doc, owner, params, refusal))
+    const rapidjson::Value *hatching = 0;
+    const rapidjson::Value *triangulation = 0;
+    const rapidjson::Value *polygonal = 0;
+    const rapidjson::Value *eulerian = 0;
+    if (!find_params(doc, "hatching", hatching, refusal) ||
+        !find_params(doc, "triangulation", triangulation, refusal) ||
+        !find_params(doc, "polygonal_patterns", polygonal, refusal) ||
+        !find_params(doc, "eulerian_path", eulerian, refusal))
         return false;
+    // An absent object is read as empty, so its members take their defaults.
     const rapidjson::Value none(rapidjson::kObjectType);
-    const rapidjson::Value &object = params != 0 ? *params : none;
-
-    bool parsed = false;
-    switch (result.pattern) {
-    case MotifPattern::kHatching:
-        parsed = parse_hatching(object, result.hatching, refusal);
-        break;
-    case MotifPattern::kTriangulation:
-        parsed = parse_triangulation(object, result.triangulation, refusal);
-        break;
-    case MotifPattern::kPolygonalPatterns:
-        parsed = parse_polygonal(object, result.polygonal, refusal);
-        break;
-    }
-    if (!parsed)
+    if (!parse_hatching(hatching != 0 ? *hatching : none, result.hatching, refusal) ||
+        !parse_triangulation(triangulation != 0 ? *triangulation : none, result.triangulation,
+                             refusal) ||
+        !parse_polygonal(polygonal != 0 ? *polygonal : none, result.polygonal, refusal) ||
+        !parse_eulerian(eulerian != 0 ? *eulerian : none, result.eulerian, refusal))
         return false;
     out = result;
     return true;
@@ -431,6 +449,10 @@ bool check_min_distance(const Motif &motif, std::int64_t min_distance_um, Refusa
     case MotifPattern::kPolygonalPatterns:
         member = "polygonal_patterns.cell_size_mm";
         value_um = motif.polygonal.cell_size_um;
+        break;
+    case MotifPattern::kEulerianPath:
+        member = "eulerian_path.spacing_mm";
+        value_um = motif.eulerian.spacing_um;
         break;
     }
     if (value_um >= min_distance_um)
@@ -525,6 +547,13 @@ bool check_run_matches(const Motif &stored, const Motif &run, Refusal &refusal) 
             member = "cell_size_mm";
             stored_value = format_mm(stored.polygonal.cell_size_um);
             run_value = format_mm(run.polygonal.cell_size_um);
+        }
+        break;
+    case MotifPattern::kEulerianPath:
+        if (stored.eulerian.spacing_um != run.eulerian.spacing_um) {
+            member = "spacing_mm";
+            stored_value = format_mm(stored.eulerian.spacing_um);
+            run_value = format_mm(run.eulerian.spacing_um);
         }
         break;
     }
@@ -1031,6 +1060,66 @@ bool place_triangulation(const Image &image, const TriangulationParams &params,
     return true;
 }
 
+// ---- Eulerian path: the outline nails ----
+
+// The nails of one outline cycle in whole micrometres, thinned to `threshold_um`. A nail is kept
+// when it is not nearer than the threshold to the last kept nail. The last kept nail is dropped
+// while it is nearer than the threshold to the first one, so the closing pair is kept apart too.
+std::vector<PointUm> thin_cycle(const std::vector<PointUm> &loop, std::int64_t threshold_um) {
+    std::vector<PointUm> kept;
+    for (std::size_t i = 0; i < loop.size(); ++i) {
+        if (kept.empty() ||
+            !nearer_than(loop[i].x, loop[i].y, kept.back().x, kept.back().y, threshold_um))
+            kept.push_back(loop[i]);
+    }
+    while (kept.size() >= 2 &&
+           nearer_than(kept.back().x, kept.back().y, kept.front().x, kept.front().y, threshold_um))
+        kept.pop_back();
+    return kept;
+}
+
+// The nails of the outline of the image, cut as the triangulation cuts its outline
+// (outline_points), then thinned by thin_cycle to max(spacing, min_distance_um). The sides between
+// two consecutive nails of each cycle are the edges. No nail lies inside the shape. The count is
+// bounded before the nails are made, as for the triangulation.
+bool place_eulerian(const Image &image, const EulerianParams &params, std::int64_t min_distance_um,
+                    MotifPlacement &out, Refusal &refusal) {
+    const double spacing = static_cast<double>(params.spacing_um);
+    const std::int64_t threshold_um = std::max(params.spacing_um, min_distance_um);
+    // A side of length L gives max(1, floor(L / spacing)) nails, at most L / spacing + 1.
+    double estimate = 0.0;
+    for (std::size_t c = 0; c < image.cycles.size(); ++c) {
+        const Cycle &cycle = image.cycles[c];
+        for (std::size_t i = 0; i < cycle.size(); ++i) {
+            const Point &a = cycle[i];
+            const Point &b = cycle[(i + 1) % cycle.size()];
+            const double length = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+            estimate += length / spacing + 1.0;
+        }
+    }
+    if (!within_nail_bound(estimate, refusal))
+        return false;
+
+    std::vector<Nail> nails;
+    for (std::size_t c = 0; c < image.cycles.size(); ++c) {
+        const std::vector<PointUm> loop =
+            thin_cycle(loop_um(image.cycles[c], spacing), threshold_um);
+        for (std::size_t i = 0; i < loop.size(); ++i) {
+            const Nail nail = {nails.size(), loop[i].x, loop[i].y};
+            nails.push_back(nail);
+        }
+    }
+    if (!check_outline_nails(nails.size(), refusal))
+        return false;
+    std::vector<GraphEdge> edges;
+    for (std::size_t c = 0; c < image.cycles.size(); ++c)
+        add_cycle_edges(image.cycles[c], nails, edges);
+    out.nails = nails;
+    out.edges = edges;
+    out.dropped_lines = 0;
+    return true;
+}
+
 // ---- Polygonal patterns (R-07) ----
 
 // The test of a lattice point against the image: inside it (even-odd rule over every outer ring
@@ -1290,6 +1379,9 @@ bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_d
         break;
     case MotifPattern::kPolygonalPatterns:
         placed = place_polygonal(image, motif.polygonal, result, refusal);
+        break;
+    case MotifPattern::kEulerianPath:
+        placed = place_eulerian(image, motif.eulerian, min_distance_um, result, refusal);
         break;
     }
     if (!placed)

@@ -7,12 +7,6 @@ internal static class FieldRules
 {
     // ---- Compute path (ComputePage): core/src/jobs/jobs.cpp ----
 
-    public static FieldRule HatchingAngle(string label) => new FieldRule(label, 0, 180);
-
-    public static FieldRule HatchingStep(string label) => new FieldRule(label, 1, 100);
-
-    public static FieldRule CellSize(string label) => new FieldRule(label, 1, 100);
-
     public static readonly FieldRule Lambda = new FieldRule("Regularisation λ", 0, 1000);
     public static readonly FieldRule Iterations = new FieldRule("Iterations", 1, 1000000, Whole: true);
     public static readonly FieldRule Seed = new FieldRule("Seed", 0, 2147483647, Whole: true);

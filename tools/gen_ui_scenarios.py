@@ -1452,8 +1452,9 @@ def check_engine_refused(data):
 
 # ---- the solid vector project (string-run-vector) ---------------------------------------------
 # A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
-# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING and one
-# spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
+# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING on the anchored
+# nail set VECTOR_ANCHORED of the image (a hatching motif), and one spool of 0.2 mm. Written by vector_project_bytes(),
+# checked by check_vector_project().
 VECTOR_TITLE = "Solid vector"
 VECTOR_SUPPORT = "Square 100"
 VECTOR_SIDE_MM = 100
@@ -1466,6 +1467,12 @@ VECTOR_NAIL_MM = 2
 VECTOR_MIN_DISTANCE_MM = 2
 VECTOR_STRING_MM = 0.2
 VECTOR_IMAGE_TYPE = "solid_shapes"
+# The hatching of the anchored set of the image, and the set (ADR 0048: its rules name their image). The step is at least
+# the minimum distance of the set and the spool diameter, which the core checks (core/src/placement/motif.cpp).
+VECTOR_HATCH = OrderedDict([("angle_deg", 45.0), ("step_mm", 5.0)])
+VECTOR_ANCHORED = OrderedDict([("placement", "motif"), ("max_nails", 300), ("seed", "a3f19c07e5b2d468"),
+                               ("min_distance_mm", VECTOR_MIN_DISTANCE_MM), ("nail_diameter_mm", VECTOR_NAIL_MM),
+                               ("motif", OrderedDict([("pattern", "hatching"), ("hatching", VECTOR_HATCH)]))])
 
 
 def vector_png(side, black):
@@ -1487,11 +1494,12 @@ def vector_png(side, black):
 
 def vector_string_record():
     """The String PATH_STRING of the solid vector project: complete, with the compute object the format requires (the
-    members of check_compute_path, core/src/jobs/jobs.cpp) and a hatching fill, so that the stored String is valid and
-    Start is enabled before any edit. The page edits the hatching in the scenario."""
-    rec = string_record(PATH_STRING, 1, 1, 1)
+    members of check_compute_path, core/src/jobs/jobs.cpp), so that the stored String is valid and Start is enabled before
+    any edit. It takes the anchored set of its image (string_record), and its hatching mirrors the motif of that set, as
+    the page writes it: the fill of a String is the pattern of its set."""
+    rec = string_record(PATH_STRING, 1, None, 1)
     rec["compute"] = OrderedDict([("mode", "vector"), ("algorithm", "greedy"), ("fill_pattern", "hatching"),
-                                  ("hatching", OrderedDict([("angle_deg", 0.0), ("step_mm", 2.0)])),
+                                  ("hatching", OrderedDict(VECTOR_HATCH)),
                                   ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
                                   ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
                                   ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
@@ -1499,14 +1507,17 @@ def vector_string_record():
 
 
 def vector_compute():
-    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
-    layout 1 and the image 1, and the image type solid shapes."""
+    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the image 1 with no
+    layout (the String takes the anchored set of the image), the image 1 of the type solid shapes, and that anchored set."""
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
                         ("strings", OrderedDict([("1", vector_string_record())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-                            [("type", VECTOR_IMAGE_TYPE)]))]))]))])
+                            [("type", VECTOR_IMAGE_TYPE)]))]))])),
+                        ("anchored", OrderedDict([(str(NAILS_ANCHORED_SET),
+                                                   OrderedDict([("image", 1)] + list(VECTOR_ANCHORED.items())))])),
+                        ("next_anchored_id", NAILS_ANCHORED_SET + 1)])
 
 
 def vector_project_bytes():
@@ -1548,7 +1559,8 @@ def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
     (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
-    square and white around it), one spool of VECTOR_STRING_MM and the String of compute.json. Returns the number of nails."""
+    square and white around it), one spool of VECTOR_STRING_MM and compute.json, which holds the String on the anchored set of
+    the image. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -2534,19 +2546,20 @@ STRING_SCENARIOS = (
     ),
     (
         "string-run-vector",
-        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows the fill pattern and hides the "
-        "photograph panel, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop.",
+        "String tab run with a solid-shapes image from its anchored nail set with a hatching motif (spec 010, ADR 0042): the "
+        "Parameters sub-tab shows the fill line and no photograph panel, a vector run finishes and the saved result is listed in "
+        "the Workshop.",
         [
             "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): "
             "the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved "
-            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, "
-            "complete, so Start is enabled.",
-            "the String Test is opened on the String list. The photograph panel is hidden for a solid-shapes image: "
-            "string.algorithm-section is absent. The fill pattern section string.fill-pattern-section is shown.",
-            "the hatching parameters are string.hatch-angle-number and string.hatch-step-number, and the radio is "
-            "string.hatching-radio: all of them are in tests/ui/automation-ids.md (String section).",
-            "the job is a vector run, so the lines follow the motif: the backend checks it, not this scenario. Not verified by a "
-            "UI run yet.",
+            "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, the anchored nail set Anchored of "
+            "the image (a hatching motif at 45 degrees with a step of 5 mm), and the String Test on that set, complete, so Start is "
+            "enabled.",
+            "the String Test is opened on the String list. The fill of a String comes from its anchored nail set (Images > Anchored "
+            "nails > Motif pattern), so the String page has no fill control: string.hatching-radio, string.hatch-angle-number and "
+            "string.hatch-step-number are gone from tests/ui/automation-ids.md.",
+            "a vector run is the one of a solid-shapes String whose set has a motif: the Parameters sub-tab shows its fill in "
+            "string.vector-fill-text, and the photograph panel is hidden, so string.algorithm-section is absent.",
         ],
         [VECTOR_FIXTURES[0]],
         open_steps(VECTOR_FIXTURES[0]) + [
@@ -2554,13 +2567,9 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
             {"expect": "string.name-box", "value": PATH_STRING, "timeout_ms": 10000},
             {"go": "string.tab-parameters"},
+            {"expect": "string.vector-fill-text", "value": "The fill comes from the motif of the anchored nail set: Hatching.",
+             "timeout_ms": 10000},
             {"expect_absent": "string.algorithm-section"},
-            {"set": "string.hatching-radio", "value": True},
-            {"expect": "string.hatching-radio", "value": True},
-            {"set": "string.hatch-angle-number", "value": 45},
-            {"expect": "string.hatch-angle-number", "value": 45},
-            {"set": "string.hatch-step-number", "value": 5},
-            {"expect": "string.hatch-step-number", "value": 5},
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Vector test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -2866,14 +2875,14 @@ COVERAGE_SCENARIOS = (
     (
         "support-fixed-nails-generate",
         "US1 of spec 014, FR-005 to FR-007: a new fixed nail set is computed on a support as its values change, and its nails are stored "
-        "by the first successful run. The nails are not computed on a support that a String uses with an image that has anchored rules, "
-        "and the reason is shown. Once computed, the set stays editable while no String uses it. Nothing is saved.",
+        "by the first successful run. A support that a String uses with an image that has anchored rules keeps its fixed nail sets, "
+        "whose nails are computed as on any other support. Once computed, the set stays editable while no String uses it. Nothing is saved.",
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-007: Square 50 is used by the Strings Portrait rectangle and Portrait circle with the photograph Portrait, which has no "
             "anchored rules, so its new set named Square fresh is computed and stored",
-            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, so the nails of a "
-            "new set named Circle fresh are not computed: supports.fixed-reason-text gives the reason, and the set is not stored",
+            "FR-007: Circle 200 is used by Shapes on circle with the solid-shapes image Shapes, which has anchored rules, and that does not "
+            "block its fixed nails: the new set named Circle fresh is computed and stored, and supports.fixed-reason-text stays hidden",
             "FR-008: a fixed nail set is read only while a String uses it: the computed set keeps its name and stays editable "
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has no "
@@ -2917,8 +2926,15 @@ COVERAGE_SCENARIOS = (
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"set": "supports.fixed-set-combo", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
-            {"expect": "supports.fixed-reason-text", "timeout_ms": 10000},
-            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
+            {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-size-block"},
+            {"set": "supports.fixed-area-diameter-number", "value": 150},
+            {"invoke": "supports.fixed-nails-block"},
+            {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
+            {"set": "supports.fixed-count-number", "value": 12},
+            {"expect": "supports.fixed-set-combo", "value": "Circle fresh", "timeout_ms": 60000},
+            {"expect_absent": "supports.fixed-reason-text", "timeout_ms": 1000},
+            {"expect_enabled": "supports.fixed-area-combo"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
     ),
@@ -4229,8 +4245,6 @@ PAGE_SCENARIOS = (
             "String tab: Save computation (string.save-result-button) is disabled until a computation is done, "
             "and Stop (string.stop-button) while no run is in progress. The reasons are those of the former "
             "Compute path page.",
-            "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only. "
-            "The photograph String Test hides its controls, which is checked with expect_absent.",
             "Images: the Density method is one of the choices of Anchored nails "
             "(images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source "
             "(images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then "
@@ -4306,9 +4320,6 @@ PAGE_SCENARIOS = (
             {"expect": "string.resolution-combo", "value": "2 px, high quality"},
             {"set": "string.engine-combo", "value": "CPU"},
             {"expect": "string.engine-combo", "value": "CPU"},
-            {"expect_absent": "string.hatching-radio"},
-            {"expect_absent": "string.hatch-angle-number"},
-            {"expect_absent": "string.hatch-step-number"},
             {"go": "shell.nav-positioning"},
             {
                 "expect_disabled": "positioning.augmented-reality-button",
@@ -5308,14 +5319,14 @@ PAGE_SCENARIOS = (
     ),
     (
         "support-fixed-nails-set-list",
-        "Spec 014, the Fixed nails dropdown: it stays enabled with or without a fixed nail set, and + lists and "
+        "Spec 014, the Fixed nails dropdown: it is enabled with a fixed nail set and disabled with none, and + lists and "
         "selects the new set at once. The Name field sits under the dropdown, outside the Layout, Size and position "
         "and Nails blocks. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
             "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, "
             "and the support Circle 200 (id 2) with no fixed nail set",
-            "the dropdown supports.fixed-set-combo is enabled on Circle 200 (no set, + not yet pressed), and it is "
+            "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
             "not editable",
             "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
             "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
@@ -5333,7 +5344,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
             {"invoke": "supports.fixed-add-set-button"},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"expect_enabled": "supports.fixed-set-combo"},
@@ -5362,7 +5373,7 @@ PAGE_SCENARIOS = (
             "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
             "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
             "SupportsPage.CloseEditorToList)",
-            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown enabled and "
+            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
             "empty (support-fixed-nails-set-list.json)",
         ],
         [],
@@ -5382,7 +5393,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
         ],
     ),
     (

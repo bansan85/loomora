@@ -1,0 +1,25 @@
+{
+  "name": "string-fixed-set-change",
+  "description": "Changing the fixed nail set of a String on the Data sub-tab keeps the application running and shows the chosen set. The dropdown that raised the change is not rebuilt inside its own selection event (it crashed the XAML tree before the fix).",
+  "assumptions": [
+    "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the photograph Portrait (id 1), and the String Portrait circle on Square 50 with Nailing area 2",
+    "the change to Nailing area 1 is a user choice on the fixed nail set dropdown (string.fixed-set-combo), so the String takes that set and no anchored set",
+    "expect_file same-bytes: no String is saved by these steps"
+  ],
+  "files": [
+    "nails/nails-project.loomora"
+  ],
+  "steps": [
+    {"pick": "nails/nails-project.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel", "timeout_ms": 2000},
+    {"go": "shell.nav-string"},
+    {"set": "string.string-list", "value": "Portrait circle"},
+    {"expect": "string.name-box", "value": "Portrait circle", "timeout_ms": 10000},
+    {"expect": "string.fixed-set-combo", "value": "Nailing area 2"},
+    {"set": "string.fixed-set-combo", "value": "Nailing area 1"},
+    {"expect": "string.fixed-set-combo", "value": "Nailing area 1", "timeout_ms": 5000},
+    {"expect": "string.name-box", "value": "Portrait circle", "timeout_ms": 2000},
+    {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}
+  ]
+}

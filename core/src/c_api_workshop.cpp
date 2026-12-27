@@ -121,12 +121,12 @@ int32_t loomora_progress_save(const char *dir, const char *project_id, uint32_t 
                               const loomora_progress *state, const char *updated_at) {
     if (dir == nullptr || project_id == nullptr || state == nullptr || updated_at == nullptr)
         return LOOMORA_ERR_INVALID;
-    if (state->bookmark_count > LOOMORA_PROGRESS_MAX_BOOKMARKS)
+    // A progress record keeps no bookmark: the bookmarks are in the result of the project.
+    if (state->bookmark_count != 0)
         return LOOMORA_ERR_INVALID;
     try {
         loomora::workshop::Progress progress;
         progress.step = state->step;
-        progress.bookmarks.assign(state->bookmarks, state->bookmarks + state->bookmark_count);
         progress.updated_at.assign(updated_at, std::strlen(updated_at));
         loomora::workshop::save_progress(dir, project_id, result_id, progress);
         return 0;
@@ -141,15 +141,12 @@ int32_t loomora_progress_load(const char *dir, const char *project_id, uint32_t 
         return LOOMORA_ERR_INVALID;
     try {
         const loomora::workshop::Progress progress = loomora::workshop::load_progress(dir, project_id, result_id);
-        if (progress.bookmarks.size() > LOOMORA_PROGRESS_MAX_BOOKMARKS ||
-            progress.updated_at.size() >= sizeof state->updated_at)
+        if (progress.updated_at.size() >= sizeof state->updated_at)
             return LOOMORA_ERR_CORRUPT;
+        // bookmark_count and bookmarks stay 0: a progress record keeps none.
         loomora_progress out;
         std::memset(&out, 0, sizeof out);
         out.step = progress.step;
-        out.bookmark_count = static_cast<uint32_t>(progress.bookmarks.size());
-        for (std::size_t i = 0; i < progress.bookmarks.size(); ++i)
-            out.bookmarks[i] = progress.bookmarks[i];
         std::memcpy(out.updated_at, progress.updated_at.data(), progress.updated_at.size());
         out.updated_at[progress.updated_at.size()] = '\0';
         *state = out;

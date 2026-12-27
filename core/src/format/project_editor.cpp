@@ -386,6 +386,13 @@ void ProjectEditor::set_title(const std::string &title) {
     manifest_.title = title;
 }
 
+void ProjectEditor::set_export(const model::ExportSettings &settings) {
+    Report report;
+    model::check_export_settings(settings, manifest_.order.results, report);
+    throw_if_errors(report);
+    manifest_.export_settings = settings;
+}
+
 void ProjectEditor::set_generator(const model::Generator &generator) {
     require_utf8(generator.application + generator.version + generator.platform + generator.architecture,
                  "generator");
@@ -982,6 +989,7 @@ void ProjectEditor::remove_results(const std::vector<std::uint32_t> &ids) {
     for (std::size_t i = 0; i < ids.size(); ++i) {
         results_.erase(ids[i]);
         erase_order(manifest_.order.results, ids[i]);
+        erase_order(manifest_.export_settings.transfer.checked, ids[i]);
     }
 }
 
@@ -1287,7 +1295,8 @@ void ProjectEditor::replace_result_json(std::uint32_t id, const std::string &jso
         !same_images(given.images, old.images) || !same_spools(given.spools, old.spools))
         invalid_item("edit.immutable", entry, kItemResult, id,
                      "the frame, layout, images and spools of a result cannot change: remove it and add another");
-    // Only the name may change; created_at, steps, levels and the entries stay the editor's.
+    // Only the name may change. created_at, steps, levels, bookmarks and the entries stay the
+    // editor's (the bookmarks change through set_result_bookmarks).
     model::Result nr = old;
     nr.name = given.name;
     const std::map<std::uint32_t, StagedFrame>::const_iterator fit = frames_.find(nr.frame);
@@ -1296,6 +1305,26 @@ void ProjectEditor::replace_result_json(std::uint32_t id, const std::string &jso
                         report);
     throw_if_errors(report);
     if (result_json(nr) == result_json(old))
+        return;
+    sr.result = nr;
+    sr.json_kept = false;
+}
+
+void ProjectEditor::set_result_bookmarks(std::uint32_t id,
+                                         const std::vector<model::Bookmark> &bookmarks) {
+    std::map<std::uint32_t, StagedResult>::iterator it = results_.find(id);
+    if (it == results_.end())
+        not_found("result " + dec(id) + " does not exist");
+    StagedResult &sr = it->second;
+    const std::string entry = result_entry(id);
+    model::Result nr = sr.result;
+    nr.bookmarks = bookmarks;
+    const std::map<std::uint32_t, StagedFrame>::const_iterator fit = frames_.find(nr.frame);
+    Report report;
+    model::check_result(nr, fit == frames_.end() ? model::kFrame2D : fit->second.frame.kind,
+                        model::kProfileFull, entry, report);
+    throw_if_errors(report);
+    if (result_json(nr) == result_json(sr.result))
         return;
     sr.result = nr;
     sr.json_kept = false;
@@ -1359,6 +1388,11 @@ void ProjectEditor::replace_image(std::uint32_t id, const std::string &json, con
     const std::string entry = image_entry(id);
     model::Image ni;
     parse_image_json(json, ni);
+    // A JSON without width_cm keeps the stored width.
+    if (!ni.has_width_cm) {
+        ni.has_width_cm = si.image.has_width_cm;
+        ni.width_cm = si.image.width_cm;
+    }
     ni.id = id;
     ni.has_source = si.image.has_source;
     ni.source = si.image.source;

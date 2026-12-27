@@ -256,6 +256,15 @@ void check_hatching(const Value &v, const std::string &path) {
     number_in(*find(v, "step_mm"), join(path, "step_mm"), 1, 100);
 }
 
+// triangulation: a closed object whose spacing_mm is optional, from 1 to 100 (compute.schema.json).
+void check_triangulation(const Value &v, const std::string &path) {
+    static const char *const names[] = {"spacing_mm", nullptr};
+    object_at(v, path);
+    unknown_members(v, path, names);
+    if (const Value *spacing = find(v, "spacing_mm"))
+        number_in(*spacing, join(path, "spacing_mm"), 1, 100);
+}
+
 // polygonal_patterns: a closed object (ADR 0028, point 2).
 void check_polygonal(const Value &v, const std::string &path) {
     static const char *const names[] = {"shape", "cell_size_mm", nullptr};
@@ -297,21 +306,6 @@ void check_spools(const Value &v, const std::string &path) {
         if (!seen.insert(id).second)
             refuse("jobs.value", path, "spool " + format::json::dec(static_cast<std::uint64_t>(id)) + " is listed twice");
     }
-}
-
-// An object of compute named like a choice (the fill_pattern or the algorithm token `value`):
-// checked when it is present, refused when the choice `taken` is not the one it is for (ADR 0028,
-// point 2). When it is absent it is supplied with the defaults of the page by
-// complete_compute_path.
-typedef void (*Check)(const Value &, const std::string &);
-void choice_object(const Value &p, const std::string &path, const char *name, bool taken, const char *field,
-                   const std::string &value, Check check) {
-    const Value *o = find(p, name);
-    if (o == nullptr)
-        return;
-    if (!taken)
-        refuse("jobs.value", join(path, name), std::string("not allowed for ") + field + " " + value);
-    check(*o, join(path, name));
 }
 
 // A key of `layouts`, `images` or `strings`: a canonical decimal integer (digits only, no leading
@@ -391,13 +385,20 @@ void check_compute_path(const Value &p, const std::string &path) {
     token_in(required(p, "resolution", path), join(path, "resolution"), kResolutions);
     token_in(required(p, "engine", path), join(path, "engine"), kEngines);
     token_in(required(p, "strategy", path), join(path, "strategy"), kStrategies);
-    // The object of the chosen pattern and of the chosen algorithm (ADR 0028, point 2).
+    // Every pattern object is kept whichever pattern is chosen: each present one is checked.
+    // complete_compute_path supplies the absent hatching or polygonal_patterns object of the chosen pattern.
+    if (const Value *o = find(p, "hatching"))
+        check_hatching(*o, join(path, "hatching"));
+    if (const Value *o = find(p, "triangulation"))
+        check_triangulation(*o, join(path, "triangulation"));
+    if (const Value *o = find(p, "polygonal_patterns"))
+        check_polygonal(*o, join(path, "polygonal_patterns"));
+    // Both algorithm objects are kept whichever algorithm is chosen: each present one is checked.
+    if (const Value *o = find(p, "least_squares"))
+        check_least_squares(*o, join(path, "least_squares"));
+    if (const Value *o = find(p, "metaheuristic"))
+        check_metaheuristic(*o, join(path, "metaheuristic"));
     const std::string fill = str_of(*find(p, "fill_pattern"));
-    const std::string algorithm = str_of(*find(p, "algorithm"));
-    choice_object(p, path, "hatching", fill == "hatching", "fill_pattern", fill, check_hatching);
-    choice_object(p, path, "polygonal_patterns", fill == "polygonal_patterns", "fill_pattern", fill, check_polygonal);
-    choice_object(p, path, "least_squares", algorithm == "least_squares", "algorithm", algorithm, check_least_squares);
-    choice_object(p, path, "metaheuristic", algorithm == "metaheuristic", "algorithm", algorithm, check_metaheuristic);
     // pairing (spec 010, FR-021, D3): read by triangulation and polygonal_patterns only. Another pattern refuses it as a
     // member of another pattern. complete_compute_path supplies greedy_local when it is absent.
     if (const Value *pairing = find(p, "pairing")) {
@@ -460,19 +461,17 @@ void check_motif(const Value &v, const std::string &path) {
         refuse("jobs.value", path, refusal.reason);
 }
 
-// The parameter objects of a fill (ADR 0025, decision 6): the object of the placement is required
-// and each other is refused. The motif object is checked by check_motif.
+// The parameter objects of a fill: the object of the placement is required. Every other present
+// object is checked and kept, so that a stored value is valid whichever placement is chosen. The
+// motif object is checked by check_motif.
 void check_placement_objects(const Value &f, const std::string &placement,
                              const std::string &path) {
     static const char *const names[] = {"edge", "density", "mesh", "motif", nullptr};
     for (const char *const *name = names; *name != nullptr; ++name) {
         const std::string field = join(path, *name);
         const Value *o = find(f, *name);
-        const bool needed = placement == *name;
-        if (needed && o == nullptr)
+        if (placement == *name && o == nullptr)
             refuse("jobs.missing", field, std::string("required by the placement ") + *name);
-        if (!needed && o != nullptr)
-            refuse("jobs.value", field, "not allowed for the placement " + placement);
         if (o == nullptr)
             continue;
         const std::string kind = *name;
@@ -525,18 +524,13 @@ void check_anchored(const Value &a, const std::string &path, loomora::placement:
 
 // The geometry of an image (images.<id>.geometry, data-model.md, Image). It is a closed object
 // whose members are optional, an absent one taking its default (complete_geometry). The rotation is
-// finite here and normalised when the document is returned.
+// a degree from -180 to 180, kept as typed.
 void check_geometry(const Value &g, const std::string &path) {
     static const char *const names[] = {"rotation", "flip_horizontal", "flip_vertical", nullptr};
     object_at(g, path);
     unknown_members(g, path, names);
-    if (const Value *rotation = find(g, "rotation")) {
-        if (!rotation->IsNumber())
-            refuse("jobs.type", join(path, "rotation"),
-                   "must be a number, found " + type_name(*rotation));
-        if (!std::isfinite(rotation->GetDouble()))
-            refuse("jobs.value", join(path, "rotation"), "must be a finite number");
-    }
+    if (const Value *rotation = find(g, "rotation"))
+        number_in(*rotation, join(path, "rotation"), -180, 180);
     if (const Value *flip = find(g, "flip_horizontal"))
         boolean_at(*flip, join(path, "flip_horizontal"));
     if (const Value *flip = find(g, "flip_vertical"))
@@ -569,7 +563,7 @@ void check_layouts(const Value &layouts) {
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))
-            integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
+            integer_in(*max_nails, join(path, "max_nails"), 5, 100000);
         if (const Value *nailing_area = find(it->value, "shape")) {
             const std::string nailing_area_path = join(path, "shape");
             object_at(*nailing_area, nailing_area_path);
@@ -620,8 +614,9 @@ void check_anchored_sets(const Value &sets, const ItemIds &items,
 // ---- Strings (spec 014, data-model.md String and Nail source, ADR 0035)
 // ----------------------------------------- A String is kept whatever it names: a reference to an
 // item that does not exist is a warning, never a pruning. A reference to an item of another kind, a
-// 3D frame as support, a layout of another frame, a duplicate name, two nail sources at once, or a
-// fill the image type does not allow is refused, with the field of the member.
+// 3D frame as support, a layout of another frame, a duplicate name, two nail sources at once, a
+// String on a solid shape image with no anchored set, or a fill the image type does not allow is
+// refused, with the field of the member.
 
 // A number that is finite (the parser reads a literal beyond the range of a double as an infinite number).
 void finite_at(const Value &v, const std::string &path) {
@@ -762,11 +757,23 @@ bool frame_has_layouts(const ItemIds &items, std::uint32_t frame) {
     return false;
 }
 
+// The kind of each image of compute.json, by image id (check_image_record).
+using ImageKinds = std::map<std::uint32_t, loomora::placement::ImageKind>;
+
+// True when the image `image` is a solid shape. An image that is not in `kinds` is not.
+bool is_solid_shape(const ImageKinds &kinds, std::uint32_t image) {
+    const ImageKinds::const_iterator kind = kinds.find(image);
+    return kind != kinds.end() && kind->second == loomora::placement::ImageKind::kSolidShapes;
+}
+
 // One String `s` at `path` (strings.<id>): its members, its closed objects, its ranges and its
 // references. `missing` gets the reason of the first missing item, or of a String that has no nail
-// source (empty when the String is complete). A complete String has one nail source (data-model.md, Nail source): its fixed nail
-// set, or an anchored set of its image (ADR 0048, point 6).
-void check_string(const Value &s, const std::string &path, const ItemIds &items, std::string &missing) {
+// source (empty when the String is complete). A complete String has one nail source (data-model.md,
+// Nail source): its layout, or an anchored set of its image (ADR 0048, point 6). A support with
+// fixed nails takes a String with an anchored set. A String on a solid shape image needs an
+// anchored set, or it is refused.
+void check_string(const Value &s, const std::string &path, const ItemIds &items,
+                  const ImageKinds &kinds, std::string &missing) {
     object_at(s, path);
     name_in(required(s, "name", path), join(path, "name"));
     const std::uint32_t frame = reference_at(s, "frame", path);
@@ -798,35 +805,35 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
     if (has_layout && has_set)
         refuse("string.nail_source_conflict", path,
                "String " + name + ": a layout and an anchored set are both named");
-    if (frame_fixed && has_set)
-        refuse("string.nail_source_conflict", path,
-               "String " + name + ": support " + format::json::dec(frame) +
-                   " has fixed nails and the String uses an anchored set");
+    if (image_known && !has_set && is_solid_shape(kinds, image))
+        refuse("string.solid_needs_anchored", path,
+               "String " + name + ": image " + format::json::dec(image) +
+                   " is a solid shape image, which needs an anchored nail set");
     if (!missing.empty())
         return;
+    if (has_set) {
+        const Value &start = *find(*find(s, "compute"), "start_nail");
+        if (!start.IsNull())
+            refuse("jobs.value", join(join(path, "compute"), "start_nail"),
+                   "must be null with anchored nails");
+        return;
+    }
     if (frame_fixed) {
         if (!has_layout)
             missing = join(path, "layout") +
                       ": the support has fixed nails and no layout is named, the String is kept";
         return;
     }
-    if (!has_set) {
-        missing = join(path, "anchored") +
-                  ": no nail source, the support has no fixed nails and no anchored set is named, "
-                  "the String is kept";
-        return;
-    }
-    const Value &start = *find(*find(s, "compute"), "start_nail");
-    if (!start.IsNull())
-        refuse("jobs.value", join(join(path, "compute"), "start_nail"),
-               "must be null with anchored nails");
+    missing = join(path, "anchored") +
+              ": no nail source, the support has no fixed nails and no anchored set is named, "
+              "the String is kept";
 }
 
 // The Strings object: each key a canonical id (ADR 0026, point 5), each String checked. Two Strings
 // never share a name (string.duplicate_name, at the name of the later one). `ids` gets the ids,
 // `incomplete` the reason of each String that is kept incomplete.
-void check_strings(const Value &list, const ItemIds &items, std::set<std::uint32_t> &ids,
-                   std::vector<std::string> &incomplete) {
+void check_strings(const Value &list, const ItemIds &items, const ImageKinds &kinds,
+                   std::set<std::uint32_t> &ids, std::vector<std::string> &incomplete) {
     // shortcut: names are compared byte for byte, so the NFC and NFD spellings of one name are two names, upgrade when
     // names are normalised on input.
     std::set<std::string> names;
@@ -834,7 +841,7 @@ void check_strings(const Value &list, const ItemIds &items, std::set<std::uint32
         const std::uint32_t id = id_key(it->name, "strings");
         const std::string path = join("strings", key_of(it->name));
         std::string missing;
-        check_string(it->value, path, items, missing);
+        check_string(it->value, path, items, kinds, missing);
         if (!names.insert(str_of(*find(it->value, "name"))).second)
             refuse("string.duplicate_name", join(path, "name"),
                    "a String of the project already has this name");
@@ -972,8 +979,7 @@ void complete_compute_path(Value &p, Allocator &a) {
 }
 
 // The geometry of an image (data-model.md, Image): an absent geometry takes the defaults (rotation
-// 0, no flip), and an absent member of it too. The rotation is normalised to [0, 360)
-// (data-model.md). A value already in range keeps its text.
+// 0, no flip), and an absent member of it too. The rotation is kept as typed.
 void complete_geometry(Value &record, Allocator &a) {
     Value::MemberIterator m = record.FindMember("geometry");
     if (m == record.MemberEnd()) {
@@ -991,14 +997,6 @@ void complete_geometry(Value &record, Allocator &a) {
         put_bool(g, "flip_horizontal", false, a);
     if (find(g, "flip_vertical") == nullptr)
         put_bool(g, "flip_vertical", false, a);
-    Value &rotation = g["rotation"];
-    double r = std::fmod(rotation.GetDouble(), 360.0);
-    if (r < 0.0)
-        r += 360.0;
-    if (r >= 360.0)
-        r = 0.0; // a negative remainder too small to be kept by the addition above
-    if (r != rotation.GetDouble())
-        rotation.SetDouble(r);
 }
 
 // The Edge object of a reset anchored fill (contracts/c-api.md section 7.2).
@@ -1075,7 +1073,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (next != nullptr)
         next_id = uint64_at(*next, "next_string_id", 1);
     if (strings != nullptr)
-        check_strings(*strings, items, string_ids, incomplete);
+        check_strings(*strings, items, image_kinds, string_ids, incomplete);
     if (next != nullptr)
         for (std::set<std::uint32_t>::const_iterator id = string_ids.begin();
              id != string_ids.end(); ++id)
@@ -1255,9 +1253,10 @@ const char *refused_placement(const std::string &placement, loomora::placement::
     return nullptr;
 }
 
-// The anchored set `set` (its object in anchored.<id>) becomes edge with the Edge defaults when the
-// new type `new_type` does not allow its placement (ADR 0044, spec 014 FR-016). Its other rules are
-// kept. The warning "jobs.fill_reset" names the set by its id.
+// The anchored set `set` (its object in anchored.<id>) becomes edge when the new type `new_type`
+// does not allow its placement (ADR 0044, spec 014 FR-016). Its other members are kept, and the
+// edge object gets the Edge defaults when it is absent. The warning "jobs.fill_reset" names the
+// set by its id.
 void reset_anchored_set(Value &set, std::uint32_t id, const std::string &new_type, Allocator &alloc,
                         Report &warnings) {
     const Value *placement = find(set, "placement");
@@ -1270,14 +1269,13 @@ void reset_anchored_set(Value &set, std::uint32_t id, const std::string &new_typ
     const char *reason = refused_placement(previous, kind);
     if (reason == nullptr)
         return;
-    erase_member(set, "edge");
-    erase_member(set, "density");
-    erase_member(set, "mesh");
-    erase_member(set, "motif");
     set.FindMember("placement")->value.SetString("edge", alloc);
-    Value edge(rapidjson::kObjectType);
-    put_edge_defaults(edge, alloc);
-    put_object(set, "edge", edge, alloc);
+    // Keeps the fill objects: each stored one stays valid whichever placement is chosen.
+    if (set.FindMember("edge") == set.MemberEnd()) {
+        Value edge(rapidjson::kObjectType);
+        put_edge_defaults(edge, alloc);
+        put_object(set, "edge", edge, alloc);
+    }
     warnings.add(format::kWarning, "jobs.fill_reset", kEntryName,
                  "anchored." + format::json::dec(id) + ".placement: " + previous +
                      " is not allowed for " + new_type + ": " + reason,
@@ -1413,8 +1411,9 @@ NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items
                 uses[id] = use;
             }
     }
-    // A String that names an anchored set of its image blocks that set, its image and its frame
-    // (ADR 0048, point 7). A String whose set is not in its image blocks nothing.
+    // A String that names an anchored set of its image blocks that set and its image (ADR 0048,
+    // point 7). Its frame lists it too, but a layout on that frame is not blocked. A String whose
+    // set is not in its image blocks nothing.
     for (std::map<std::uint32_t, Use>::const_iterator it = uses.begin(); it != uses.end(); ++it) {
         const Use &use = it->second;
         std::map<std::uint32_t, ImageSource>::iterator image = sources.images.find(use.image);
@@ -1484,6 +1483,30 @@ std::string anchored_rules_of_string(const char *json, std::size_t len, std::uin
     format::json::JsonWriter writer(out);
     writer.value(rules->value);
     return out;
+}
+
+std::map<std::uint32_t, std::string> anchored_placements(const char *json, std::size_t len) {
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        refuse("jobs.type", kEntryName, "must be a JSON object");
+    std::map<std::uint32_t, std::string> placements;
+    Value::MemberIterator sets = doc.FindMember("anchored");
+    if (sets == doc.MemberEnd() || !sets->value.IsObject())
+        return placements;
+    for (Value::MemberIterator rules = sets->value.MemberBegin(); rules != sets->value.MemberEnd();
+         ++rules) {
+        const std::uint32_t set = id_key(rules->name, "anchored");
+        const std::string path = join("anchored", key_of(rules->name));
+        if (!rules->value.IsObject())
+            refuse("jobs.type", path, "must be an object");
+        const Value *placement = find(rules->value, "placement");
+        if (placement == nullptr)
+            continue;
+        if (!placement->IsString())
+            refuse("jobs.type", join(path, "placement"), "must be a string");
+        placements[set] = str_of(*placement);
+    }
+    return placements;
 }
 
 std::string string_defaults(const char *json, std::size_t len, const StringSizes &sizes) {

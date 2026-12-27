@@ -39,9 +39,12 @@ public sealed partial class ImagesPage
     // The number of the last preview request: an answer that a newer request overtook is dropped.
     private int _previewTicket;
 
-    // The image the stage shows (CustomisationPreview) and the id of the image it is of. Null while the stage is empty.
+    // The image the stage shows (PreviewStage) and the id of the image it is of. Null while the stage is empty.
     // Read and written on the UI thread only.
     private uint? _stageImageId;
+
+    // The pixel size of the image as customised, which frames it on the stage (ShowStageFrame). Null while the stage is empty.
+    private (int Width, int Height)? _stagePixels;
 
     // The controls of the Customisation tab. The threshold slider follows its check, so it is set apart.
     private Control[] CustomisationControls() => new Control[]
@@ -64,19 +67,17 @@ public sealed partial class ImagesPage
 
     private async void RotateRight_Click(object sender, RoutedEventArgs e) => await Rotate(QuarterTurn);
 
-    // Turns the image by `degrees` and stores the turn. The slider shows the turn in (-180, 180].
+    // Turns the image by `degrees` and stores the turn. The slider shows the turn in [-180, 180].
     private Task Rotate(double degrees)
     {
         Quietly(() => RotationSlider.Value = NormalizedDegrees(RotationSlider.Value + degrees));
         return CustomisationCommittedAsync();
     }
 
-    // The degrees of a turn in (-180, 180], as the Rotation slider shows them.
-    private static double NormalizedDegrees(double degrees)
-    {
-        double turned = ((degrees % 360) + 360) % 360;
-        return turned > 180 ? turned - 360 : turned;
-    }
+    // The turn in [-180, 180] degrees, as the Rotation slider shows it and the core keeps it. A turn in the range is kept as typed,
+    // and another turn is wrapped into it.
+    internal static double NormalizedDegrees(double degrees) =>
+        degrees is >= -180 and <= 180 ? degrees : ((degrees + 180) % 360 + 360) % 360 - 180;
 
     // A slider follows its drag in the preview. Its value is stored on release (WireSliders).
     private void Customisation_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomisationChanged();
@@ -110,7 +111,7 @@ public sealed partial class ImagesPage
         {
             Brightness = BrightnessSlider.Value,
             Contrast = ContrastSlider.Value,
-            Gamma = GammaSlider.Value,
+            Gamma = GammaOf(GammaSlider.Value),
             Blur = BlurSlider.Value,
             Threshold = ThresholdOf(ThresholdCheck.IsChecked == true, ThresholdSlider.Value),
             Grayscale = GrayscaleCheck.IsChecked == true,
@@ -133,6 +134,10 @@ public sealed partial class ImagesPage
     // The threshold while its check is on: the slider value rounded to a whole number (Math.Round rounds a half to the even
     // neighbour), null (off) otherwise.
     internal static int? ThresholdOf(bool enabled, double slider) => enabled ? (int)Math.Round(slider) : null;
+
+    // The gamma stored from the slider, rounded to one decimal: a step of 0.1 can leave a binary rounding error, such as
+    // 1.0000000000000002. Math.Round rounds a half away from zero.
+    internal static double GammaOf(double slider) => Math.Round(slider, 1, MidpointRounding.AwayFromZero);
 
     // The values of Reset all edits: the rotation, the mirrors, the tones and the filters return to their defaults. The
     // other values are kept as they are.
@@ -202,11 +207,23 @@ public sealed partial class ImagesPage
         RefreshAnchoredPreview();
     }
 
-    // The one place that sets the stage image, with the id of the image it is of. (null, null empties the stage.)
-    private void SetStageImage(uint? id, Microsoft.UI.Xaml.Media.ImageSource? source)
+    // The one place that sets the stage image, with the id of the image it is of and its pixel size. (null, null, null) empties the stage.
+    private void SetStageImage(uint? id, Microsoft.UI.Xaml.Media.ImageSource? source, (int Width, int Height)? pixels)
     {
         _stageImageId = id;
-        CustomisationPreview.Source = source;
+        _stagePixels = pixels;
+        PreviewStage.SetPicture(source);
+        ShowStageFrame();
+    }
+
+    // Frames the image on the stage at the width in cm, with the height that follows the pixel ratio of the image as customised. With no
+    // image, the stage has no frame.
+    private void ShowStageFrame()
+    {
+        (double widthMm, double heightMm) = _stagePixels is { } pixels
+            ? PreviewFrameMm(WidthCmBox.Value, pixels.Width, pixels.Height)
+            : (0.0, 0.0);
+        PreviewStage.SetFrame(widthMm, heightMm);
     }
 
     private async Task UpdatePreviewAsync()
@@ -216,7 +233,7 @@ public sealed partial class ImagesPage
         int ticket = ++_previewTicket;
         // An image of another id leaves the stage now, not when the new one is decoded.
         if (_stageImageId != edited.Facts.Id)
-            SetStageImage(null, null);
+            SetStageImage(null, null, null);
         ImageGeometry geometry = _geometry;
         ImageAdjustments adjustments = _adjustments;
         try
@@ -224,8 +241,10 @@ public sealed partial class ImagesPage
             PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
             RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
             byte[] png = await Images.EncodePngAsync(shown);
+            // The picture is decoded before it replaces the one on the stage, which keeps the previous picture until then.
+            var picture = await PngSource.DecodeAsync(png);
             if (ticket == _previewTicket && IsEditing(edited))
-                SetStageImage(edited.Facts.Id, PngSource.FromPng(png));
+                SetStageImage(edited.Facts.Id, picture, (shown.Width, shown.Height));
         }
         catch (ImageException ex)
         {

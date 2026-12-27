@@ -120,7 +120,7 @@ Source: `ui/modern/windows-winui3/Prototype/TipsDialog.cs`. A ContentDialog with
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove).
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove). A row whose image has an issue shows a warning button before the "…" button.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -132,6 +132,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
+| Button of a row (warning icon) | `images.image<N>-warning-button` | Button | Warning for <name of the image>: its issues, as the tooltip and the help text. Shown only while the image has one. A click, Enter or Space opens a flyout with each issue in full |
 | MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
@@ -165,7 +166,10 @@ Three groups, collapsed by default. Each control updates the preview while it is
 | Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
 | CheckBox | `images.threshold-check` | CheckBox | Threshold |
 | CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
-| Image | `images.customisation-preview` | Image | The image as customised, on a copy of at most 512 pixels |
+| Image | `images.customisation-preview` | Image | The image as customised, in its frame at the width in centimetres (the box of the stage), on a copy of at most 512 pixels |
+| Button `ZoomOutButton` (in the stage) | `images.zoom-out-button` | Button | Zoom out, on every sub-tab (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `images.zoom-in-button` | Button | Zoom in, on every sub-tab (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `images.reset-view-button` | Button | Reset view (default zoom, no pan), on every sub-tab |
 | Button | `images.reset-edits-button` | Button | Reset all edits, outside the groups |
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
@@ -185,6 +189,8 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | ComboBox | `images.anchored-fill-combo` | ComboBox | Fill of the chosen set: no entry is selected while the set has no fill (the placeholder Choose a fill), then only the fills the image type allows: Edge, Motif and Grid following the contours for solid shapes, Edge and Density for a photograph. Hidden with no set |
 | NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, under the stage in the left column, on the Anchored nails sub-tab: 10 by default, stored on commit (Enter or lost focus). It is indicative until the image is placed on the support. A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
 | TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
+| CheckBox "Show nails" | `images.anchored-show-nails-check` | CheckBox | Show nails, under the stage: shows or hides the anchored nails (checked by default, not stored) |
+| CheckBox "Enlarge nails" | `images.anchored-enlarge-nails-check` | CheckBox | Enlarge nails, under the stage: each nail is at least 5 px across at any zoom when checked, and at its real diameter when cleared (checked by default, not stored) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
 | Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden with no fill) |
 | ComboBox | `images.anchored-edge-detector-combo` | ComboBox | Edge detector: Canny (the default), Sobel. Shown for Edge only |
@@ -276,7 +282,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Editable while a set is shown: the text of the box is the name of the set, typed to rename it or to name a new set, stored on Enter or when the box loses focus. Fixed nails opens on the first set. Empty when the support has no set: no field is shown until + starts one |
+| ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Editable while a set is shown: the text of the box is the name of the set, typed to rename it or to name a new set, stored on Enter or when the box loses focus. Fixed nails opens on the first set. Empty and disabled when the support has no set and + was not pressed: no field is shown until + starts one. Disabled while an operation is pending |
 | Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent colour, while the support has no set shown |
 | Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
 | Expander | `supports.fixed-layout-block` | Group | Layout (the shape, the fill, the placement, Combine with outline): the blocks of the fields of a set are Layout, Size and position, and Nails. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |
@@ -294,7 +300,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
 | Panel | `supports.fixed-area-shape-panel` | Pane | The shape panel of the nailing area, with the fields `supports.fixed-area-<field>` (the ids above) |
 | NumberBox | `supports.fixed-grid-spacing-number` | Spinner/Edit | Grid spacing, shown for the Interior fill |
-| TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a String blocks the support, or a value is missing or refused), hidden when there is none |
+| TextBlock | `supports.fixed-reason-text` | Text | The reason the nails are not computed (a value is missing or refused), hidden when there is none |
 | ComboBoxItem | `supports.fixed-shape-<shape>` | ComboBoxItem | The shape's name, one item per nailing area shape. The CSV coordinates item is disabled with its reason |
 | ComboBoxItem | `supports.fixed-fill-outline`, `supports.fixed-fill-interior` | ComboBoxItem | Outline, Interior (the interior fill) |
 | ComboBoxItem | `supports.fixed-placement-delaunay`, `supports.fixed-placement-grid` | ComboBoxItem | Delaunay, Grid (the interior placement) |
@@ -319,7 +325,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
-| NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
+| NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm), its spin buttons step by 0.1 mm |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
@@ -371,10 +377,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
-| ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
-| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Enabled and empty when the support has none, with the reason as placeholder and help text. Disabled while the chosen image has anchored nails, with the reason as placeholder and help text |
-| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, under the title "Anchored nails". Shown only when the image has sets. Disabled while the support has fixed nail sets, with the reason as help text |
-| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
+| ComboBox | `string.support-combo` | ComboBox | Support. The nail sets do not disable it. A change of support chooses the nail source that the new support gives: its only fixed nail set, or else the anchored set of the image |
+| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support, and No nails. Disabled when the support has no fixed nail set, or when the image is solid shapes (a solid shape image takes an anchored set), with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and has anchored sets. An anchored set of a photograph does not disable it: the String page shows the nail choice rules instead |
+| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, and No nails, under the title "Anchored nails". Always shown. Disabled when the image has no anchored set, with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and the support has fixed nail sets |
+| TextBlock | `string.nail-problem-text` | Text | The reason the nail source cannot be saved, under the nail dropdowns. Collapsed when there is none |
+| ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). The nail sets do not disable it. A change of image chooses the nail source that the new image gives: a solid shape image takes its anchored set |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
@@ -409,18 +416,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
-| Expander `FillPanel` | `string.fill-pattern-section` | Group | Fill pattern |
-| RadioButtons `FillPatternRadios` | `string.fill-pattern-group` | Group | Fill pattern |
-| RadioButton "Hatching" | `string.hatching-radio` | RadioButton | Hatching |
-| RadioButton "Triangulation" | `string.triangulation-radio` | RadioButton | Triangulation |
-| RadioButton "Polygonal patterns" | `string.polygonal-patterns-radio` | RadioButton | Polygonal patterns |
-| RadioButton "Eulerian path" | `string.eulerian-path-radio` | RadioButton | Eulerian path |
-| NumberBox `HatchAngleBox` | `string.hatch-angle-number` | Spinner/Edit | Hatching angle |
-| NumberBox `HatchStepBox` | `string.hatch-step-number` | Spinner/Edit | Hatching step |
-| ComboBox `PolygonShapeBox` | `string.polygon-shape-combo` | ComboBox | Polygon shape |
-| NumberBox `CellSizeBox` | `string.cell-size-number` | Spinner/Edit | Cell size (mm) |
-| TextBlock `TriangulationHint` | `string.triangulation-hint-text` | Text | Fills the shapes with triangles. No extra parameter. |
-| TextBlock `EulerianHint` | `string.eulerian-hint-text` | Text | One continuous line through the whole shape. No extra parameter. |
+| TextBlock `VectorFillText` | `string.vector-fill-text` | Text | The fill comes from the motif of the anchored nail set: <pattern>. |
 | Expander `PhotoPanel` | `string.algorithm-section` | Group | Algorithm |
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
 | Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |

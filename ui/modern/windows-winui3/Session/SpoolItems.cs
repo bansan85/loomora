@@ -30,6 +30,9 @@ internal static unsafe class SpoolItems
     // Millimetres in a metre: the page types the length in metres, the file holds millimetres.
     internal const double MillimetresPerMetre = 1000;
 
+    // The length in millimetres of a length typed in metres, as typed (no rounding).
+    internal static double LengthMmOf(double metres) => metres * MillimetresPerMetre;
+
     // The name, the colour, the opacity, the diameter (mm) and the length (m) of a new spool: the values the Spools page opens with.
     internal const string NewName = "Spool";
     internal const string NewColour = "#000000";

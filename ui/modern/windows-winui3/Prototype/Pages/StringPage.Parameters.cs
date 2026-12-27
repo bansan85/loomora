@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
@@ -21,11 +22,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class StringPage
 {
     // The tokens of the closed lists of the compute object (ADR 0025 and 0026), in the order of the XAML items.
-    private static readonly string[] FillPatterns = { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" };
     private static readonly string[] Algorithms = { JobsEntry.Greedy, JobsEntry.LeastSquares, JobsEntry.Metaheuristic };
     private static readonly string[] Resolutions = { JobsEntry.StandardResolution, "high_quality", "low_memory" };
     private static readonly string[] Engines = { JobsEntry.AutoEngine, "cpu", "gpu" };
-    private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
     // The name of the result of a String that holds none.
@@ -37,8 +36,8 @@ public sealed partial class StringPage
     // The text of the graphics card item until the backend answers (GpuInfo.Checked).
     private const string CheckingGpu = "Checking the graphics card...";
 
-    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image is computed in the
-    // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
+    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image whose set has a motif
+    // is computed in the vector mode with the pattern of the motif. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
 
     // The number fields of the parameters and their rules (FieldRules): a value out of range is flagged and not saved.
@@ -47,18 +46,24 @@ public sealed partial class StringPage
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
+    // The maximum length (m) and the line count the person typed on a new String. Null for a field the person never typed.
+    private double? _typedMaxLengthM;
+    private double? _typedLines;
+
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
-    // A vector run draws the motif of a fixed nail set, so a String with an anchored set runs in the photographic mode: the core
-    // refuses a vector run with anchored nails (c_api_path.cpp, check_vector_run).
-    private bool VectorMode => VectorDelivered && SolidImage && _anchoredSetId == null;
+    // The motif of the anchored set of the String, null when it has none (a photograph).
+    private JsonObject? AnchoredMotif => JobsEntry.SetMotifOf(Session, _anchoredSetId);
+
+    // A String whose anchored set has a motif is a vector run of a solid-shapes image: its fill is the pattern of that motif.
+    private bool VectorMode => VectorDelivered && SolidImage && AnchoredMotif != null;
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox, FillPatternRadios, HatchAngleBox,
-        HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
+        ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox,
+        AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
     };
@@ -100,12 +105,7 @@ public sealed partial class StringPage
     {
         // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
         // remapped, and the next save writes them back unchanged.
-        FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
-        HatchAngleBox.Value = p.Hatching.AngleDeg;
-        HatchStepBox.Value = p.Hatching.StepMm;
-        PolygonShapeBox.SelectedIndex = Math.Max(0, Array.IndexOf(PolygonShapes, p.Polygonal.Shape));
-        CellSizeBox.Value = p.Polygonal.CellSizeMm;
         LambdaBox.Value = p.LeastSquares.RegularisationLambda;
         NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
@@ -124,35 +124,36 @@ public sealed partial class StringPage
 
     // ---- the parameters ----
 
-    private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // A vector run says where its fill comes from and which pattern it is, in one line of the page's text style.
+    private void ShowVectorFill()
     {
-        UpdateFillPattern();
-        ParameterChanged();
+        if (VectorFillText == null)
+            return;
+        bool vector = VectorMode;
+        VectorFillText.Text = vector
+            ? "The fill comes from the motif of the anchored nail set: " + PatternName(ImagesPage.MotifPatternOf(AnchoredMotif)) + "."
+            : string.Empty;
+        VectorFillText.Visibility = Show(vector);
     }
 
-    // Solid shapes show the fill patterns; photographs show the algorithms.
+    // The name of a motif pattern token, as the Anchored nails tab names its patterns.
+    private static string PatternName(string token) => token switch
+    {
+        "hatching" => "Hatching",
+        "triangulation" => "Triangulation",
+        "polygonal_patterns" => "Polygonal patterns",
+        "eulerian_path" => "Eulerian path",
+        _ => token,
+    };
+
+    // Photographs show the algorithms; a vector run shows neither.
     private void ShowImagePanels()
     {
-        if (FillPanel == null || PhotoPanel == null || AlgorithmParamsPanel == null)
+        if (PhotoPanel == null || AlgorithmParamsPanel == null)
             return;
         bool solid = VectorMode;
-        FillPanel.Visibility = Show(solid);
         PhotoPanel.Visibility = Show(!solid);
         AlgorithmParamsPanel.Visibility = Show(!solid);
-    }
-
-    // Each fill pattern shows its own parameters: hatching the angle and step, polygonal patterns the shape and
-    // the cell size. Triangulation and Eulerian path have no parameter, only a hint.
-    private void UpdateFillPattern()
-    {
-        if (FillPatternRadios == null || HatchPanel == null || PolygonPanel == null
-            || TriangulationHint == null || EulerianHint == null)
-            return;
-        int pattern = FillPatternRadios.SelectedIndex;
-        HatchPanel.Visibility = Show(pattern == 0);
-        TriangulationHint.Visibility = Show(pattern == 1);
-        PolygonPanel.Visibility = Show(pattern == 2);
-        EulerianHint.Visibility = Show(pattern == 3);
     }
 
     // The parameters of the chosen algorithm. Greedy has none beyond the seed.
@@ -298,7 +299,17 @@ public sealed partial class StringPage
     // The layer slider runs from 0 to the number of lines.
     private void LinesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
+        if (!_loading)
+            _typedLines = LinesBox.Value;
         UpdateLayer();
+        ParameterChanged();
+    }
+
+    // The maximum length the person types is kept when the core defaults change (ShowCoreDefaults).
+    private void MaxLengthBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_loading)
+            _typedMaxLengthM = MaxLengthBox.Value;
         ParameterChanged();
     }
 
@@ -333,18 +344,12 @@ public sealed partial class StringPage
 
     // ---- saving ----
 
-    // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
+    // The number fields and their rules. Both algorithm objects are saved whichever algorithm is chosen, so their fields are checked
+    // even when their panel is hidden.
     private void RegisterFields()
     {
-        _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
-                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
-        _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,
-                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
-        _gate.Add(CellSizeBox, CellSizeFrame, FieldRules.CellSize("Cell size (mm)").Problem,
-                  () => FillPatternChosen() == JobsEntry.PolygonalPattern);
-        _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => AlgorithmChosen() == JobsEntry.LeastSquares);
-        _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem,
-                  () => AlgorithmChosen() == JobsEntry.Metaheuristic);
+        _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => true);
+        _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem, () => true);
         _gate.Add(SeedBox, SeedFrame, FieldRules.Seed.Problem);
         _gate.Add(LinesBox, LinesFrame, FieldRules.Lines.Problem);
         _gate.Add(MaxLengthBox, MaxLengthFrame, FieldRules.MaxLength.Problem);
@@ -386,11 +391,6 @@ public sealed partial class StringPage
         ProblemText.Visibility = VisibleIf(problem.Length > 0);
     }
 
-    // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
-    private string FillPatternChosen() => VectorMode
-        ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
-        : JobsEntry.NoFillPattern;
-
     private string AlgorithmChosen() => Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)];
 
     // Shows the stored parameters of a String (or the defaults of a new one), without any change event.
@@ -405,24 +405,37 @@ public sealed partial class StringPage
     private void ShowParameterControls()
     {
         ShowImagePanels();
-        UpdateFillPattern();
+        ShowVectorFill();
+        ShowStartNail();
         UpdateAlgorithm();
         UpdateEngine();
         UpdateCompare();
         UpdateLayer();
     }
 
+    // An anchored set takes no start nail: its box shows empty, and the typed value is not kept for a fixed set chosen later.
+    private void ShowStartNail()
+    {
+        if (StringNailRules.StartNailReason(CurrentNailChoice()) != null)
+            Quietly(() => StartNailBox.Value = double.NaN);
+    }
+
     // A new String takes the lines and the maximum length the core gives for it (JobsEntry.StringDefaultsOf). The core gives none
-    // while the String has no spool, support or nail source: the fields then stay empty, and Start is refused.
+    // while the String has no spool, support or nail source: the fields then stay empty, and Start is refused. A value the person
+    // typed stays (FieldAfterDefaults).
     private void ShowCoreDefaults()
     {
         (double? maxLength, int? lines) = JobsEntry.StringDefaultsOf(Session, CurrentString());
         Quietly(() =>
         {
-            MaxLengthBox.Value = maxLength is double length ? length : double.NaN;
-            LinesBox.Value = lines is int count ? count : double.NaN;
+            MaxLengthBox.Value = FieldAfterDefaults(_typedMaxLengthM, maxLength);
+            LinesBox.Value = FieldAfterDefaults(_typedLines, lines);
         });
     }
+
+    // The value a new String's field shows once the core defaults are read: the typed value stays, a field the person never typed
+    // (null) takes the core default, and a field with no core default is empty (NaN).
+    internal static double FieldAfterDefaults(double? typed, double? coreDefault) => typed ?? coreDefault ?? double.NaN;
 
     // A saved String that holds no line count or no maximum length shows the core's default for each of them, as a new String does.
     // Without an editor (a light project) the default is empty, as it is for a String with no spool.
@@ -454,15 +467,12 @@ public sealed partial class StringPage
     private ComputePathParams PageParameters() => new ComputePathParams(
         VectorMode ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
         AlgorithmChosen(),
-        FillPatternChosen(),
         DoubleOf(MaxLengthBox.Value), DoubleOf(ErrorThresholdBox.Value),
-        double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
+        StringNailRules.StartNailOf(CurrentNailChoice(),
+                                    double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value)),
         IntOf(LinesBox.Value),
         Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
         Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
-        new HatchingParams(DoubleOf(HatchAngleBox.Value), DoubleOf(HatchStepBox.Value)),
-        new PolygonalParams(
-            PolygonShapes[Math.Clamp(PolygonShapeBox.SelectedIndex, 0, PolygonShapes.Length - 1)], DoubleOf(CellSizeBox.Value)),
         new LeastSquaresParams(DoubleOf(LambdaBox.Value), NonNegativeCheck.IsChecked == true),
         new MetaheuristicParams(
             Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
@@ -527,14 +537,16 @@ public sealed partial class StringPage
             {
                 // The fixed nail set dropdown gives its placeholder reason as help text too, so assistive tools read it.
                 string normalHelp = control == FixedSetBox ? (FixedSetReason() ?? help) : help;
-                ApplyEditing(control, normalHelp, NailSetReason(control));
+                ApplyEditing(control, normalHelp, NailReason(control));
             }
         }
     }
 
-    // The reason a nail source dropdown is disabled, null for the other controls and for a dropdown that can be chosen.
-    private string? NailSetReason(Control control) =>
-        control == FixedSetBox ? FixedSetDisabledReason() : control == AnchoredSetBox ? AnchoredSetReason() : null;
+    // The reason a nail source dropdown or the start nail is disabled, null for the other controls and for one that can be used.
+    private string? NailReason(Control control) => control == FixedSetBox ? FixedSetDisabledReason()
+        : control == AnchoredSetBox ? AnchoredSetReason()
+        : control == StartNailBox ? StringNailRules.StartNailReason(CurrentNailChoice())
+        : null;
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
     // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves
@@ -547,7 +559,7 @@ public sealed partial class StringPage
         StringParams? stored = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
         if (stored == null)
             return null;
-        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(stored));
+        return await PathComputationSession.ValidateAsync(Session, JobsEntry.RequestFor(Session, stored));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.

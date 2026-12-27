@@ -48,6 +48,20 @@ internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? T
     // One id per row (tests/ui/automation-ids.md, Images): images.image<N>-actions-button.
     public string ActionsId => "images.image" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
+    // The issues of the image, as the Images list warns about them (ImageSetRules.IssuesOf). Set by the page before the list is shown.
+    public IReadOnlyList<string> Issues { get; set; } = Array.Empty<string>();
+
+    // The warning button of the row is shown only while the image has an issue.
+    public Visibility WarningVisibility => Issues.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    // The issues, one per line: the tooltip and the help text of the warning button.
+    public string WarningText => string.Join("\n", Issues);
+
+    public string WarningName => "Warning for " + Name;
+
+    // One id per row (tests/ui/automation-ids.md, Images): images.image<N>-warning-button.
+    public string WarningId => "images.image" + Id.ToString(CultureInfo.InvariantCulture) + "-warning-button";
+
     public override string ToString() => Name;
 
     // What the row shows beside the name; null (the placeholder icon stays) when the image has no thumbnail.
@@ -133,19 +147,23 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         CloseEditorIfGone();
     }
 
-    // The images of the project in the order of the session, each with the type saved for it.
+    // The images of the project in the order of the session, each with the type saved for it and its issues.
     internal static ImageItem[] Rows()
     {
         if (!Session.HasProject)
             return Array.Empty<ImageItem>();
         JsonObject? jobs = JobsBase(out _);
         Dictionary<uint, ImageFacts> facts = ReadImageFacts();
+        IReadOnlyList<AnchoredSetEntry>? sets = JobsEntry.AnchoredSetEntriesOf(Session);
         return Session.Items(Native.KindImage).Select(id =>
         {
             ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Image " + id, 0, 0);
             string? type = Token(jobs, id, "type");
             return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id),
-                                 type == null ? string.Empty : TypeText(type));
+                                 type == null ? string.Empty : TypeText(type))
+            {
+                Issues = ImageSetRules.IssuesOfListing(type ?? string.Empty, sets, id),
+            };
         }).ToArray();
     }
 
@@ -195,8 +213,26 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             ShowMenu(anchor, image);
     }
 
-    // Keeps a tap on the "…" button from reaching the row (ItemClick), so that the button does not open the editor.
+    // Keeps a tap on a button of the row (the warning or the "…" button) from reaching the row (ItemClick), so that the button does
+    // not open the editor.
     private void ImageActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // The warning button of a row: its issues in full, in a flyout below the button. A click, Enter or Space opens it.
+    private void ImageWarning_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ImageItem image } anchor)
+            ShowWarning(anchor, image);
+    }
+
+    // One text block per issue, in a flyout that the warning button opens.
+    private static void ShowWarning(FrameworkElement anchor, ImageItem image)
+    {
+        var issues = new StackPanel { Spacing = 8, MaxWidth = 320 };
+        foreach (string issue in image.Issues)
+            issues.Children.Add(new TextBlock { Text = issue, TextWrapping = TextWrapping.Wrap });
+        var flyout = new Flyout { Content = issues };
+        flyout.ShowAt(anchor);
+    }
 
     // A click on a row opens its editor, as Edit… does (OpenEditor checks Blocked).
     private void ImageList_ItemClick(object sender, ItemClickEventArgs e)
@@ -367,21 +403,24 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
     // The colour mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
-    // dimensions.
+    // dimensions. The width_cm member is written only when the image has a width: the core keeps the stored width when the JSON has none.
     private static string ImageJson(string name, DecodedImage image, (int Type, int Mode) chosen) =>
-        ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height);
+        ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height, null);
 
-    private static string ImageJson(string name, string colorMode, int width, int height)
+    internal static string ImageJson(string name, string colorMode, int width, int height, double? widthCm)
     {
         string shape = width > height ? "landscape" : width < height ? "portrait" : "square";
-        return new JsonObject
+        var item = new JsonObject
         {
             ["name"] = name,
             ["color_mode"] = colorMode,
             ["shape"] = shape,
             ["width_px"] = width,
             ["height_px"] = height,
-        }.ToJsonString();
+        };
+        if (widthCm is double cm)
+            item["width_cm"] = cm;
+        return item.ToJsonString();
     }
 
     // Black and white for solid shapes in gray, gray for a photograph in gray, color in colour.

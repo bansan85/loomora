@@ -88,9 +88,19 @@ public sealed partial class PositioningPage
         return new NailingAreaPlan(nails, labels, shape, name);
     }
 
-    // The paper the person chose, with the overlap and the margin of the plan.
+    // The paper of the export settings, with the overlap and the margin of the plan.
     private TemplateSettings PlanSettings() =>
-        new TemplateSettings(PlanPaperBox.SelectedIndex == PlanA3Index, PlanOverlapMm, PlanMarginMm);
+        new TemplateSettings(_export.NailPlanPaper == ExportPaper.A3, PlanOverlapMm, PlanMarginMm);
+
+    // Stores the paper of the nail plan as the box shows it.
+    private void SetPlanPaper()
+    {
+        if (!_showingExport)
+            ChangeExport(settings => settings with
+            {
+                NailPlanPaper = PlanPaperBox.SelectedIndex == PlanA3Index ? ExportPaper.A3 : ExportPaper.A4,
+            });
+    }
 
     // Shows the outcome in the status line. Its live setting gives the priority of the announcement (FR-018).
     private void ShowPlanStatus(string text, AutomationLiveSetting setting)

@@ -1,16 +1,18 @@
 // The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
-// the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
+// the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
+// fit of the box on the stage), the nail colour, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
-// the state of the set dropdown, the Edge options order and the reason that turns the editor fields off.
+// the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the order of the anchored groups
+// the reason that turns the editor fields off, and the warning button of a row.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
@@ -23,10 +25,8 @@ internal static class ImagesPageSelfTest
         CheckTabs(failures);
         CheckStartTab(failures);
         CheckAnchoredOrder(failures);
-        CheckChoiceText(failures);
         CheckPhotographFills(failures);
         CheckSolidShapesFills(failures);
-        CheckBlockedFills(failures);
         CheckFillOptionsHeader(failures);
         CheckAnchoredGroups(failures);
         CheckEdgeThresholds(failures);
@@ -42,19 +42,112 @@ internal static class ImagesPageSelfTest
         CheckSetUsersNote(failures);
         CheckSetControls(failures);
         CheckThreshold(failures);
+        CheckGammaSlider(failures);
+        CheckGammaRounding(failures);
         CheckWidth(failures);
+        CheckImageJsonWidth(failures);
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
         CheckStageImageOnList(failures);
         CheckAnchoredWidthHint(failures);
         CheckAnchoredNailsDefaults(failures);
+        CheckFillKeepsRules(failures);
+        CheckAnchoredObjectsKept(failures);
+        CheckRunCarriesChosenPattern(failures);
+        CheckRotationAsTyped(failures);
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
         CheckSetBoxEnabled(failures);
-        CheckEdgeOptionsFirst(failures);
+        CheckSetLabel(failures);
+        CheckStepMinimums(failures);
+        CheckMotifPatterns(failures);
+        CheckMotifObjects(failures);
+        CheckNailsGroupLast(failures);
         CheckEditOffReason(failures);
+        CheckWarningRow(failures);
+        CheckViewOptions(failures);
+        CheckFrameOutline(failures);
+    }
+
+    // The frame of the image and its outline are drawn whenever the image has a frame, whatever the view options of the stage. Without a
+    // frame, the frame is hidden.
+    private static void CheckFrameOutline(List<string> failures)
+    {
+        var stage = new ImageStage();
+        if (stage.FindName("FrameBorder") is not Microsoft.UI.Xaml.Controls.Border frame)
+        {
+            failures.Add("images page, the frame of the image on the stage must exist");
+            return;
+        }
+        stage.ShowNails = false;
+        stage.EnlargeNails = false;
+        stage.SetFrame(100, 50);
+        Expect(failures, frame.Visibility == Microsoft.UI.Xaml.Visibility.Visible && frame.BorderBrush != null,
+               "with a frame, the frame of the image and its outline must be drawn whatever the view options");
+        stage.SetFrame(0, 0);
+        Expect(failures, frame.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+               "without a frame, the frame of the image must be hidden");
+    }
+
+    // The view options under the stage: Show nails and Enlarge nails are check boxes under the stage, above the width block. They are
+    // checked by default, and the stage starts with both on. They are hidden until the Anchored nails sub-tab is shown, and they are
+    // not stored. The Show image area check box is gone: the frame of the image is always shown.
+    private static void CheckViewOptions(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("ShowNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox nails
+            || page.FindName("EnlargeNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox enlarge
+            || page.FindName("ViewOptionsPanel") is not Microsoft.UI.Xaml.Controls.StackPanel panel
+            || page.FindName("PreviewStage") is not ImageStage stage)
+        {
+            failures.Add("images page, the Show nails and Enlarge nails check boxes, their panel and the stage must exist");
+            return;
+        }
+        Expect(failures, page.FindName("ShowImageAreaBox") is null,
+               "the Show image area check box must be gone, since the frame of the image is always shown");
+        Expect(failures, nails.IsChecked == true && enlarge.IsChecked == true,
+               "the Show nails and Enlarge nails check boxes must be checked by default");
+        Expect(failures, stage.ShowNails && stage.EnlargeNails,
+               "the stage must start with both view options on, as its check boxes show");
+        Expect(failures, panel.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+               "the view options must be hidden until the Anchored nails sub-tab is shown");
+        Expect(failures, (string?)nails.Content == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(nails) == "images.anchored-show-nails-check",
+               "the Show nails check box must be labelled and named Show nails, with the id images.anchored-show-nails-check");
+        Expect(failures, (string?)enlarge.Content == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(enlarge) == "images.anchored-enlarge-nails-check",
+               "the Enlarge nails check box must be labelled and named Enlarge nails, with the id images.anchored-enlarge-nails-check");
+        if (page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border host
+            || page.FindName("WidthPanel") is not Microsoft.UI.Xaml.Controls.StackPanel width
+            || host.Parent is not Microsoft.UI.Xaml.Controls.Panel column)
+        {
+            failures.Add("images page, the stage, the width block and the column of the stage must exist on the page");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = column.Children.ToList();
+        int stageIndex = children.IndexOf(host);
+        int viewIndex = children.IndexOf(panel);
+        int widthIndex = children.IndexOf(width);
+        Expect(failures, stageIndex >= 0 && stageIndex < viewIndex && viewIndex < widthIndex,
+               "the view options must sit under the stage and above the width block, in the same left column");
+    }
+
+    // A row shows its warning button only while its image has an issue. The button is named after the image, and its id is in the
+    // images pattern (tests/ui/automation-ids.md).
+    private static void CheckWarningRow(List<string> failures)
+    {
+        var clean = new ImageItem(3, "Shape", "Solid shapes");
+        var flagged = new ImageItem(4, "Shape", "Solid shapes") { Issues = new[] { ImageSetRules.NoSetIssue } };
+        Expect(failures, clean.WarningVisibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+            "a row with no issue must hide its warning button");
+        Expect(failures, flagged.WarningVisibility == Microsoft.UI.Xaml.Visibility.Visible && flagged.WarningText == ImageSetRules.NoSetIssue,
+            "a row with an issue must show its warning button, with the issue as its text");
+        Expect(failures, flagged.WarningName == "Warning for Shape" && flagged.WarningId == "images.image4-warning-button",
+            "the warning button of a row must be named after its image, with the id images.image<N>-warning-button");
     }
 
     // The stage shows the image of the editor only. Once the list is shown, the stage holds no image: the image of an earlier editor
@@ -62,14 +155,14 @@ internal static class ImagesPageSelfTest
     private static void CheckStageImageOnList(List<string> failures)
     {
         var page = new ImagesPage();
-        if (page.FindName("CustomisationPreview") is not Microsoft.UI.Xaml.Controls.Image stage)
+        if (page.FindName("PreviewStage") is not ImageStage stage)
         {
-            failures.Add("images page, the stage image must exist on the page");
+            failures.Add("images page, the stage must exist on the page");
             return;
         }
-        stage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        stage.SetPicture(new Microsoft.UI.Xaml.Media.Imaging.BitmapImage());
         page.ShowList();
-        Expect(failures, stage.Source == null,
+        Expect(failures, !stage.HasPicture,
                "the stage must hold no image once the list is shown, so that an earlier image never shows while another one is opened");
     }
 
@@ -103,7 +196,7 @@ internal static class ImagesPageSelfTest
 
     // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
     // (no solid). The image sent to the placement keeps at most 4096 px a side (nearest sampling). The box of the image is its width
-    // in mm and the height of the image as customised. The box is fitted on the stage with the same scale in both directions.
+    // in mm and the height of the image as customised. The stage draws the box at the base scale of the support stage.
     private static void CheckAnchoredPreview(List<string> failures)
     {
         Expect(failures, ImagesPage.LumaOf(255, 0, 0, 255) == 76, "a pure red opaque pixel must have the luminance 76");
@@ -122,10 +215,29 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.PreviewFrameMm(10, 200, 400) == (100, 200),
                "a 10 cm image of 200 by 400 px must frame a box of 100 by 200 mm");
 
-        Expect(failures, ImagesPage.StageFit(100, 50, 200, 200) == (2, 0, 50),
-               "a 100 by 50 mm box on a 200 by 200 stage must scale 2 px per mm and centre vertically");
-        Expect(failures, ImagesPage.StageFit(50, 100, 200, 200) == (2, 50, 0),
-               "a 50 by 100 mm box on a 200 by 200 stage must scale 2 px per mm and centre horizontally");
+        Expect(failures, ImageStage.BaseScale(100, 50) == 2.8,
+               "a 100 by 50 mm frame must show its longer side at 280 px, so 2.8 px per mm, as the support stage does");
+        Expect(failures, ImageStage.BaseScale(50, 100) == 2.8,
+               "a 50 by 100 mm frame must give the same base scale, whatever its direction");
+        Expect(failures, ImageStage.BaseScale(200, 100) == 1.4,
+               "a 200 by 100 mm frame must show its longer side at 280 px, so 1.4 px per mm");
+        Expect(failures, ImageStage.BaseScale(0, 0) == 2.8,
+               "without a frame the base scale must use the default side of 100 mm");
+
+        var nailStage = new ImageStage();
+        Expect(failures, nailStage.DrawnRadiusMm(4, 2) == 2,
+               "with Enlarge nails, a nail of 4 mm at 2 px per mm must keep its real radius of 2 mm, as it is over 5 px across");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 10) == 0.25,
+               "with Enlarge nails, a nail of 0.2 mm at 10 px per mm must be drawn 5 px across, a radius of 0.25 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 1) == 2.5,
+               "with Enlarge nails, a nail at 1 px per mm must be drawn 5 px across, a radius of 2.5 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 4) * 4 == 2.5,
+               "with Enlarge nails, a nail at 4 px per mm must still be 5 px across, whatever the zoom");
+        nailStage.EnlargeNails = false;
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 10) == 0.1,
+               "with Enlarge nails cleared, a nail of 0.2 mm at 10 px per mm must keep its real radius of 0.1 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 1) == 0.1,
+               "with Enlarge nails cleared, a nail under a pixel must keep its real radius, even below a pixel");
 
         var pixels = new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 };
         PlacementGray pair = ImagesPage.PlacementGrayOf(new RgbaImage(pixels, 2, 1), 4096);
@@ -142,7 +254,7 @@ internal static class ImagesPageSelfTest
     // of the Supports stage: the one constant DrawingStyle.NailColor, which JobStage gives its nails too.
     private static void CheckNailColour(List<string> failures)
     {
-        Expect(failures, SameColour(ImagesPage.NailDotsPath(new Microsoft.UI.Xaml.Media.GeometryGroup()).Fill, DrawingStyle.NailColor),
+        Expect(failures, SameColour(new ImageStage().NailFill, DrawingStyle.NailColor),
                "the anchored preview dots must take the nail colour of the Supports stage");
         var fillIcon = new Microsoft.UI.Xaml.Controls.Canvas();
         PlacementIcons.Fill(fillIcon, 0);
@@ -184,6 +296,21 @@ internal static class ImagesPageSelfTest
                "the height must read Height 20 cm, and nothing when there is none");
     }
 
+    // The image JSON writes the width of the image (width_cm) when it has one and omits it when it has none. A rename, a
+    // replacement or a colour change sends the current width, so the core keeps it.
+    private static void CheckImageJsonWidth(List<string> failures)
+    {
+        System.Text.Json.Nodes.JsonObject? withWidth = ParsedObject(ImagesPage.ImageJson("Logo", "bw", 32, 16, 12.5));
+        Expect(failures, withWidth?["width_cm"]?.GetValue<double>() == 12.5, "an image JSON must write a width that the image has");
+        Expect(failures, withWidth?["width_px"]?.GetValue<int>() == 32, "an image JSON must keep the pixel width next to the width");
+        System.Text.Json.Nodes.JsonObject? withoutWidth = ParsedObject(ImagesPage.ImageJson("Logo", "bw", 32, 16, null));
+        Expect(failures, withoutWidth != null && !withoutWidth.ContainsKey("width_cm"),
+               "an image JSON must omit width_cm when the image has no width");
+    }
+
+    private static System.Text.Json.Nodes.JsonObject? ParsedObject(string json) =>
+        System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject();
+
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
     private static void CheckTabs(List<string> failures)
     {
@@ -209,12 +336,12 @@ internal static class ImagesPageSelfTest
             new FillAvailability("density", true, string.Empty, true),
             new FillAvailability("edge", true, string.Empty, true),
         };
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(fills, Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(fills);
         Expect(failures, choices.Count == 4, "the anchored fill list must hold the four fills");
         if (choices.Count != 4)
             return;
-        Expect(failures, choices[0].Fill == "edge" && choices[0].Text == "Edge" && choices[0].Allowed,
-               "Edge must come first in the Fill list, named Edge and allowed");
+        Expect(failures, choices[0].Fill == "edge" && choices[0].Text == "Edge",
+               "Edge must come first in the Fill list, named Edge");
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density", "motif", "mesh" }),
                "the anchored fills must follow the order Edge, Density, Motif, Grid following the contours");
         Expect(failures,
@@ -224,58 +351,23 @@ internal static class ImagesPageSelfTest
                "the Fill list must have no entry that removes the rules, since a set with no fill shows the placeholder");
     }
 
-    // An allowed fill shows its name alone. A fill blocked by fixed nails stays listed, disabled, with the reason in parentheses.
-    private static void CheckChoiceText(List<string> failures)
-    {
-        IReadOnlyList<FillAvailability> allowed = new[]
-        {
-            new FillAvailability("edge", true, string.Empty, true),
-            new FillAvailability("density", true, string.Empty, true),
-            new FillAvailability("motif", true, string.Empty, true),
-            new FillAvailability("mesh", true, string.Empty, true),
-        };
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(allowed, Array.Empty<string>());
-        Expect(failures, Choice(choices, "density") is { Allowed: true, Text: "Density" }, "an allowed fill must show its name alone");
-        IReadOnlyList<AnchoredChoice> blocked = ImagesPage.AnchoredChoices(allowed, new[] { "Support A" });
-        Expect(failures, Choice(blocked, "edge") is { Allowed: false, Text: "Edge (blocked by the fixed nails of \"Support A\")" },
-               "a fill blocked by fixed nails must show its reason in parentheses after its name");
-    }
-
-    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry, and no disabled entry.
+    // A photograph allows Edge and Density: the list has no Motif or Grid following the contours entry.
     private static void CheckPhotographFills(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"));
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density" }),
                "a photograph must list Edge and Density, in this order, and no other fill");
-        Expect(failures, Choice(choices, "edge") is { Allowed: true }, "a photograph must allow Edge");
-        Expect(failures, Choice(choices, "density") is { Allowed: true }, "a photograph must allow Density");
         Expect(failures, Choice(choices, "motif") is null, "a photograph must not list Motif");
         Expect(failures, Choice(choices, "mesh") is null, "a photograph must not list Grid following the contours");
-        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list must have no disabled entry for a photograph");
     }
 
-    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry and no disabled entry.
+    // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry.
     private static void CheckSolidShapesFills(List<string> failures)
     {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"));
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(
                    new[] { JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
                "solid shapes must list Edge, Motif and Grid following the contours, in this order, and no Density");
-        Expect(failures, choices.All(choice => choice.Allowed), "the Fill list of solid shapes must have no disabled entry");
-    }
-
-    // While Strings use the image on a support with fixed nails, the fills of the image type are disabled and their reason names
-    // those Strings (spec FR-014a).
-    private static void CheckBlockedFills(List<string> failures)
-    {
-        IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"),
-                                                                           new[] { "Square String", "Round String" });
-        Expect(failures, choices.Count == 3, "the three fills of solid shapes must stay listed while Strings block them");
-        Expect(failures, choices.All(choice => !choice.Allowed),
-               "every anchored fill must be disabled while a String uses fixed nails with this image");
-        Expect(failures, choices.All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
-                                               && choice.Text.Contains("Round String", StringComparison.Ordinal)),
-               "the reason of a blocked fill must name the Strings that block it");
     }
 
     // The options of a fill form their own group, named after the fill. Edge, Density, Motif and Grid following the contours have
@@ -520,6 +612,25 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.ThresholdOf(false, 255) == null, "a disabled threshold must be off at 255");
     }
 
+    // The Gamma slider moves by 0.1 with the keyboard (SmallChange) and snaps to 0.1 steps (StepFrequency).
+    private static void CheckGammaSlider(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider { StepFrequency: 0.1, SmallChange: 0.1 },
+               "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
+    }
+
+    // The gamma that the Customisation stores has one decimal: a step of 0.1 can leave a binary rounding error (1.0000000000000002
+    // becomes 1), and the rounding is half away from zero.
+    private static void CheckGammaRounding(List<string> failures)
+    {
+        Expect(failures, ImagesPage.GammaOf(0.1 + 0.2) == 0.3, "a gamma of 0.1 + 0.2 must be stored as 0.3");
+        Expect(failures, ImagesPage.GammaOf(1.0000000000000002) == 1.0, "a gamma of 1.0000000000000002 must be stored as 1");
+        Expect(failures, ImagesPage.GammaOf(1.25) == 1.3, "a gamma of 1.25 must be stored as 1.3, a half rounds away from zero");
+        Expect(failures, ImagesPage.GammaOf(0.1) == 0.1 && ImagesPage.GammaOf(3) == 3,
+               "the bounds 0.1 and 3 of the gamma must be kept as they are");
+    }
+
     // The default minimum distance between two anchored nails is 10 mm: the constant, the rules of a fill picked on the page, and the
     // Minimum distance box that shows them.
     private static void CheckAnchoredNailsDefaults(List<string> failures)
@@ -528,6 +639,21 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.DefaultMinDistanceMm == 10 && ImagesPage.DefaultRules("edge").MinDistanceMm == 10
                          && page.FindName("MinDistanceBox") is Microsoft.UI.Xaml.Controls.NumberBox { Value: 10 },
                "the default minimum distance of an anchored set is 10 mm");
+    }
+
+    // A fill picked on a set with no rules takes the defaults of the fill. A set that has rules keeps its maximum number of nails,
+    // its minimum distance, its diameter and its seed when the fill changes: only the placement changes.
+    private static void CheckFillKeepsRules(List<string> failures)
+    {
+        AnchoredRules first = ImagesPage.RulesForFill(null, "edge");
+        Expect(failures, first.Fill.Count == 500 && first.MinDistanceMm == 10 && first.NailDiameterMm == 1 && first.Fill.Seed != null
+                         && first.Fill.Placement == "edge",
+               "the first fill of a set must take the defaults: 500 nails, 10 mm, 1 mm and a seed");
+        var typed = new AnchoredRules(ComputeNailsParams.Default with { Placement = "edge", Count = 40, Seed = "0123456789abcdef" }, 12, 2);
+        AnchoredRules later = ImagesPage.RulesForFill(typed, "density");
+        Expect(failures, later.Fill.Placement == "density" && later.Fill.Count == 40 && later.MinDistanceMm == 12 && later.NailDiameterMm == 2
+                         && later.Fill.Seed == "0123456789abcdef",
+               "a fill change must keep the maximum number of nails, the minimum distance, the diameter and the seed");
     }
 
     // The + of the anchored nail sets takes the accent style, as the + of Import image does.
@@ -587,13 +713,232 @@ internal static class ImagesPageSelfTest
                "the anchored set dropdown is enabled only with a set and with no reason to be off");
     }
 
-    // The Edge options go above the Nails group for the Edge fill only.
-    private static void CheckEdgeOptionsFirst(List<string> failures)
+    // With no set yet, the label Anchored nail set stays readable and the dropdown is off. The label is a text block of its own, so
+    // a disabled dropdown cannot dim it: the dropdown has no header of its own.
+    private static void CheckSetLabel(List<string> failures)
     {
-        Expect(failures, ImagesPage.EdgeOptionsFirst("edge") && !ImagesPage.EdgeOptionsFirst("density")
-                         && !ImagesPage.EdgeOptionsFirst("motif") && !ImagesPage.EdgeOptionsFirst("mesh")
-                         && !ImagesPage.EdgeOptionsFirst(null),
-               "the Edge options sit above the Nails group only for the Edge fill");
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredSetLabel") is Microsoft.UI.Xaml.Controls.TextBlock { Text: "Anchored nail set" },
+               "the label Anchored nail set must be a text block of its own above the dropdown");
+        Expect(failures, page.FindName("AnchoredSetBox") is Microsoft.UI.Xaml.Controls.ComboBox { Header: null, IsEnabled: false },
+               "the anchored set dropdown must have no header and be off by default, while the image has no set");
+    }
+
+    // The motif step and the grid spacing are at least the minimum distance, and at most 100 mm (the core range). The defaults are
+    // 10 mm, the default minimum distance, so the default rules hold. A minimum distance change moves no box: a step below it is
+    // refused with its reason, and the value stays as it is.
+    private static void CheckStepMinimums(List<string> failures)
+    {
+        Expect(failures, ImagesPage.StepMinimumOf(10) == 10 && ImagesPage.StepMinimumOf(25) == 25,
+               "the smallest motif step and grid spacing must be the minimum distance");
+        Expect(failures, ImagesPage.StepMinimumOf(0.5) == 1 && ImagesPage.StepMinimumOf(double.NaN) == 1,
+               "a minimum distance below 1 mm, or not a number, must leave the smallest step at 1 mm");
+        Expect(failures, ImagesPage.StepMinimumOf(150) == 100,
+               "a minimum distance above 100 mm must leave the smallest step at the largest, 100 mm");
+        Expect(failures, ImagesPage.DefaultMotifStepMm == 10 && ImagesPage.DefaultGridSpacingMm == 10,
+               "the default motif step and grid spacing must be 10 mm, as the default minimum distance is");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", ImagesPage.DefaultMotifStepMm, ImagesPage.DefaultMinDistanceMm) is null,
+               "the default motif step must be accepted with the default minimum distance");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 10, 10) is null && ImagesPage.StepProblem("Motif step (mm)", 100, 10) is null,
+               "a motif step equal to the minimum distance, or 100 mm, must be accepted");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 5, 10) is { } shortReason
+                         && shortReason.Contains("at least the minimum distance", StringComparison.Ordinal)
+                         && shortReason.Contains("10 mm", StringComparison.Ordinal),
+               "a motif step below the minimum distance must be refused, with the minimum distance named");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 101, 10) is not null && ImagesPage.StepProblem("Motif step (mm)", 0.5, 0.5) is not null,
+               "a motif step outside 1 to 100 mm must be refused");
+        Expect(failures, ImagesPage.StepProblem("Grid spacing (mm)", 5, 10) is not null,
+               "a grid spacing below the minimum distance must be refused");
+
+        var page = new ImagesPage();
+        if (page.FindName("MotifStepBox") is not Microsoft.UI.Xaml.Controls.NumberBox motif
+            || page.FindName("GridSpacingBox") is not Microsoft.UI.Xaml.Controls.NumberBox grid
+            || page.FindName("MinDistanceBox") is not Microsoft.UI.Xaml.Controls.NumberBox minDistance)
+        {
+            failures.Add("images page, the motif step, the grid spacing and the minimum distance must exist on the page");
+            return;
+        }
+        Expect(failures, motif.Minimum == 1 && motif.Maximum == 100 && grid.Minimum == 1 && grid.Maximum == 100,
+               "the motif step and the grid spacing must range from 1 to 100 mm");
+        motif.Value = 10;
+        grid.Value = 10;
+        minDistance.Value = 25;
+        Expect(failures, motif.Value == 10 && motif.Minimum == 1 && grid.Value == 10 && grid.Minimum == 1,
+               "a minimum distance above the step must not raise the motif step or the grid spacing");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", motif.Value, minDistance.Value) is not null
+                         && ImagesPage.StepProblem("Grid spacing (mm)", grid.Value, minDistance.Value) is not null,
+               "a motif step or a grid spacing of 10 mm must be refused under a minimum distance of 25 mm");
+        page.ShowAnchoredValues();
+        Expect(failures, motif.Value == 10 && motif.Minimum == 1,
+               "the motif step shown must be its stored value (10 mm by default), and the range must stay 1 to 100 mm");
+    }
+
+    // The Motif pattern group lists Hatching, Triangulation, Polygonal patterns and Eulerian path, in this order. Each pattern shows
+    // its own parameters: hatching the angle and the step, triangulation and Eulerian path the step (their spacing), polygonal patterns
+    // the shape and the cell size. Eulerian path starts from the minimum distance, and each size is at least the minimum distance.
+    private static void CheckMotifPatterns(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("MotifRadio") is not Microsoft.UI.Xaml.Controls.RadioButtons radios
+            || page.FindName("MotifAngleBox") is not Microsoft.UI.Xaml.Controls.NumberBox angle
+            || page.FindName("MotifStepBox") is not Microsoft.UI.Xaml.Controls.NumberBox step
+            || page.FindName("PolygonShapeBox") is not Microsoft.UI.Xaml.Controls.ComboBox shape
+            || page.FindName("CellSizeBox") is not Microsoft.UI.Xaml.Controls.NumberBox cell
+            || page.FindName("MinDistanceBox") is not Microsoft.UI.Xaml.Controls.NumberBox minDistance)
+        {
+            failures.Add("images page, the motif pattern, angle, step, shape, cell size and minimum distance must exist on the page");
+            return;
+        }
+        string[] patterns = radios.Items.OfType<Microsoft.UI.Xaml.Controls.RadioButton>()
+            .Select(radio => radio.Tag as string ?? string.Empty).ToArray();
+        Expect(failures, patterns.SequenceEqual(new[] { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" }),
+               "the motif pattern group must list Hatching, Triangulation, Polygonal patterns and Eulerian path, in this order");
+        string[] shapes = shape.Items.OfType<Microsoft.UI.Xaml.Controls.ComboBoxItem>()
+            .Select(item => item.Tag as string ?? string.Empty).ToArray();
+        Expect(failures, shapes.SequenceEqual(new[] { "squares", "diamonds", "honeycomb" }),
+               "the polygon shape must list Squares, Diamonds and Honeycomb, in this order");
+        Expect(failures, angle.Minimum == 0 && angle.Maximum == 180 && angle.Value == 45,
+               "the hatching angle must range from 0 to 180 degrees, and default to 45");
+        Expect(failures, ImagesPage.AngleProblem(45) is null && ImagesPage.AngleProblem(180) is null
+                         && ImagesPage.AngleProblem(181) is not null && ImagesPage.AngleProblem(-1) is not null,
+               "a hatching angle from 0 to 180 degrees must be accepted, and any other angle refused");
+
+        // Each pattern shows its own parameters only.
+        var shown = new (string Pattern, bool Angle, bool Step, bool Shape, bool Cell)[]
+        {
+            ("hatching", true, true, false, false),
+            ("triangulation", false, true, false, false),
+            ("polygonal_patterns", false, false, true, true),
+            ("eulerian_path", false, true, false, false),
+        };
+        foreach ((string pattern, bool hasAngle, bool hasStep, bool hasShape, bool hasCell) in shown)
+        {
+            radios.SelectedIndex = Array.IndexOf(patterns, pattern);
+            page.ShowMotifFields();
+            Expect(failures, Shown(angle) == hasAngle && Shown(step) == hasStep && Shown(shape) == hasShape && Shown(cell) == hasCell,
+                   "the motif " + pattern + " must show its own parameters only");
+        }
+
+        // Eulerian path starts from the minimum distance, and each size of the motif is at least the minimum distance.
+        Expect(failures, ImagesPage.DefaultEulerianSpacingMm(25) == 25 && ImagesPage.DefaultEulerianSpacingMm(0.5) == 1,
+               "the default spacing of Eulerian path must be the minimum distance, and at least 1 mm");
+        minDistance.Value = 25;
+        Expect(failures, step.Minimum == 1 && cell.Minimum == 1,
+               "the step, the spacing and the cell size of a motif keep the range of 1 to 100 mm: a minimum distance does not move them");
+        Expect(failures, ImagesPage.StepProblem("Motif step (mm)", 20, 25) is not null
+                         && ImagesPage.StepProblem("Motif step (mm)", ImagesPage.DefaultEulerianSpacingMm(25), 25) is null,
+               "a spacing of Eulerian path below the minimum distance must be refused, and the minimum distance accepted");
+    }
+
+    // The motif object of each pattern holds the pattern and the object named after it, with the member names the core parser reads
+    // (core/src/placement/motif.cpp), and no other member.
+    // Every option of an anchored set is written, and a value typed for one pattern or placement is kept when another is chosen. The
+    // motif keeps the object of each pattern, the set keeps the edge, density and mesh objects, and the set reads back its rules.
+    private static void CheckAnchoredObjectsKept(List<string> failures)
+    {
+        JsonObject hatching = JobsEntry.MotifObject(new MotifParams("hatching", 30, 12, JobsEntry.SquaresShape, 10));
+        JsonObject motif = JobsEntry.MotifObject(new MotifParams("triangulation", 45, 7, JobsEntry.SquaresShape, 10), hatching);
+        Expect(failures, motif["pattern"]?.GetValue<string>() == "triangulation" && motif["hatching"]?["step_mm"]?.GetValue<double>() == 12
+                         && motif["triangulation"]?["spacing_mm"]?.GetValue<double>() == 7,
+               "a motif written over a stored motif must keep the hatching object and write the chosen triangulation object");
+        Expect(failures, ImagesPage.MotifStepShown(new JsonObject { ["pattern"] = "eulerian_path" }, 25) == 25
+                         && ImagesPage.MotifStepShown(JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 9, JobsEntry.SquaresShape, 10)), 25) == 9,
+               "an Eulerian path with no stored spacing must show the minimum distance, and a stored spacing must be shown");
+        var rules = new AnchoredRules(ComputeNailsParams.Default with
+        {
+            Placement = "triangulation", Count = 40, Seed = "0123456789abcdef", Motif = motif,
+        }, 10, 1);
+        JsonObject stored = JobsEntry.AnchoredSetObject(new AnchoredSet(3, "Set", 2), rules);
+        Expect(failures, stored["edge"] is JsonObject && stored["density"] is JsonObject && stored["mesh"] is JsonObject,
+               "a set must write its edge, density and mesh objects, not only the chosen placement");
+        AnchoredRules? read = JobsEntry.ReadAnchoredRules(stored);
+        Expect(failures, read is { } back && back.Fill.Count == 40 && back.Fill.Motif?["hatching"]?["step_mm"]?.GetValue<double>() == 12,
+               "a set read back must keep its count and the hatching object of its motif");
+    }
+
+    // The rotation is kept in [-180, 180] as typed: -90, 180 and -180 stay. A left turn from 0 is -90, and a turn outside the range
+    // wraps into it.
+    private static void CheckRotationAsTyped(List<string> failures)
+    {
+        Expect(failures, ImagesPage.NormalizedDegrees(-90) == -90 && ImagesPage.NormalizedDegrees(180) == 180
+                         && ImagesPage.NormalizedDegrees(-180) == -180,
+               "a rotation in [-180, 180] must be kept as typed: -90, 180 and -180 stay");
+        double fromZero = 0;
+        Expect(failures, ImagesPage.NormalizedDegrees(fromZero - 90) == -90, "a left turn from 0 must give -90");
+        Expect(failures, ImagesPage.NormalizedDegrees(270) == -90 && ImagesPage.NormalizedDegrees(-270) == 90
+                         && ImagesPage.NormalizedDegrees(190) == -170,
+               "a turn outside [-180, 180] must wrap into the range");
+    }
+
+    // A run takes the object of the chosen pattern only: the request of a motif fill holds that object, and none of the other patterns.
+    private static void CheckRunCarriesChosenPattern(List<string> failures)
+    {
+        JsonObject stored = JobsEntry.MotifObject(new MotifParams("triangulation", 45, 7, JobsEntry.SquaresShape, 10),
+                                                  JobsEntry.MotifObject(new MotifParams("hatching", 30, 12, JobsEntry.SquaresShape, 10)));
+        var fill = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementMotif, Count = 40, Seed = "0123456789abcdef", Motif = stored,
+        };
+        JsonObject? request = JobsEntry.FillObject(fill)["motif"] as JsonObject;
+        Expect(failures, request?["pattern"]?.GetValue<string>() == "triangulation" && request["triangulation"]?["spacing_mm"]?.GetValue<double>() == 7,
+               "the run of a motif must name the chosen pattern and hold its object");
+        Expect(failures, request != null && !request.ContainsKey("hatching"),
+               "the run of a motif must hold the object of the chosen pattern only, not the objects of the other patterns");
+    }
+
+    private static void CheckMotifObjects(List<string> failures)
+    {
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("hatching", 45, 10, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":10}}",
+               "the hatching motif must hold the angle_deg and step_mm members of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("triangulation", 45, 10, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"triangulation\",\"triangulation\":{\"spacing_mm\":10}}",
+               "the triangulation motif must hold the spacing_mm member of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("polygonal_patterns", 45, 10, "diamonds", 12)).ToJsonString()
+                         == "{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":\"diamonds\",\"cell_size_mm\":12}}",
+               "the polygonal motif must hold the shape and cell_size_mm members of its object");
+        Expect(failures, JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 25, JobsEntry.SquaresShape, 10)).ToJsonString()
+                         == "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":25}}",
+               "the Eulerian path motif must hold the spacing_mm member of its object");
+        Expect(failures, Throws(() => JobsEntry.MotifObject(new MotifParams("spiral", 45, 10, JobsEntry.SquaresShape, 10))),
+               "a motif pattern the page does not offer must be refused");
+    }
+
+    // Whether a motif control is shown.
+    private static bool Shown(Microsoft.UI.Xaml.UIElement element) => element.Visibility == Microsoft.UI.Xaml.Visibility.Visible;
+
+    // Whether `action` throws an ArgumentOutOfRangeException.
+    private static bool Throws(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    // The Nails group is the last group of the anchored fields, for every fill, and the options group of the fill sits above it.
+    // The order is the XAML order of AnchoredFields: the layout of a fill never moves the groups.
+    private static void CheckNailsGroupLast(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("AnchoredFields") is not Microsoft.UI.Xaml.Controls.StackPanel fields
+            || page.FindName("NailsSection") is not Microsoft.UI.Xaml.Controls.Expander nails
+            || page.FindName("FillOptionsSection") is not Microsoft.UI.Xaml.Controls.Expander options)
+        {
+            failures.Add("images page, the anchored fields, the Nails group and the fill options group must exist on the page");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = fields.Children.ToList();
+        int nailsAt = children.IndexOf(nails);
+        Expect(failures, nailsAt >= 0 && nailsAt == children.Count - 1,
+               "the Nails group must be the last group of the anchored fields, after the options group of the fill");
+        Expect(failures, children.IndexOf(options) >= 0 && children.IndexOf(options) < nailsAt,
+               "the options group of the fill must sit above the Nails group");
     }
 
     // The reason that turns the editor fields off is a read-only project, an operation of the page or no project. A placement preview

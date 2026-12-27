@@ -1,12 +1,14 @@
-// The application settings: the theme, the winding convention, the pace beep and the visual pulse, kept in settings.json
-// of the data folder (AppData.Root), as data-model.md gives them. They are presentation preferences, never written into
-// a project file. The same file holds the recent projects (Recents.cs): each class changes only its own members when it
-// saves, so a save of one keeps the other. A missing or corrupt file, or a value that is not in its token list, gives
-// the default. Source: tasks.md T092, data-model.md (application settings file), spec FR-028, requirements §12.1.
+// The application settings: the theme, the winding convention, the pace beep, the visual pulse, the workshop mode and
+// pace, and the export choices of the light projects, kept in settings.json of the data folder (AppData.Root), as
+// data-model.md gives them. They are presentation preferences, never written into a project file. The same file holds
+// the recent projects (Recents.cs): each class changes only its own members when it saves, so a save of one keeps the
+// other. A missing or corrupt file, or a value that is not in its token list, gives the default. Source: tasks.md T092,
+// data-model.md (application settings file), spec FR-028, requirements §12.1.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Prototype.Pages;
@@ -28,12 +30,24 @@ internal sealed class SettingsFile
     [JsonPropertyName("visual_pulse")]
     public bool? VisualPulse { get; set; }
 
+    // The workshop mode: "manual", "automatic" or "voice", the radios of the workshop.
+    [JsonPropertyName("workshop_mode")]
+    public string? WorkshopMode { get; set; }
+
+    // The workshop pace in seconds per nail, from 3 to 10.
+    [JsonPropertyName("workshop_pace")]
+    public int? WorkshopPace { get; set; }
+
     [JsonPropertyName("recent")]
     public List<RecentFileEntry>? Recent { get; set; }
 
     // The index of the last tip the Tips dialog showed (Session/Tips.cs).
     [JsonPropertyName("tip")]
     public int? Tip { get; set; }
+
+    // The export object of each light project, by its key (Settings.ExportChoiceKey).
+    [JsonPropertyName("export_choices")]
+    public Dictionary<string, JsonObject>? ExportChoices { get; set; }
 }
 
 // The settings of the application: Load reads them at start, a setter changes one value in memory and raises Changed
@@ -43,13 +57,21 @@ internal sealed class Settings
     internal const string FileName = "settings.json";
 
     // The defaults. The theme follows the system (§12.1), the winding convention is relative to travel (the first
-    // choice of the Settings page), the pace beep and the visual pulse are off (the toggles of the pages start off).
+    // choice of the Settings page), the pace beep and the visual pulse are off (the toggles of the pages start off),
+    // the workshop starts in manual mode at 5 seconds per nail.
     internal const string DefaultTheme = "system";
     internal const string DefaultWinding = "travel";
+    internal const string DefaultWorkshopMode = "manual";
+    internal const int DefaultWorkshopPace = 5;
+
+    // The pace range of the workshop, in seconds per nail.
+    internal const int MinWorkshopPace = 3;
+    internal const int MaxWorkshopPace = 10;
 
     // The token lists of data-model.md.
     private static readonly string[] Themes = { "system", "light", "dark" };
     private static readonly string[] Windings = { "travel", "dial", "technical" };
+    private static readonly string[] WorkshopModes = { "manual", "automatic", "voice" };
 
     // The one instance of the application, read from settings.json at first use, so that every page and window shows
     // and changes the same values.
@@ -60,14 +82,21 @@ internal sealed class Settings
     private bool paceBeep;
     private bool visualPulse;
     private int lastTip;
+    private string workshopMode;
+    private int workshopPace;
+    private readonly Dictionary<string, JsonObject> exportChoices;
 
-    private Settings(string theme, string winding, bool paceBeep, bool visualPulse, int lastTip)
+    private Settings(string theme, string winding, bool paceBeep, bool visualPulse, int lastTip, string workshopMode,
+                     int workshopPace, Dictionary<string, JsonObject> exportChoices)
     {
         this.theme = theme;
         this.winding = winding;
         this.paceBeep = paceBeep;
         this.visualPulse = visualPulse;
         this.lastTip = lastTip;
+        this.workshopMode = workshopMode;
+        this.workshopPace = workshopPace;
+        this.exportChoices = exportChoices;
     }
 
     // Raised after a setter changed a value (not when it is set to the value it already has).
@@ -86,6 +115,12 @@ internal sealed class Settings
     // The index of the last tip the Tips dialog showed; -1 when none was shown yet.
     public int LastTip => lastTip;
 
+    // "manual", "automatic" or "voice": the mode of the workshop.
+    public string WorkshopMode => workshopMode;
+
+    // The seconds per nail of the workshop, from MinWorkshopPace to MaxWorkshopPace.
+    public int WorkshopPace => workshopPace;
+
     // The settings in use: loaded at the first call. Pages and windows read and change this one instance.
     public static Settings Current => current ??= Load();
 
@@ -98,7 +133,34 @@ internal sealed class Settings
             OrDefault(file.Winding, Windings, DefaultWinding),
             file.PaceBeep ?? false,
             file.VisualPulse ?? false,
-            file.Tip is >= 0 ? file.Tip.Value : -1);
+            file.Tip is >= 0 ? file.Tip.Value : -1,
+            OrDefault(file.WorkshopMode, WorkshopModes, DefaultWorkshopMode),
+            PaceOrDefault(file.WorkshopPace),
+            file.ExportChoices ?? new Dictionary<string, JsonObject>());
+    }
+
+    // The key of the export choices of a light project: its full file path, compared without case on Windows.
+    internal static string ExportChoiceKey(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return OperatingSystem.IsWindows() ? full.ToUpperInvariant() : full;
+    }
+
+    // The export object text stored for a light project file, or null when none is stored.
+    public string? ExportChoice(string path) =>
+        exportChoices.TryGetValue(ExportChoiceKey(path), out JsonObject? choice) ? choice.ToJsonString() : null;
+
+    // Stores the export object text of a light project file. Raises Changed when the stored object differs. Throws
+    // ArgumentException when the text is not a JSON object.
+    public void SetExportChoice(string path, string json)
+    {
+        JsonObject value = JsonNode.Parse(json) as JsonObject
+                           ?? throw new ArgumentException("The export choice is not a JSON object.", nameof(json));
+        string key = ExportChoiceKey(path);
+        if (exportChoices.TryGetValue(key, out JsonObject? stored) && stored.ToJsonString() == value.ToJsonString())
+            return;
+        exportChoices[key] = value;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     // Sets the theme. Throws ArgumentException for a value that is not a theme token.
@@ -147,6 +209,27 @@ internal sealed class Settings
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    // Sets the workshop mode. Throws ArgumentException for a value that is not a workshop mode token.
+    public void SetWorkshopMode(string value)
+    {
+        string token = Checked(value, WorkshopModes, "workshop mode");
+        if (token == workshopMode)
+            return;
+        workshopMode = token;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Sets the workshop pace in seconds per nail. Throws ArgumentOutOfRangeException for a pace outside 3 to 10.
+    public void SetWorkshopPace(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(value, MinWorkshopPace);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, MaxWorkshopPace);
+        if (value == workshopPace)
+            return;
+        workshopPace = value;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     // Writes the values into settings.json and keeps its recent list. Throws IOException when the folder cannot
     // be written.
     public void Save()
@@ -157,6 +240,9 @@ internal sealed class Settings
         file.PaceBeep = paceBeep;
         file.VisualPulse = visualPulse;
         file.Tip = lastTip >= 0 ? lastTip : null;
+        file.WorkshopMode = workshopMode;
+        file.WorkshopPace = workshopPace;
+        file.ExportChoices = exportChoices;
         file.Recent ??= new List<RecentFileEntry>();
         AppData.WriteJsonAtomic(FileName, file);
     }
@@ -166,6 +252,10 @@ internal sealed class Settings
 
     private static string OrDefault(string? value, string[] tokens, string fallback) =>
         value is not null && Array.IndexOf(tokens, value) >= 0 ? value : fallback;
+
+    // A pace from MinWorkshopPace to MaxWorkshopPace, or the default for a missing or out-of-range value.
+    private static int PaceOrDefault(int? value) =>
+        value is int pace && pace >= MinWorkshopPace && pace <= MaxWorkshopPace ? pace : DefaultWorkshopPace;
 
     private static string Checked(string value, string[] tokens, string name)
     {
@@ -189,18 +279,21 @@ internal sealed class Settings
         {
             AppData.Root = folder;
             CheckSettings(failures);
+            CheckWorkshopSettings(failures);
             CheckRecents(failures);
             HomeRulesSelfTest.Run(failures);
             ShapeFieldRulesSelfTest.Run(failures);
             FieldRulesSelfTest.Run(failures);
             NavigationSelfTest.Run(failures);
             DefaultsSelfTest.Run(failures);
+            ExportSettingsSelfTest.Run(failures);
             NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
             OutlineHandlesSelfTest.Run(failures);
             StageMappingSelfTest.Run(failures);
             NoNailZoneSelfTest.Run(failures);
             StageClipSelfTest.Run(failures);
+            StageViewSelfTest.Run(failures);
             PendingWheelZoomSelfTest.Run(failures);
             FixedStageKeySelfTest.Run(failures);
             LatestRunnerSelfTest.Run(failures);
@@ -213,12 +306,20 @@ internal sealed class Settings
             PathStringsSelfTest.Run(failures);
             StringPageSelfTest.Run(failures);
             ImagesPageSelfTest.Run(failures);
+            MotifReadersSelfTest.Run(failures);
+            ImageSetRulesSelfTest.Run(failures);
             StringsSelfTest.Run(failures);
             FixedNailsSelfTest.Run(failures);
             PlacementJsonSelfTest.Run(failures);
+            PlacementRunSelfTest.Run(failures);
             SpinStepSelfTest.Run(failures);
+            SpoolsPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
+            FileStampSelfTest.Run(failures);
+            SpoolItemsSelfTest.Run(failures);
+            NetworkModeSelfTest.Run(failures);
+            WorkshopBookmarksSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
@@ -327,8 +428,57 @@ internal sealed class Settings
             "recents: a loaded list is capped at 10, without repeated or damaged entries");
     }
 
+    // The workshop mode and pace: the defaults when the members are missing or out of their rule, and valid values read back.
+    private static void CheckWorkshopSettings(List<string> failures)
+    {
+        ClearFile();
+        WriteRaw("{\"theme\":\"dark\"}");
+        Settings missing = Load();
+        Expect(failures, missing.WorkshopMode == DefaultWorkshopMode && missing.WorkshopPace == DefaultWorkshopPace,
+            "settings: the workshop mode and pace get their defaults when the members are missing");
+
+        WriteRaw("{\"workshop_mode\":\"dance\",\"workshop_pace\":11}");
+        Settings invalid = Load();
+        Expect(failures, invalid.WorkshopMode == DefaultWorkshopMode && invalid.WorkshopPace == DefaultWorkshopPace,
+            "settings: an unknown workshop mode and a pace above 10 get their defaults");
+
+        WriteRaw("{\"workshop_pace\":2}");
+        Expect(failures, Load().WorkshopPace == DefaultWorkshopPace, "settings: a pace below 3 gets the default");
+
+        WriteRaw("{\"workshop_mode\":\"voice\",\"workshop_pace\":10}");
+        Settings bounds = Load();
+        Expect(failures, bounds.WorkshopMode == "voice" && bounds.WorkshopPace == 10,
+            "settings: a valid workshop mode and the pace 10 are read back");
+
+        ClearFile();
+        Settings changed = Load();
+        changed.SetWorkshopMode("automatic");
+        changed.SetWorkshopPace(3);
+        changed.Save();
+        Settings reloaded = Load();
+        Expect(failures, reloaded.WorkshopMode == "automatic" && reloaded.WorkshopPace == 3,
+            "settings: the saved workshop mode and pace are read back");
+        try
+        {
+            changed.SetWorkshopPace(11);
+            failures.Add("settings: a pace above 10 is refused");
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+        }
+        try
+        {
+            changed.SetWorkshopMode("dance");
+            failures.Add("settings: an unknown workshop mode is refused");
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
+
     private static bool IsDefault(Settings value) =>
-        value.Theme == DefaultTheme && value.Winding == DefaultWinding && !value.PaceBeep && !value.VisualPulse && value.LastTip == -1;
+        value.Theme == DefaultTheme && value.Winding == DefaultWinding && !value.PaceBeep && !value.VisualPulse && value.LastTip == -1
+        && value.WorkshopMode == DefaultWorkshopMode && value.WorkshopPace == DefaultWorkshopPace;
 
     private static int CountOf(IReadOnlyList<RecentEntry> list, string path)
     {

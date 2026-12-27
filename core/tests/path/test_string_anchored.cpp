@@ -1,7 +1,8 @@
 // Anchored String (spec 014, contracts/c-api.md sections 1 and 2, research R1 to R4, R11): the path
 // job places the nails of an anchored String in its prepare phase, inside the frame outline and
 // outside its exclusion zones, and the result stores them. Written test first, through the public C
-// API only. Tagged [anchored].
+// API. The vector run of an anchored String is tested through path::Job, because the C API refuses
+// it (check_vector_run). Tagged [anchored].
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,6 +20,10 @@
 #include "../../include/loomora.h"
 #include "../format/fs_test_util.hpp"
 #include "fixtures/reference_project.hpp"
+#include "c_api_project_reader_handle.hpp"
+#include "path/job.hpp"
+#include "placement/motif.hpp"
+#include "placement/placement.hpp"
 
 namespace {
 
@@ -865,6 +871,290 @@ TEST_CASE("anchored String: a budget that holds the canvas but not the run's hea
           LOOMORA_ERR_INVALID_ITEM);
     CHECK(std::string(message).find("candidate heap") != std::string::npos);
 
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+// ---- The fill of an anchored motif in the vector run (spec 010, ADR 0043) ----
+
+namespace {
+
+// A black square of 312 pixels centred on a white RGBA8 target. Its half side is about 152.3 mm, so
+// each corner lies 2.3 mm from the nearest end of a hatching line at a 5 mm step: no corner is
+// dropped for the minimum distance of 2 mm.
+std::vector<std::uint8_t> square_rgba() {
+    std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
+    for (std::uint32_t y = 100; y < 412; ++y)
+        for (std::uint32_t x = 100; x < 412; ++x) {
+            const std::size_t at = (static_cast<std::size_t>(y) * kTargetSide + x) * 4u;
+            px[at] = 0;
+            px[at + 1] = 0;
+            px[at + 2] = 0;
+        }
+    return px;
+}
+
+// anchored_compute with the eulerian_path pattern in place of the hatching motif of motif_compute.
+std::string eulerian_compute(const path_reference::Ids &ids, unsigned max_nails,
+                             unsigned min_distance_mm) {
+    return replace_text(motif_compute(ids, max_nails, min_distance_mm),
+                        "\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}",
+                        "\"pattern\":\"eulerian_path\"");
+}
+
+// Creates the vector job of the request `request` on `target`, with 1 GiB available. The C API
+// refuses a vector run on an anchored String, so the job is created by path::Job::create.
+std::unique_ptr<loomora::path::Job> vector_job_of(const loomora_project *project,
+                                                  const std::string &request,
+                                                  const std::vector<std::uint8_t> &target) {
+    char msg[512];
+    std::memset(msg, 0, sizeof msg);
+    std::unique_ptr<loomora::path::Job> job;
+    REQUIRE(loomora::path::Job::create(*project->reader, request.c_str(), request.size(),
+                                       &target[0], kTargetSide, kTargetSide, kAvailableBytes, &job,
+                                       msg, sizeof msg, nullptr) == 0);
+    return job;
+}
+
+// Advances the vector job until it is finished or stopped. Every advance call must succeed.
+void run_vector_job(loomora::path::Job &job) {
+    const std::uint32_t finished = static_cast<std::uint32_t>(loomora::path::kJobFinished);
+    const std::uint32_t stopped = static_cast<std::uint32_t>(loomora::path::kJobStopped);
+    for (int call = 0; call < 100000; ++call) {
+        const std::uint32_t phase = job.progress().phase;
+        if (phase == finished || phase == stopped)
+            return;
+        REQUIRE(job.advance(1000, nullptr, nullptr) == 0);
+    }
+    FAIL("the vector job of the anchored String did not end");
+}
+
+} // namespace
+
+TEST_CASE("test_anchored_motif_feeds_vector_run", "[anchored]") {
+    fstest::ScratchDir dir("anchored-vector-motif");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("vector-motif.loomora"), 200, 2, &ids, &project, true));
+    const std::string request = "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"hatching\"}";
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, disk_rgba());
+
+    // The vector input holds the hatching motif of the anchored set, with its 5 mm step.
+    CHECK(job->vector_input().has_motif);
+    CHECK(job->vector_input().motif.pattern == loomora::placement::MotifPattern::kHatching);
+    CHECK(job->vector_input().motif.hatching.step_um == 5000);
+
+    // The run draws the hatching: the route is not empty and no error is reported.
+    run_vector_job(*job);
+    CHECK(job->placement_failure().empty());
+    CHECK(job->step_count() > 0u);
+    job.reset();
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_corner_nail_takes_no_part_in_hatching", "[anchored]") {
+    fstest::ScratchDir dir("anchored-vector-corner");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("vector-corner.loomora"), 200, 2, &ids, &project, true));
+    const std::string request = "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"hatching\"}";
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, square_rgba());
+    run_vector_job(*job);
+    REQUIRE(job->placement_failure().empty());
+
+    // The four sharp corners of the square are corner nails (kind boundary or exclusion boundary).
+    std::vector<std::uint32_t> corners;
+    const std::vector<loomora::path::JobNail> &nails = job->placed_nails();
+    for (std::size_t i = 0; i < nails.size(); ++i)
+        if (nails[i].kind != loomora::placement::kKindInterior)
+            corners.push_back(nails[i].id);
+    CHECK(corners.size() == 4u);
+
+    // A corner nail is an end of its two outline strings only, so two pattern strings touch it. A
+    // hatching pair on it would add a third. The strings are the steps: the step with nail `to` of
+    // kind `kind` is the string from the previous nail (the start nail 0 for the first step).
+    const std::uint64_t count = job->step_count();
+    std::vector<loomora::path::JobStep> steps(static_cast<std::size_t>(count));
+    if (count > 0u)
+        REQUIRE(job->read_steps(0, static_cast<std::size_t>(count), &steps[0]) ==
+                static_cast<std::size_t>(count));
+    for (std::size_t c = 0; c < corners.size(); ++c) {
+        std::size_t touching = 0;
+        std::uint32_t from = 0;
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            if (steps[i].kind == 0u && (steps[i].nail == corners[c] || from == corners[c]))
+                ++touching;
+            from = steps[i].nail;
+        }
+        INFO("corner nail " << corners[c]);
+        CHECK(touching == 2u);
+    }
+    job.reset();
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_eulerian_places_outline_nails", "[anchored]") {
+    fstest::ScratchDir dir("anchored-vector-eulerian");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("vector-eulerian.loomora"), eulerian_compute, 1, 200, 2,
+                               &ids, &project));
+    const std::string request =
+        "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\"}";
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, disk_rgba());
+    CHECK(job->vector_input().motif.pattern == loomora::placement::MotifPattern::kEulerianPath);
+    run_vector_job(*job);
+    CHECK(job->placement_failure().empty());
+
+    // The Eulerian path places the outline nails of the disk: an outline is at least 3 nails, and
+    // none of them is an interior nail.
+    const std::vector<loomora::path::JobNail> &nails = job->placed_nails();
+    CHECK(nails.size() >= 3u);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        INFO("nail " << nails[i].id);
+        CHECK(nails[i].kind == loomora::placement::kKindBoundary);
+    }
+    CHECK(job->step_count() > 0u);
+    job.reset();
+    loomora_project_close(project);
+}
+
+// ---- The vector fill of an anchored String is the pattern of its set (owner rule) ----
+
+namespace {
+
+// The compute text of a vector String: `base` with the mode vector and the String's fill `fill`, a member text such as
+// "\"fill_pattern\":\"hatching\"". The motif of the set is the one of `base`.
+std::string vector_compute(const std::string &base, const std::string &fill) {
+    return replace_text(replace_text(base, "\"mode\":\"photo\"", "\"mode\":\"vector\""),
+                        "\"fill_pattern\":\"none\"", fill);
+}
+
+// A vector String with the fill hatching, on the set of the hatching motif (5 mm steps).
+std::string vector_hatching_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                    unsigned min_distance_mm) {
+    return vector_compute(motif_compute(ids, max_nails, min_distance_mm),
+                          "\"fill_pattern\":\"hatching\"");
+}
+
+// A vector String with the fill polygonal_patterns, on the set of the hatching motif.
+std::string vector_polygonal_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                     unsigned min_distance_mm) {
+    return vector_compute(motif_compute(ids, max_nails, min_distance_mm),
+                          "\"fill_pattern\":\"polygonal_patterns\"");
+}
+
+// A vector String with the fill hatching, on the Edge set, which has no motif.
+std::string vector_edge_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                unsigned min_distance_mm) {
+    return vector_compute(anchored_compute(ids, max_nails, min_distance_mm),
+                          "\"fill_pattern\":\"hatching\"");
+}
+
+// Validates the request {"string":1} of the project. The refusal is written to msg.
+int32_t validate_string(const loomora_project *project, char *msg, std::size_t cap) {
+    const std::string request = "{\"string\":1}";
+    return loomora_path_validate(project, request.c_str(), kAvailableBytes, msg, cap);
+}
+
+// vector_hatching_compute with a polygonal_patterns object beside the chosen hatching object. The
+// String fills with hatching, so the polygonal object is one of another pattern.
+std::string vector_hatching_with_polygonal_compute(const path_reference::Ids &ids,
+                                                   unsigned max_nails, unsigned min_distance_mm) {
+    return replace_text(
+        vector_hatching_compute(ids, max_nails, min_distance_mm), "\"fill_pattern\":\"hatching\"",
+        "\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5},"
+        "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}");
+}
+
+} // namespace
+
+TEST_CASE("test_anchored_string_ignores_unchosen_pattern_object_when_stale", "[anchored][vector]") {
+    fstest::ScratchDir dir("anchored-unchosen-object");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("unchosen-object.loomora"),
+                               vector_hatching_with_polygonal_compute, 1, 200, 2, &ids, &project));
+
+    // The stored compute holds the chosen hatching object and a polygonal_patterns object that
+    // hatching does not use. The request {"string":1} is not refused: the copy of the compute
+    // leaves the unchosen object out.
+    char msg[1024];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(validate_string(project, msg, sizeof msg) == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, disk_rgba(), &job) == 0);
+    REQUIRE(job != nullptr);
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_string_vector_fill_from_set", "[anchored][vector]") {
+    fstest::ScratchDir dir("anchored-vector-from-set");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("vector-from-set.loomora"), vector_hatching_compute, 1, 200,
+                               2, &ids, &project));
+
+    // The set holds a hatching motif and the String fills with hatching: the vector run is accepted.
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, disk_rgba(), &job) == 0);
+    REQUIRE(job != nullptr);
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_string_vector_fill_must_match_set", "[anchored][vector]") {
+    fstest::ScratchDir dir("anchored-vector-must-match");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("vector-must-match.loomora"), vector_polygonal_compute, 1,
+                               200, 2, &ids, &project));
+
+    // The String fills with polygonal_patterns, the set has a hatching motif: both the validation and the job refuse.
+    char msg[1024];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(validate_string(project, msg, sizeof msg) == LOOMORA_ERR_INVALID_ITEM);
+    const std::string text(msg);
+    CHECK(text.find("\"code\":\"motif_of_other_pattern\"") != std::string::npos);
+    CHECK(text.find("the String 1 fills with polygonal_patterns") != std::string::npos);
+    CHECK(text.find("its anchored nail set has the motif hatching") != std::string::npos);
+    loomora_path_job *job = nullptr;
+    CHECK(create_job(project, disk_rgba(), &job) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(job == nullptr);
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_string_without_motif_refuses_vector_fill", "[anchored][vector]") {
+    fstest::ScratchDir dir("anchored-vector-no-motif");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("vector-no-motif.loomora"), vector_edge_compute, 1, 200, 2,
+                               &ids, &project));
+
+    // The set is an Edge set, with no motif: a vector fill is refused explicitly, and no job is made.
+    char msg[1024];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(validate_string(project, msg, sizeof msg) == LOOMORA_ERR_INVALID_ITEM);
+    const std::string text(msg);
+    CHECK(text.find("\"code\":\"pattern_not_vector\"") != std::string::npos);
+    CHECK(text.find("the String 1 has an anchored nail set with no motif") != std::string::npos);
+    loomora_path_job *job = nullptr;
+    CHECK(create_job(project, disk_rgba(), &job) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(job == nullptr);
+    loomora_project_close(project);
+}
+
+TEST_CASE("test_anchored_string_without_motif_runs_as_photograph", "[anchored]") {
+    fstest::ScratchDir dir("anchored-photo-no-motif");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("photo-no-motif.loomora"), 200, 2, &ids, &project));
+
+    // The Edge set gives no vector fill, and its String has fill none: it runs as a photograph.
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, disk_rgba(), &job) == 0);
+    REQUIRE(job != nullptr);
     loomora_path_job_free(job);
     loomora_project_close(project);
 }

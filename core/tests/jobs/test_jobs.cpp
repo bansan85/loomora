@@ -9,7 +9,8 @@
 // 0033 (the anchored rules of an image, the threshold rule for both detectors, the minimum distance). Then the
 // cases of spec 014 (Strings in compute.json, image geometry, the anchored rules and the nail sources), then the
 // cases of spec 010 (the pairing member of the compute, and a layout motif seen by a vector request, T009).
-// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names).
+// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names), and the
+// anchored set that each solid shape image needs.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -449,10 +450,11 @@ struct Doc {
                         objects);
     }
     // valid() as a String on the fixed nail set of frame_a. It names no anchored set and the image
-    // keeps none: a String has one nail source (contracts/compute-json.md section 1.2).
+    // keeps none: a String has one nail source (contracts/compute-json.md section 1.2). The set 1
+    // still exists, so next_anchored_id stays (ADR 0048, point 4).
     std::string fixed() const {
         const std::string unanchored =
-            replaced(replaced(valid(), anchored_member(), ""), "\"anchored\":1,", "");
+            replaced(replaced(valid(), anchored_member(), ",\"next_anchored_id\":2"), "\"anchored\":1,", "");
         return replaced(unanchored, "\"frame\":" + frame() + ",\"image\":",
                         "\"frame\":" + std::to_string(ids.frame_a) + ",\"layout\":" + layout() + ",\"image\":");
     }
@@ -1015,18 +1017,29 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
     CHECK(absent.json.find("black_white_threshold") == std::string::npos);
 }
 
-TEST_CASE("jobs_validate: hatching is present exactly when fill_pattern is hatching", "[jobs]") {
+TEST_CASE("jobs_validate: hatching is checked when present, whichever fill_pattern", "[jobs]") {
     Doc d;
     const std::string hatch_base = replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\"");
-    d.refuse(add_to_path(d.valid(), kHatching), "strings.1.compute.hatching"); // fill_pattern none
-    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
-                         kHatching),
-             "strings.1.compute.hatching");
-    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
-                         kHatching),
-             "strings.1.compute.hatching");
+    // The object of a pattern that is not chosen is kept: it is accepted when valid.
+    d.accept(add_to_path(d.valid(), kHatching)); // fill_pattern none
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
+        kHatching));
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
+        kHatching));
     d.accept(add_to_path(hatch_base, kHatching));
-    d.refuse(add_to_path(hatch_base, kPolygonal), "strings.1.compute.polygonal_patterns");
+    // A value out of range is refused with its member named, whichever pattern is chosen.
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"",
+                                  "\"fill_pattern\":\"polygonal_patterns\""),
+                         "\"hatching\":{\"angle_deg\":45,\"step_mm\":0}"),
+             "strings.1.compute.hatching.step_mm");
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"",
+                                  "\"fill_pattern\":\"triangulation\""),
+                         "\"hatching\":{\"angle_deg\":181,\"step_mm\":5}"),
+             "strings.1.compute.hatching.angle_deg");
+    d.refuse(add_to_path(hatch_base, "\"hatching\":{\"angle_deg\":45,\"step_mm\":0}"),
+             "strings.1.compute.hatching.step_mm");
 }
 
 TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 100, both required", "[jobs]") {
@@ -1054,7 +1067,8 @@ TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 10
     d.refuse(add_to_path(base, "\"hatching\":[45,5]"), "strings.1.compute.hatching");
 }
 
-TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_pattern is polygonal_patterns", "[jobs]") {
+TEST_CASE("jobs_validate: polygonal_patterns is checked when present, whichever fill_pattern",
+          "[jobs]") {
     Doc d;
     const std::string base =
         replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\"");
@@ -1077,10 +1091,50 @@ TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_patter
              "strings.1.compute.polygonal_patterns.shape");
     d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10,\"angle\":1}"),
              "strings.1.compute.polygonal_patterns.angle");
-    d.refuse(add_to_path(d.valid(), kPolygonal), "strings.1.compute.polygonal_patterns"); // fill_pattern none
+    // The object of a pattern that is not chosen is kept: it is accepted when valid and checked
+    // when present.
+    d.accept(add_to_path(d.valid(), kPolygonal)); // fill_pattern none
+    d.accept(add_to_path(
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+        kPolygonal));
+    d.refuse(add_to_path(
+                 replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+                 "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":0}"),
+             "strings.1.compute.polygonal_patterns.cell_size_mm");
 }
 
-TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is least_squares", "[jobs]") {
+TEST_CASE("jobs_validate: triangulation is checked when present, whichever fill_pattern",
+          "[jobs]") {
+    Doc d;
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":10}")); // fill_pattern none
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{}")); // spacing_mm is optional
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":1}"));
+    d.accept(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":100}"));
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":0.99}"),
+             "strings.1.compute.triangulation.spacing_mm");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":100.1}"),
+             "strings.1.compute.triangulation.spacing_mm");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":{\"spacing_mm\":10,\"offset\":1}"),
+             "strings.1.compute.triangulation.offset");
+    d.refuse(add_to_path(d.valid(), "\"triangulation\":5"), "strings.1.compute.triangulation");
+}
+
+TEST_CASE("jobs_validate: an object of another pattern is kept and read back", "[jobs]") {
+    Doc d;
+    const std::string tri =
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\"");
+    const Validated v = validate(d.e, add_to_path(tri, kHatching));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"fill_pattern\":\"triangulation\"") != std::string::npos);
+    CHECK(v.json.find(kHatching) != std::string::npos);
+    CHECK(validate(d.e, v.json).json == v.json); // written once, the text is accepted and unchanged
+    const Validated poly = validate(d.e, add_to_path(tri, kPolygonal));
+    REQUIRE(poly.status >= 0);
+    CHECK(poly.json.find(kPolygonal) != std::string::npos);
+}
+
+TEST_CASE("jobs_validate: least_squares is checked when present, whichever algorithm", "[jobs]") {
     Doc d;
     const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
     struct Ls {
@@ -1098,13 +1152,13 @@ TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is lea
              "strings.1.compute.least_squares.non_negative");
     d.refuse(add_to_path(base, "\"least_squares\":{\"non_negative\":true}"),
              "strings.1.compute.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(d.valid(), Ls::make("1", "true")), "strings.1.compute.least_squares"); // greedy takes none
-    d.refuse(add_to_path(replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\""),
-                         Ls::make("1", "true")),
-             "strings.1.compute.least_squares");
+    // Greedy takes none, and the object is kept when present: it is checked the same way.
+    d.accept(add_to_path(d.valid(), Ls::make("1", "true")));
+    d.refuse(add_to_path(d.valid(), Ls::make("-1", "true")),
+             "strings.1.compute.least_squares.regularisation_lambda");
 }
 
-TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is metaheuristic", "[jobs]") {
+TEST_CASE("jobs_validate: metaheuristic is checked when present, whichever algorithm", "[jobs]") {
     Doc d;
     const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\"");
     struct Mh {
@@ -1120,7 +1174,26 @@ TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is met
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1000001")), "strings.1.compute.metaheuristic.iterations");
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1.5")), "strings.1.compute.metaheuristic.iterations");
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "strings.1.compute.metaheuristic.iterations");
-    d.refuse(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")), "strings.1.compute.metaheuristic");
+    // Greedy takes none, and the object is kept when present: it is checked the same way.
+    d.accept(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")));
+    d.refuse(add_to_path(d.valid(), Mh::make("\"tabu\"", "10")),
+             "strings.1.compute.metaheuristic.variant");
+}
+
+TEST_CASE("jobs_validate: both algorithm objects are kept when one algorithm is chosen", "[jobs]") {
+    Doc d;
+    const std::string base =
+        replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
+    const std::string both = add_to_path(add_to_path(base, kLeastSquares), kMetaheuristic);
+    const Validated v = validate(d.e, both);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find(kLeastSquares) != std::string::npos);
+    CHECK(v.json.find(kMetaheuristic) != std::string::npos);
+    // The object that is not chosen is checked too: an iteration count of 0 is refused.
+    d.refuse(
+        add_to_path(base, "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":0}"),
+        "strings.1.compute.metaheuristic.iterations");
 }
 
 TEST_CASE("jobs_validate: seed and compare_strategies", "[jobs]") {
@@ -1341,7 +1414,7 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
     Doc d;
     const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
     d.accept(head + "}}}");
-    d.accept(head + ",\"max_nails\":1}}}");
+    d.accept(head + ",\"max_nails\":5}}}");
     d.accept(head + ",\"max_nails\":100000}}}");
     d.accept(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200},\"max_nails\":250}}}");
     d.refuse(head + ",\"max_nails\":0}}}", "layouts." + d.layout() + ".max_nails");
@@ -1352,6 +1425,19 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
     d.refuse(head + ",\"shape\":{\"width_mm\":200,\"height_mm\":200}}}}", "layouts." + d.layout() + ".shape.shape");
     d.refuse(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":5,\"height_mm\":200}}}}",
              "layouts." + d.layout() + ".shape.width_mm");
+}
+
+TEST_CASE("jobs_validate: a layout max_nails is an integer from 5 to 100000", "[jobs]") {
+    Doc d;
+    const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() +
+                             "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
+    const std::string field = "layouts." + d.layout() + ".max_nails";
+    d.accept(head + ",\"max_nails\":5}}}");
+    d.accept(head + ",\"max_nails\":100000}}}");
+    d.refuse(head + ",\"max_nails\":4}}}", field);
+    d.refuse(head + ",\"max_nails\":100001}}}", field);
+    const Validated v = validate(d.e, head + ",\"max_nails\":4}}}");
+    CHECK(v.mentions(field + ": must be an integer from 5 to 100000"));
 }
 
 // ---- Strings (spec 014; data-model.md String, Image, Anchored rules; contracts/compute-json.md
@@ -1464,7 +1550,8 @@ struct StrDoc {
     // the image records `images` (the text between the braces of "images", empty: none).
     static std::string doc(const std::string &members, const std::string &next,
                            const std::string &images = std::string()) {
-        return "{\"version\":1,\"next_string_id\":" + next + ",\"strings\":{" + members + "}" +
+        // The fixture holds the anchored set 1, so compute.json keeps next_anchored_id 2 (ADR 0048, point 4).
+        return "{\"version\":1,\"next_string_id\":" + next + ",\"next_anchored_id\":2,\"strings\":{" + members + "}" +
                (images.empty() ? std::string() : ",\"images\":{" + images + "}") + "}";
     }
     // Refused with LOOMORA_ERR_INVALID_ITEM, and an error whose message begins with `field`.
@@ -1683,15 +1770,16 @@ TEST_CASE("strings: crop width and height are at least 16 px; the crop may lie o
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-11,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field + ".left");
 }
 
-TEST_CASE("images: rotation is finite and normalised to [0, 360) when saved", "[string]") {
+TEST_CASE("images: rotation is kept as typed in [-180, 180]", "[string]") {
     StrDoc d;
     const std::string base = StrDoc::doc("\"1\":" + d.fixed(), "2", d.plain_images());
     struct Row {
         const char *in;
         double out;
     };
-    const Row rows[] = {{"0", 0.0},    {"90", 90.0},  {"359.5", 359.5}, {"360", 0.0},
-                        {"450", 90.0}, {"720", 0.0},  {"-90", 270.0},   {"-0.5", 359.5}};
+    // Both ends are accepted, and a value is stored as given (-90 is not read as 270).
+    const Row rows[] = {{"0", 0.0},     {"90", 90.0},   {"-90", -90.0},  {"-180", -180.0},
+                        {"180", 180.0}, {"-0.5", -0.5}, {"179.5", 179.5}};
     for (std::size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
         INFO("rotation " << rows[i].in);
         const Validated v = validate(d.e, replaced(base, "\"rotation\":90", std::string("\"rotation\":") + rows[i].in));
@@ -1699,6 +1787,11 @@ TEST_CASE("images: rotation is finite and normalised to [0, 360) when saved", "[
         CHECK(v.errors == 0);
         CHECK(std::fabs(number_after(v.json, "\"rotation\":") - rows[i].out) < 1e-9);
     }
+    // Outside [-180, 180] the rotation is refused, the edges included in the range.
+    const std::string field = "images." + d.image() + ".geometry.rotation";
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":181"), field);
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":-180.5"), field);
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":360"), field);
 }
 
 TEST_CASE("images: flips are booleans, and absent geometry members take their defaults", "[string]") {
@@ -1787,8 +1880,7 @@ TEST_CASE("strings: spools is an array of spool ids with at least one id", "[str
     d.refuse_at(replaced(base, spools, "\"spools\":5"), "strings.1.spools");
 }
 
-TEST_CASE("strings: a frame with fixed nails and an image with anchored sets are refused together",
-          "[string]") {
+TEST_CASE("strings: a String that names a layout and an anchored set is refused", "[string]") {
     StrDoc d;
     const std::string set = "\"1\":" + set_text(d.image());
     // The String on frame_a (layout_a1) that names set 1 of its image: string.nail_source_conflict.
@@ -1824,7 +1916,7 @@ TEST_CASE("strings: removing a layout that a String names needs the confirmation
     CHECK((!s.has(kCompute) || s.text(kCompute).find("\"Portrait\"") == std::string::npos));
 }
 
-TEST_CASE("strings: a layout cannot be added to a frame that an anchored String uses", "[string]") {
+TEST_CASE("strings: a layout can be added to a frame that an anchored String uses", "[string]") {
     StrDoc d;
     const std::string text =
         sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1"));
@@ -1832,10 +1924,13 @@ TEST_CASE("strings: a layout cannot be added to a frame that an anchored String 
     const std::size_t before = Opened(save_memory(d.e)).ids(LOOMORA_KIND_LAYOUT).size();
     const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 100.0);
     std::uint32_t layout = 0;
-    CHECK(loomora_editor_add_layout(d.e, d.bare, "{\"name\":\"Ring\"}", &nails[0], nails.size(), &layout) ==
-          LOOMORA_ERR_INVALID_ITEM);
+    // The anchored set of the String does not block the fixed nails of the frame.
+    CHECK(loomora_editor_add_layout(d.e, d.bare, "{\"name\":\"Ring\"}", &nails[0], nails.size(),
+                                    &layout) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(s.ids(LOOMORA_KIND_LAYOUT).size() == before);
+    CHECK(s.ids(LOOMORA_KIND_LAYOUT).size() == before + 1);
+    // The String, which names no layout, is still accepted on the frame that now has one.
+    d.accept(text);
 }
 
 TEST_CASE("jobs_validate: an anchored mesh has no contours member (ADR 0044)", "[anchored]") {
@@ -1960,7 +2055,10 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
         vector_request(d.ids, layout, "triangulation", "\"triangulation\":{\"spacing_mm\":10}");
     msg[0] = '\0';
     CHECK(loomora_path_validate(saved.p, triangulation.c_str(), kVectorAvailableBytes, msg, sizeof msg) != 0);
-    CHECK(std::strstr(msg, "the layout is the motif of hatching, not of triangulation") != nullptr);
+    const std::string reason =
+        "fill_pattern: the request fills with triangulation, but the layout " +
+        std::to_string(layout) + " has the motif hatching";
+    CHECK(std::strstr(msg, reason.c_str()) != nullptr);
     // Another parameter is refused, and the reason names it (V5).
     const std::string angle =
         vector_request(d.ids, layout, "hatching", "\"hatching\":{\"angle_deg\":30,\"step_mm\":5}");
@@ -2012,12 +2110,55 @@ TEST_CASE("fill: a placement the image type does not allow is refused (jobs.fill
 TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-model.md)", "[anchored]") {
     Doc d;
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    // The motif object is required by the placement and refused for any other placement.
+    // The motif object is required by the motif placement. On another placement it is kept when
+    // valid.
     d.accept(placed_on(solid, "motif", kMotifObject));
     d.refuse(placed_on(solid, "motif", ""), "anchored.1.motif");
     d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "anchored.1.motif");
     d.refuse(placed_on(solid, "outline", kMotifObject), "anchored.1.placement");
-    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "anchored.1.motif");
+    d.accept(placed_on(solid, "edge", kMotifObject + std::string(kEdge)));
+    // A value out of range in the motif object is refused on any placement, and the reason names
+    // it.
+    d.refuse(
+        placed_on(solid, "edge",
+                  std::string(kEdge) + replaced(kMotifObject, "\"step_mm\":5", "\"step_mm\":101")),
+        "anchored.1.motif");
+}
+
+TEST_CASE("fill: every object of an anchored fill is kept whichever placement is chosen",
+          "[anchored]") {
+    Doc d;
+    const std::string solid =
+        replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    // The motif placement is chosen with the triangulation pattern. The other pattern objects and
+    // the other placement objects are present too: each is checked and kept.
+    const std::string motif =
+        ",\"motif\":{\"pattern\":\"triangulation\",\"hatching\":{\"angle_deg\":30,\"step_mm\":4},"
+        "\"triangulation\":{\"spacing_mm\":6},\"polygonal_patterns\":{\"shape\":\"diamonds\","
+        "\"cell_size_mm\":8},"
+        "\"eulerian_path\":{\"spacing_mm\":7}}";
+    const std::string all = std::string(kEdge) + kDensity + kMesh + motif;
+    const std::string text = placed_on(solid, "motif", all);
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json == text);
+    // A value out of range in each object that is not chosen is refused, and the reason names the
+    // member.
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"step_mm\":4", "\"step_mm\":0")),
+             "hatching.step_mm");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"cell_size_mm\":8", "\"cell_size_mm\":0")),
+             "polygonal_patterns.cell_size_mm");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"spacing_mm\":7", "\"spacing_mm\":1000")),
+             "eulerian_path.spacing_mm");
+    d.refuse(placed_on(solid, "motif",
+                       replaced(all, "\"high_threshold\":150", "\"high_threshold\":300")),
+             "anchored.1.edge.high_threshold");
+    d.refuse(placed_on(solid, "motif", replaced(all, "\"percent\":40", "\"percent\":150")),
+             "anchored.1.density.percent");
+    d.refuse(
+        placed_on(solid, "motif", replaced(all, "\"grid_spacing_mm\":10", "\"grid_spacing_mm\":0")),
+        "anchored.1.mesh.grid_spacing_mm");
 }
 
 TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[anchored]") {
@@ -2199,10 +2340,76 @@ TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored 
     // A String that names a layout and an anchored set.
     d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(d.fixed(), "\"image\":", ref)),
                        "string.nail_source_conflict");
-    // A fixed support, the frame of the layout, takes no anchored set.
+    // A fixed support takes an anchored set too: the String names no layout, and its start nail is
+    // null.
     const std::string bare_fixed = d.make("\"Portrait\"", d.frame(), std::string(), d.image());
-    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref)),
-                       "string.nail_source_conflict");
+    const std::string on_fixed =
+        sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref));
+    d.accept(on_fixed);
+    d.refuse_at(replaced(on_fixed, "\"start_nail\":null", "\"start_nail\":3"),
+                "strings.1.compute.start_nail");
+}
+
+namespace {
+
+// sets_doc() with the image of `d` as a solid shape (adjustments.type "solid_shapes").
+std::string solid_sets_doc(const StrDoc &d, const std::string &sets, const std::string &next,
+                           const std::string &strings) {
+    return replaced(sets_doc(d, sets, next, strings), "\"type\":\"photograph\"",
+                    "\"type\":\"solid_shapes\"");
+}
+
+} // namespace
+
+TEST_CASE("test_check_string_refuses_solid_image_without_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    // The String is on the fixed nails of frame_a: a layout and no anchored set, on a solid image.
+    const Validated v =
+        validate(d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.fixed()));
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions("string.solid_needs_anchored"));
+    CHECK(v.mentions("String Portrait: image " + d.image() +
+                     " is a solid shape image, which needs an anchored nail set"));
+}
+
+TEST_CASE("test_check_string_refuses_solid_image_with_no_nail_source", "[anchored][string]") {
+    StrDoc d;
+    // The String names neither a layout nor an anchored set. A photograph is kept with a warning, a
+    // solid shape is refused.
+    const Validated v = validate(
+        d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored()));
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions("string.solid_needs_anchored"));
+    CHECK(v.mentions("String Portrait: image " + d.image() + " is a solid shape image"));
+}
+
+TEST_CASE("test_check_string_accepts_solid_image_with_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    const Validated v = validate(
+        d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1")));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+}
+
+TEST_CASE("test_check_string_accepts_photograph_without_anchored_set", "[anchored][string]") {
+    StrDoc d;
+    // A photograph keeps the rule of the fixed nails: a layout on a fixed frame needs no anchored
+    // set.
+    d.accept(sets_doc(d, "", "", "\"1\":" + d.fixed()));
+}
+
+TEST_CASE("test_check_string_keeps_solid_string_on_missing_image_with_warning",
+          "[anchored][string]") {
+    StrDoc d;
+    // The image of the String is not in the project: the String is kept, the solid rule does not
+    // apply.
+    const std::string str = replaced(d.fixed(), "\"image\":" + d.image(), "\"image\":4000");
+    const Validated v =
+        validate(d.e, solid_sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.mentions("jobs.string_incomplete"));
 }
 
 namespace {
@@ -2235,4 +2442,90 @@ TEST_CASE("anchored sets: a set that names no set item is pruned with a warning,
     const std::string sources = nail_sources_of(d.e, text);
     CHECK(sources.find("{\"id\":1,") != std::string::npos);
     CHECK(sources.find("\"id\":5") == std::string::npos);
+}
+
+namespace {
+
+// An image of 64 x 64 px added to `e` with no anchored set. Returns its id.
+std::uint32_t add_plain_image(loomora_editor *e) {
+    const Bytes source = basic_project::make_png(64, 64, 30);
+    const Bytes thumb = basic_project::make_png(8, 8, 10);
+    const std::string json = "{\"name\":\"Plain\",\"color_mode\":\"gray\",\"shape\":\"square\","
+                             "\"width_px\":64,\"height_px\":64}";
+    std::uint32_t id = 0;
+    REQUIRE(loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &source[0],
+                                     source.size(), &thumb[0], thumb.size(), &id) == 0);
+    return id;
+}
+
+// compute.json with the image `image` of the type `type` only (the adjustments and the geometry of
+// kImageAdjustments, with the type replaced). `members` are more top-level members, each with its
+// leading comma.
+std::string typed_image_doc(std::uint32_t image, const char *type, const std::string &members = std::string()) {
+    const std::string adjustments = replaced(kImageAdjustments, "\"type\":\"photograph\"",
+                                             std::string("\"type\":\"") + type + "\"");
+    return "{\"version\":1,\"images\":{\"" + std::to_string(image) + "\":{" + adjustments + "," +
+           kImageGeometry + "}}" + members + "}";
+}
+
+// The text that loomora_jobs_set_image_type gives for the image `image` of `text`, set to `type`.
+std::string set_type_text(const std::string &text, std::uint32_t image, const char *type) {
+    const int64_t n = loomora_jobs_set_image_type(text.c_str(), image, type, nullptr, 0, nullptr);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_set_image_type(text.c_str(), image, type,
+                                        reinterpret_cast<std::uint8_t *>(&out[0]), out.size(),
+                                        nullptr) == n);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("image: a solid shape image with no anchored set is accepted on validate",
+          "[anchored][image]") {
+    StrDoc d;
+    // The image needs no set of its own: only a String on it does (string.solid_needs_anchored).
+    d.accept(typed_image_doc(add_plain_image(d.e), "solid_shapes"));
+}
+
+TEST_CASE("image: a solid shape image with an anchored set and a photograph with none are accepted",
+          "[anchored][image]") {
+    StrDoc d;
+    // The image `big` holds set 1 of StrDoc: the set needs no entry of compute.json.
+    d.accept(typed_image_doc(d.big, "solid_shapes"));
+    d.accept(typed_image_doc(add_plain_image(d.e), "photograph"));
+}
+
+TEST_CASE("image: changing an image to solid shapes with no anchored set is accepted on validate",
+          "[anchored][image]") {
+    StrDoc d;
+    const std::uint32_t plain = add_plain_image(d.e);
+    const std::string photograph = typed_image_doc(plain, "photograph");
+    d.accept(photograph);
+    // The caller validates the text of loomora_jobs_set_image_type before it stores it.
+    d.accept(set_type_text(photograph, plain, "solid_shapes"));
+}
+
+TEST_CASE("anchored: removing the last anchored set of a solid shape image is accepted",
+          "[anchored][image]") {
+    StrDoc d;
+    // The editor holds next_anchored_id 2 after StrDoc adds set 1, and set_compute never lowers it.
+    REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":2").c_str()) == 0);
+    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 1) == 0);
+    // The set is gone and the image stays a solid shape: a String on it is what needs a set.
+    const Opened s(save_memory(d.e));
+    CHECK(s.ids(LOOMORA_KIND_ANCHORED).empty());
+}
+
+TEST_CASE("anchored: removing one of two anchored sets of a solid shape image is accepted",
+          "[anchored][image]") {
+    StrDoc d;
+    // The identifier of the second set is the next_anchored_id that StrDoc stored: 2.
+    std::uint32_t second = 0;
+    REQUIRE(loomora_editor_add_anchored(d.e, d.big, "{\"name\":\"Second\"}", &second) == 0);
+    REQUIRE(second == 2);
+    REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":3").c_str()) == 0);
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 0) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(s.ids(LOOMORA_KIND_ANCHORED) == std::vector<std::uint32_t>(1, 2));
 }

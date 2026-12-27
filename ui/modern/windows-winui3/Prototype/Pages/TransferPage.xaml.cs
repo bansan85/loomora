@@ -15,15 +15,14 @@ public sealed partial class TransferPage : Page
     private const string FullDisabledHelp = "A light project has no sources or processing data, so it can only be " +
                                             "exported with the light profile.";
 
-    // Export options (moved from the Project page): the profile the person chose (a light project always exports as light),
-    // whether only the checked results are exported, and the rows of the result list with the results the person checked.
-    private ExportProfile _profile = ExportProfile.Full;
-    private bool _selectedOnly;
+    // Export options: the settings of the project as the page shows them (read by ReloadExport, changed by ChangeExport).
+    // _exportSync guards the controls the page sets itself. The rows are the results of the project; _on3D are the ones a
+    // subset export does not take.
+    private ExportSettings _export = ExportSettings.Defaults;
     private bool _exportSync;
-    private readonly HashSet<uint> _checkedResults = new HashSet<uint>();
     private List<uint> _rowIds = new List<uint>();
+    private HashSet<uint> _on3D = new HashSet<uint>();
     private string? _rowsKey;
-    private string? _rowsProject;
 
     // The results of the project in the export list: the latest load is the one shown (see RefreshResults).
     private int _resultsGeneration;
@@ -54,14 +53,14 @@ public sealed partial class TransferPage : Page
             ProjectState.Changed += ProjectState_Changed;
             ResultRowSource.MenuClosed -= ResultMenu_Closed;
             ResultRowSource.MenuClosed += ResultMenu_Closed;
-            RefreshExport();
+            ReloadExport();
         };
         Unloaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
             ResultRowSource.MenuClosed -= ResultMenu_Closed;
         };
-        RefreshExport();
+        ReloadExport();
     }
 
     // The results selected in the list, in the list order.
@@ -96,7 +95,49 @@ public sealed partial class TransferPage : Page
 
     private static Visibility VisibilityOf(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
 
-    private void ProjectState_Changed(object? sender, EventArgs e) => RefreshExport();
+    private void ProjectState_Changed(object? sender, EventArgs e) => ReloadExport();
+
+    // Reads the export settings of the open project, then shows them.
+    private async void ReloadExport()
+    {
+        _export = await ExportSettings.ReadAsync(Session);
+        RefreshExport();
+    }
+
+    // Stores one change of the export settings. A refused change keeps the stored settings and shows the reason.
+    private async void ChangeExport(Func<ExportSettings, ExportSettings> change)
+    {
+        ExportChange result = await ExportSettings.ChangeAsync(Session, change);
+        if (result.Settings is { } next)
+        {
+            _export = next;
+            RefreshExport();
+        }
+        else
+        {
+            ShellWindow.Current?.Notify(result.Refusal ?? string.Empty);
+        }
+    }
+
+    private void SetTransfer(Func<ExportTransfer, ExportTransfer> change) =>
+        ChangeExport(settings => settings with { Transfer = change(settings.Transfer) });
+
+    // Sets the radio buttons and check boxes of the export options from the settings, without writing them back.
+    private void ShowChoices(bool light)
+    {
+        _exportSync = true;
+        try
+        {
+            ExportProfileGroup.SelectedIndex = light || _export.Transfer.Profile == ExportProfile.Light ? 1 : 0;
+            ExportResultsGroup.SelectedIndex = _export.Transfer.Results == ExportResults.Selected ? 1 : 0;
+            foreach (CheckBox box in ExportResultRows.Children.OfType<CheckBox>())
+                box.IsChecked = box.IsEnabled && _export.Transfer.Checked.Contains((uint)box.Tag);
+        }
+        finally
+        {
+            _exportSync = false;
+        }
+    }
 
     // ---- the results and the export options (moved from the Project page) ----
 
@@ -108,21 +149,8 @@ public sealed partial class TransferPage : Page
         bool light = Session.IsReadOnly;
         ExportFullRadio.IsEnabled = !light;
         AutomationProperties.SetHelpText(ExportFullRadio, light ? FullDisabledHelp : string.Empty);
-        int wanted = light || _profile == ExportProfile.Light ? 1 : 0;
-        if (ExportProfileGroup.SelectedIndex != wanted)
-        {
-            _exportSync = true;
-            try
-            {
-                ExportProfileGroup.SelectedIndex = wanted;
-            }
-            finally
-            {
-                _exportSync = false;
-            }
-        }
-
         RefreshResultRows();
+        ShowChoices(light);
 
         string? reason = ProjectCommands.ExportDisabledReason();
         ExportButton.IsEnabled = reason == null;
@@ -186,21 +214,15 @@ public sealed partial class TransferPage : Page
         if (key != _rowsKey)
         {
             _rowsKey = key;
-            if (project != _rowsProject)
-            {
-                _rowsProject = project;
-                _checkedResults.Clear();
-            }
-            _checkedResults.IntersectWith(ids);
             _rowIds = ids.ToList();
-            HashSet<uint> on3D = ResultChoices.Of(Session).Where(choice => choice.Is3D).Select(choice => choice.Id).ToHashSet();
-            _checkedResults.ExceptWith(on3D);
+            _on3D = ResultChoices.Of(Session).Where(choice => choice.Is3D).Select(choice => choice.Id).ToHashSet();
             ExportResultRows.Children.Clear();
             foreach (uint id in _rowIds)
-                ExportResultRows.Children.Add(MakeResultRow(id, on3D.Contains(id)));
+                ExportResultRows.Children.Add(MakeResultRow(id, _on3D.Contains(id)));
         }
-        ExportResultRows.Visibility = _selectedOnly && _rowIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ExportNoResultsText.Visibility = _selectedOnly && _rowIds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool selected = _export.Transfer.Results == ExportResults.Selected;
+        ExportResultRows.Visibility = selected && _rowIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ExportNoResultsText.Visibility = selected && _rowIds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // A result on a 3D frame is listed disabled and unchecked, "3D, planned" (FR-013): it is not offered to a subset
@@ -210,42 +232,51 @@ public sealed partial class TransferPage : Page
         string label = "Result " + id;
         long lines = Session.ReaderHandle == 0 ? -1 : Native.ResultStepCount(Session.ReaderHandle, id);
         string content = lines < 0 ? label : label + ": " + Count((int)Math.Min(lines, int.MaxValue), "line");
-        var box = new CheckBox { Content = content, IsChecked = _checkedResults.Contains(id) };
+        var box = new CheckBox { Content = content, Tag = id };
         AutomationProperties.SetName(box, "Include " + label);
         if (is3D)
         {
             box.IsEnabled = false;
-            box.IsChecked = false;
             AutomationProperties.SetHelpText(box, "3D, planned. " + (Unavailable.Find("support.3d")?.Reason ?? string.Empty));
         }
         AutomationProperties.SetAutomationId(box, "transfer.result" + id + "-check");
-        box.Checked += (sender, e) => _checkedResults.Add(id);
-        box.Unchecked += (sender, e) => _checkedResults.Remove(id);
+        box.Checked += (sender, e) => SetCheck(id, true);
+        box.Unchecked += (sender, e) => SetCheck(id, false);
         return box;
+    }
+
+    // Stores one result checked or unchecked for a subset export.
+    private void SetCheck(uint id, bool on)
+    {
+        if (!_exportSync)
+            SetTransfer(transfer => transfer with
+            {
+                Checked = on ? transfer.Checked.Append(id).Distinct().ToList() : transfer.Checked.Where(other => other != id).ToList(),
+            });
     }
 
     private void FullProfile_Checked(object sender, RoutedEventArgs e)
     {
         if (!_exportSync)
-            _profile = ExportProfile.Full;
+            SetTransfer(transfer => transfer with { Profile = ExportProfile.Full });
     }
 
     private void LightProfile_Checked(object sender, RoutedEventArgs e)
     {
         if (!_exportSync)
-            _profile = ExportProfile.Light;
+            SetTransfer(transfer => transfer with { Profile = ExportProfile.Light });
     }
 
     private void AllResults_Checked(object sender, RoutedEventArgs e)
     {
-        _selectedOnly = false;
-        RefreshResultRows();
+        if (!_exportSync)
+            SetTransfer(transfer => transfer with { Results = ExportResults.All });
     }
 
     private void SelectedResults_Checked(object sender, RoutedEventArgs e)
     {
-        _selectedOnly = true;
-        RefreshResultRows();
+        if (!_exportSync)
+            SetTransfer(transfer => transfer with { Results = ExportResults.Selected });
     }
 
     // Export: the destination picker, then the session export with the profile and the results of the options.
@@ -254,8 +285,10 @@ public sealed partial class TransferPage : Page
     // export report below the options.
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
-        ExportProfile profile = Session.IsReadOnly ? ExportProfile.Light : _profile;
-        IReadOnlyList<uint>? ids = _selectedOnly ? _rowIds.Where(_checkedResults.Contains).ToList() : null;
+        ExportProfile profile = Session.IsReadOnly ? ExportProfile.Light : _export.Transfer.Profile;
+        IReadOnlyList<uint>? ids = _export.Transfer.Results == ExportResults.Selected
+            ? _rowIds.Where(id => _export.Transfer.Checked.Contains(id) && !_on3D.Contains(id)).ToList()
+            : null;
         ProjectCommands.ExportRun? run = await ProjectCommands.ExportAsync(profile, ids);
         if (run != null && run.Result.Succeeded)
             ShowExportReport(run);

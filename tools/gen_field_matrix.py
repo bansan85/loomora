@@ -1455,9 +1455,10 @@ def _images():
 
 
 def _min_image():
-    """The image of the min case: every adjustment at its smallest value, the geometry at 0 without flip."""
+    """The image of the min case: every adjustment at its smallest value, the geometry at 0 without flip. A photograph,
+    because its String takes fixed nails and a solid shape needs an anchored set (string.solid_needs_anchored)."""
     return _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0, grayscale=False,
-                                    invert=False, invert_mode="auto", type="solid_shapes", mode="gray")),
+                                    invert=False, invert_mode="auto", type="photograph", mode="gray")),
                ("geometry", _geometry(0, False, False)))
 
 

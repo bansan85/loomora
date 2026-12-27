@@ -623,6 +623,13 @@ void build_project(const Setup &setup, const std::string &file, Project *project
     REQUIRE(loomora_editor_add_image(editor.get(), image_text().c_str(), &image[0], image.size(),
                                      &image[0], image.size(), &thumb[0], thumb.size(),
                                      &project->ids.image) == 0);
+    // A solid shape image keeps an anchored set (ADR 0048): the path job refuses it without one. No
+    // request of these tests names it.
+    if (!setup.scene.photograph) {
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(editor.get(), project->ids.image, "{\"name\":\"Edge\"}",
+                                            &set) == 0);
+    }
     REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids, setup.max_nails, setup.scene.photograph)) == 0);
     REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);
     editor.reset();
@@ -1636,7 +1643,35 @@ TEST_CASE("test_motif_of_other_pattern_refused", "[path]") {
     request.object = object_text("triangulation", "\"spacing_mm\":10");
     const Refusal refused = refusal_of(*project, request_text(project->ids, request));
     CHECK(refused.code == "motif_of_other_pattern");
-    CHECK(refused.reason == "the layout is the motif of hatching, not of triangulation");
+    CHECK(refused.reason == "fill_pattern: the request fills with triangulation, but the layout " +
+                                u_text(project->ids.layout) + " has the motif hatching");
+}
+
+TEST_CASE("test_eulerian_layout_accepts_eulerian_run", "[path]") {
+    // The layout holds an Eulerian motif and the run asks for the Eulerian path: no pattern
+    // mismatch.
+    fstest::ScratchDir dir("vector-run-eulerian-layout");
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.motif = motif_text("eulerian_path", "\"spacing_mm\":5");
+    std::unique_ptr<Project> project = make_project(setup, dir.file("eulerian-layout.loomora"));
+    require_valid(*project, request_text(project->ids, eulerian_request()));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, eulerian_request()));
+    CHECK_FALSE(run->outcome.steps.empty());
+}
+
+TEST_CASE("test_eulerian_layout_refuses_hatching_run", "[path]") {
+    // The layout holds an Eulerian motif and the run asks for hatching: refused, naming both
+    // patterns.
+    fstest::ScratchDir dir("vector-run-eulerian-layout-other");
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.motif = motif_text("eulerian_path", "\"spacing_mm\":5");
+    std::unique_ptr<Project> project =
+        make_project(setup, dir.file("eulerian-layout-other.loomora"));
+    const Refusal refused =
+        refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(refused.code == "motif_of_other_pattern");
+    CHECK(refused.reason == "fill_pattern: the request fills with hatching, but the layout " +
+                                u_text(project->ids.layout) + " has the motif eulerian_path");
 }
 
 TEST_CASE("test_pattern_not_vector_refused", "[path]") {

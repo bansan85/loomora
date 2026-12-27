@@ -71,15 +71,28 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
         _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
         _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
+        // The spin arrows stop at the rule's bounds. FieldGate.Add leaves a box unbounded, so the bounds are set after it.
+        CornerBox.Minimum = ShapeFieldRules.CornerPercent.Minimum;
+        CornerBox.Maximum = ShapeFieldRules.CornerPercent.Maximum;
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
+    }
+
+    // The number fields of the shape.
+    private NumberBox[] NumberFields => new[] { WidthBox, HeightBox, DiameterBox, SideBox, SidesBox, PointsBox, InnerBox, PetalsBox,
+                                                PetalWidthBox, CrescentBox, OffsetBox, CornerBox, ExponentBox };
+
+    // Takes the typed text of the number fields (their values are read by the next store).
+    internal void CommitTyped()
+    {
+        foreach (NumberBox box in NumberFields)
+            FieldGate.TakeTypedText(box);
     }
 
     // Each number field commits its value when it loses focus or Enter is pressed, not on each keystroke. Enter commits the
     // value that the field holds when this handler runs.
     private void RegisterCommits()
     {
-        foreach (NumberBox box in new[] { WidthBox, HeightBox, DiameterBox, SideBox, SidesBox, PointsBox, InnerBox, PetalsBox,
-                                          PetalWidthBox, CrescentBox, OffsetBox, CornerBox, ExponentBox })
+        foreach (NumberBox box in NumberFields)
         {
             box.LostFocus += Field_LostFocus;
             box.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(Field_KeyDown), true);

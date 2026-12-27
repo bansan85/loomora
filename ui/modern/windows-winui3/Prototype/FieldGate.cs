@@ -3,6 +3,7 @@
 // has no bound of its own: nothing is clamped, the check decides, so a value out of range stays visible and flagged.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -19,6 +20,24 @@ internal sealed class FieldGate
 
     // The key that commits a typed value. A field also commits when it loses focus, but not on each keystroke.
     public static bool IsCommitKey(VirtualKey key) => key == VirtualKey.Enter;
+
+    // The number that a typed text stands for, or NaN when the text is not a number (an empty text included). NaN is refused by the
+    // field check ("must be a number"), so a text that is not a number is never stored.
+    internal static double TypedValue(string text)
+    {
+        return double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture, out double typed)
+            ? typed
+            : double.NaN;
+    }
+
+    // Takes the text typed in a number box into its Value, as its commit does. A value that changes is set, a text that is not a
+    // number sets NaN.
+    internal static void TakeTypedText(NumberBox box)
+    {
+        double typed = TypedValue(box.Text);
+        if (!typed.Equals(box.Value))
+            box.Value = typed;
+    }
 
     // Adds a field. Check returns the message for a value the field does not take, or null. Shown tells whether the field is
     // on the page now (a field of a hidden panel is not checked); by default a field is shown when its frame and box are.

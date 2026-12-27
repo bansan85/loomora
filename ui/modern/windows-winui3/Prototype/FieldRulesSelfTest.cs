@@ -12,6 +12,22 @@ internal static class FieldRulesSelfTest
     {
         CheckMessages(failures);
         CheckOptionalAndCross(failures);
+        CheckTypedText(failures);
+    }
+
+    // A typed text that is not a number is not taken as a value: it reads NaN, which the field check refuses.
+    private static void CheckTypedText(List<string> failures)
+    {
+        Expect(failures, FieldGate.TypedValue("12") == 12, "a typed whole number is taken");
+        Expect(failures, double.IsNaN(FieldGate.TypedValue("12,5x")), "a typed text with a letter is refused, not taken");
+        Expect(failures, double.IsNaN(FieldGate.TypedValue("")), "an empty typed text is refused, not taken");
+        Expect(failures, FieldRules.Lambda.Problem(double.NaN) != null, "a NaN value is refused by the field check");
+    }
+
+    private static void Expect(List<string> failures, bool condition, string what)
+    {
+        if (!condition)
+            failures.Add(what);
     }
 
     private static void CheckMessages(List<string> failures)

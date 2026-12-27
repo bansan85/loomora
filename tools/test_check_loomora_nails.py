@@ -41,6 +41,7 @@ COMPUTE = {"mode": "photo", "fill_pattern": "none", "line_count": 3000, "resolut
            "result_name": "Portrait"}
 
 CONFLICT = "string.nail_source_conflict"
+SOLID_NEEDS_ANCHORED = "string.solid_needs_anchored"
 NOT_ALLOWED = "jobs.fill_not_allowed"
 INCOMPLETE = "jobs.string_incomplete"
 MISSING = "jobs.missing"
@@ -71,6 +72,16 @@ def anchored(placement, **members):
 def image_entry(kind):
     """images.1 of compute.json: its adjustments and geometry, with no anchored member."""
     return {"adjustments": image_adjustments(kind), "geometry": GEOMETRY}
+
+
+def solid_image_doc(rules=None):
+    """compute.json with the record of image 1 as a solid shape, and anchored set 1 holding `rules` when they are not
+    None. It has no String."""
+    doc = {"version": 1, "images": {"1": image_entry("solid_shapes")}}
+    if rules is not None:
+        doc["anchored"] = {"1": rules}
+        doc["next_anchored_id"] = 2
+    return doc
 
 
 def compute_json(rules=None, layout=1, kind="photograph", **members):
@@ -146,11 +157,6 @@ class FixedNailsStringTest(unittest.TestCase):
         self.assertEqual(rep.codes("error"), [])
         self.assertEqual(rep.warnings, [])
 
-    def test_fixed_string_on_solid_shapes_is_accepted(self):
-        rep = check_project(compute_json(kind="solid_shapes"))
-        self.assertEqual(rep.codes("error"), [])
-        self.assertEqual(rep.warnings, [])
-
     def test_fixed_string_with_a_start_nail_is_accepted(self):
         rep = check_project(compute_json(compute=dict(COMPUTE, start_nail=3)))
         self.assertEqual(rep.codes("error"), [])
@@ -194,16 +200,60 @@ class AnchoredStringTest(unittest.TestCase):
 
 
 @unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
+class SolidShapesStringTest(unittest.TestCase):
+    """A String on a solid shape image needs an anchored set of its image, whatever its frame has, missing or not
+    (string.solid_needs_anchored). A String whose image is missing is kept with a warning instead."""
+
+    def test_solid_shapes_with_fixed_nails_and_no_set_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes"))
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_with_no_nail_source_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes", layout=None), bare_project())
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_on_a_missing_frame_is_refused(self):
+        rep = check_project(compute_json(kind="solid_shapes", frame=9))
+        self.assertEqual(rep.codes("error"), [SOLID_NEEDS_ANCHORED])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_on_a_missing_image_is_kept_with_a_warning(self):
+        # The String's image is missing, so the solid rule of the String does not reach it. Image 1 of the record is a
+        # solid shape with no set: the image needs no set of its own, so it is accepted.
+        rep = check_project(compute_json(kind="solid_shapes", image=2))
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.codes("warning"), [INCOMPLETE])
+
+    def test_solid_shapes_image_with_no_set_is_accepted(self):
+        rep = check_project(solid_image_doc())
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.warnings, [])
+
+    def test_solid_shapes_image_with_a_set_is_accepted(self):
+        rep = check_project(solid_image_doc(anchored("edge", edge=EDGE)), set_project())
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.warnings, [])
+
+
+@unittest.skipUnless(SCHEMAS_PRESENT, SKIP_REASON)
 class NailSourceTest(unittest.TestCase):
-    """The nail source table of data-model.md: fixed nails and an anchored set exclude each other."""
+    """The nail source table of data-model.md: a String names fixed nails (a layout) or an anchored set, never both."""
 
     def test_layout_and_anchored_set_conflict(self):
         rep = check_project(compute_json(anchored("edge", edge=EDGE)))
         self.assertEqual(rep.codes("error"), [CONFLICT])
 
-    def test_anchored_set_on_a_frame_with_layouts_conflicts(self):
+    def test_anchored_set_on_a_frame_with_fixed_nails_is_accepted(self):
         rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None), with_set(pf.basic_project()))
-        self.assertEqual(rep.codes("error"), [CONFLICT])
+        self.assertEqual(rep.codes("error"), [])
+        self.assertEqual(rep.warnings, [])
+
+    def test_anchored_set_with_a_start_nail_on_a_frame_with_fixed_nails_is_refused(self):
+        rep = check_project(compute_json(anchored("edge", edge=EDGE), layout=None, compute=dict(COMPUTE, start_nail=3)),
+                            with_set(pf.basic_project()))
+        self.assertEqual(rep.codes("error"), [VALUE])
 
     def test_string_without_its_layout_on_a_frame_with_layouts_is_kept_with_a_warning(self):
         rep = check_project(compute_json(layout=None))

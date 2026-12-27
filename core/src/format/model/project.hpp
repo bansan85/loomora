@@ -78,8 +78,83 @@ extern const char *const kFeatureSurfaceMesh;     // "surface_mesh"
 extern const char *const kFeatureStringLevels;    // "string_levels"
 extern const char *const kFeatureMultiViewTarget; // "multi_view_target"
 
+// ---- export settings (manifest.json `export`) ----
+// What the export pages hold, so that a reopened project shows the same choices. Every member is
+// optional: an absent one leaves its has_* flag false and the UI supplies its default. A present
+// object holds every member of it.
+enum ExportPaper { kExportPaperA4 = 0, kExportPaperA3 = 1 };          // "A4", "A3"
+enum ExportOutput { kExportOutputPdf = 0, kExportOutputPrinter = 1 }; // "pdf", "printer"
+enum ExportNailFile { // "csv", "json", "dxf", "svg", "gcode"
+    kNailFileCsv = 0,
+    kNailFileJson = 1,
+    kNailFileDxf = 2,
+    kNailFileSvg = 3,
+    kNailFileGCode = 4
+};
+enum ExportResults { kExportResultsAll = 0, kExportResultsSelected = 1 }; // "all", "selected"
+
+const char *to_string(ExportPaper p);
+bool parse_export_paper(const std::string &text, ExportPaper &out);
+const char *to_string(ExportOutput o);
+bool parse_export_output(const std::string &text, ExportOutput &out);
+const char *to_string(ExportNailFile f);
+bool parse_export_nail_file(const std::string &text, ExportNailFile &out);
+const char *to_string(ExportResults r);
+bool parse_export_results(const std::string &text, ExportResults &out);
+
+// transfer: the profile of the export, the results (all, or the checked ones) and the checked
+// results.
+struct TransferSettings {
+    Profile profile = kProfileFull;
+    ExportResults results = kExportResultsAll;
+    std::vector<std::uint32_t>
+        checked; // result identifiers, no repeat, each one a result of the project
+};
+
+// template: the tiles of the nail template (Positioning page).
+struct TemplateSettings {
+    ExportPaper paper = kExportPaperA4;
+    ExportOutput output = kExportOutputPdf;
+    std::string printer;   // printer name, "" when none
+    double margin_mm = 0;  // 0 to 50
+    double overlap_mm = 0; // 0 or more, below the printable area that the export checks
+};
+
+// nail_file: the nail file of the Positioning page, with its G-code feed.
+struct NailFileSettings {
+    ExportNailFile format = kNailFileCsv;
+    double feed_rate = 0; // above 0, at most 100000
+};
+
+// nail_plan: the paper of the nail plan.
+struct NailPlanSettings {
+    ExportPaper paper = kExportPaperA4;
+};
+
+// JSON key order: safety_margin_percent, feed_rate, transfer, template, nail_file, nail_plan.
+struct ExportSettings {
+    bool has_safety_margin_percent = false;
+    double safety_margin_percent = 0; // 0 to 100
+    bool has_feed_rate = false;
+    double feed_rate = 0; // above 0, at most 100000: the G-code feed of the path export
+    bool has_transfer = false;
+    TransferSettings transfer;
+    bool has_template = false;
+    TemplateSettings template_settings;
+    bool has_nail_file = false;
+    NailFileSettings nail_file;
+    bool has_nail_plan = false;
+    NailPlanSettings nail_plan;
+
+    // True when at least one member is present.
+    bool any() const {
+        return has_safety_margin_percent || has_feed_rate || has_transfer || has_template ||
+               has_nail_file || has_nail_plan;
+    }
+};
+
 // JSON key order: format, min_reader, project_id, title, created_at, modified_at, generator,
-// profile, editable, counts, next_id, order, required_features, entries, extensions.
+// profile, editable, counts, next_id, order, required_features, entries, export, extensions.
 struct Manifest {
     FormatId format;
     Version min_reader;
@@ -95,16 +170,23 @@ struct Manifest {
     IdLists order;
     std::vector<std::string> required_features; // subset of the three feature names, no repeat
     std::vector<ManifestEntry> entries;
+    ExportSettings export_settings; // the `export` member, written when one of its members is present
     std::string extensions_json = "{}"; // compact JSON object, keys namespace.key; never interpreted
 };
 
 // The rules of the manifest on its own: format name, min_reader not above format, project_id,
 // title, timestamps, light implies not editable, counts equal to the order lists, order lists
 // without repeat, next_id above every identifier, required_features known and without repeat,
-// entries without repeat, with a SHA-256 pattern and never `mimetype` or `manifest.json`.
-// (That `required_features` is derived from the content and that `entries` matches the archive is
-// checked by the validator.)
+// entries without repeat, with a SHA-256 pattern and never `mimetype` or `manifest.json`, and the
+// export settings (check_export_settings). (That `required_features` is derived from the content
+// and that `entries` matches the archive is checked by the validator.)
 void check_manifest(const Manifest &manifest, Report &report);
+
+// The rules of the export settings: each number in its range, the printer name at most 1,024
+// bytes, the checked results without repeat and each one in `results` (the result identifiers of
+// the project). A refusal names the member, as `export.template.margin_mm`.
+void check_export_settings(const ExportSettings &settings,
+                           const std::vector<std::uint32_t> &results, Report &report);
 
 } // namespace model
 } // namespace format

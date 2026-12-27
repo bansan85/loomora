@@ -202,6 +202,10 @@ void build_project(const std::string &file, Project *project) {
     REQUIRE(loomora_editor_add_image(editor.get(), kImageText, &image[0], image.size(),
                                      &image[0], image.size(), &thumb[0], thumb.size(),
                                      &project->ids.image) == 0);
+    // The solid shape image keeps an anchored set (ADR 0048): the path job refuses it without one.
+    std::uint32_t set = 0;
+    REQUIRE(loomora_editor_add_anchored(editor.get(), project->ids.image, "{\"name\":\"Edge\"}",
+                                        &set) == 0);
     REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids)) == 0);
     REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);
     editor.reset();

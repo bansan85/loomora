@@ -17,6 +17,7 @@
 #include "../../src/c_api_project_editor_handle.hpp"
 #include "../../src/c_api_project_handles.hpp"
 #include "../basic_project.hpp"
+#include "../multi_project.hpp"
 #include "format/codec/nails_codec.hpp"
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/memory_io.hpp"
@@ -665,7 +666,8 @@ TEST_CASE("an image added with a width_cm that is not a number or not in (0, 100
     CHECK(cm == 1000.0);
 }
 
-TEST_CASE("replacing an image by JSON sets or clears its width_cm", "[format][editor][image]") {
+TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives one",
+          "[format][editor][image]") {
     loomora_editor *e = nullptr;
     REQUIRE(basic_project::create(&e) == 0);
     uint32_t image = 0;
@@ -675,19 +677,80 @@ TEST_CASE("replacing an image by JSON sets or clears its width_cm", "[format][ed
         "\"height_px\":8";
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
                                         (head + ",\"width_cm\":3}").c_str(), 0) == 0);
+    // A JSON without the member keeps the stored width, as a rename or a colour mode change does.
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                        (head + ",\"color_mode\":\"gray\"}").c_str(), 0) == 0);
     {
         const Reopened r(e);
         double cm = 0;
         REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
         CHECK(cm == 3.0);
     }
-    // A JSON without the member clears it: the image then has no width_cm.
-    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image, (head + "}").c_str(), 0) ==
-            0);
+    // A width in the JSON is taken.
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                        (head + ",\"width_cm\":7}").c_str(), 0) == 0);
+    // A width of 0 or above 1000 is refused and changes nothing.
+    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                      (head + ",\"width_cm\":0}").c_str(),
+                                      0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
+                                      (head + ",\"width_cm\":1000.5}").c_str(),
+                                      0) == LOOMORA_ERR_INVALID_ITEM);
     const Reopened r(e);
     loomora_editor_close(e);
     double cm = 0;
-    CHECK_FALSE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+    REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
+    CHECK(cm == 7.0);
+}
+
+TEST_CASE("a frame colour is saved in the case it was typed", "[format][editor][frame]") {
+    for (const char *colour : {"#1A2B3C", "#1a2b3c"}) {
+        INFO("colour " << colour);
+        loomora_editor *e = nullptr;
+        REQUIRE(basic_project::create(&e) == 0);
+        uint32_t frame = 0;
+        REQUIRE(loomora_editor_add_frame(
+                    e, multi_project::rect_json("Frame", 500, 500, colour).c_str(), &frame) == 0);
+        const Reopened r(e);
+        loomora_editor_close(e);
+        const std::string text = item_json(r.project(), LOOMORA_KIND_FRAME, frame);
+        CHECK(text.find(std::string("\"background\":\"") + colour + "\"") != std::string::npos);
+    }
+}
+
+TEST_CASE("the max nails and shape of a layout are saved, and a layout update keeps its nails",
+          "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    loomora_nail nails[2] = {};
+    nails[0].id = 1;
+    nails[0].kind = 1;
+    nails[0].diameter = 2.0;
+    nails[1].id = 2;
+    nails[1].kind = 1;
+    nails[1].x = 10.0;
+    nails[1].diameter = 2.0;
+    REQUIRE(loomora_editor_replace_layout_nails(e, layout, nails, 2, 0) == 0);
+    // compute.json holds the parameters of the layout: its max nails and its nailing area.
+    const std::string compute =
+        "{\"version\":1,\"layouts\":{\"" + std::to_string(layout) +
+        "\":{\"min_distance_mm\":2,\"nail_diameter_mm\":2,\"max_nails\":750,"
+        "\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200}}}}";
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const uint8_t *>(compute.data()),
+                                       compute.size()) == 0);
+    // A parameter update of the layout leaves the nails of its set in place.
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_LAYOUT, layout,
+                                        "{\"name\":\"Moved\",\"x_mm\":5,\"y_mm\":6}", 0) == 0);
+    const Archive a(save_memory(e));
+    const Reopened r(e);
+    loomora_editor_close(e);
+    const Bytes saved = a.read("compute.json");
+    CHECK(std::string(saved.begin(), saved.end()) == compute);
+    loomora_nail back[2] = {};
+    CHECK(loomora_layout_read_nails(r.project(), layout, 0, 2, back) == 2);
+    CHECK(back[1].x == 10.0);
 }
 
 TEST_CASE("a corner flag alone changes the nails and is saved", "[format][editor][nails]") {

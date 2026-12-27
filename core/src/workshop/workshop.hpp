@@ -22,8 +22,7 @@ enum Winding { kRelative = 0, kDial = 1, kTechnicalCw = 2, kTechnicalCcw = 3 };
 // The unweaving searches the last kUnweaveWindow steps up to the current one (never before step 1).
 const std::uint64_t kUnweaveWindow = 20;
 
-// Bookmarks of one progress record (LOOMORA_PROGRESS_MAX_BOOKMARKS) and the longest time stamp it keeps.
-const std::size_t kMaxBookmarks = 256;
+// The longest time stamp a progress record keeps.
 const std::size_t kMaxUpdatedAt = 39;
 
 // A position of a nail, in millimetres, y pointing up.
@@ -68,24 +67,25 @@ Description describe(const Sequence &seq, std::uint64_t step, int convention);
 // `current` outside 1 to the number of steps.
 std::uint64_t unweave(const Sequence &seq, std::uint64_t current, const std::vector<std::uint32_t> &nails);
 
-// The progress of one result of one project: the step reached, the bookmarks (ascending steps kept by the user) and
-// the time it was saved with (ISO 8601 UTC, supplied by the caller).
+// The progress of one result of one project: the step reached and the time it was saved with (ISO
+// 8601 UTC, supplied by the caller). The bookmarks belong to the result in the project file
+// (result.json).
 struct Progress {
     std::uint64_t step;
-    std::vector<std::uint64_t> bookmarks;
     std::string updated_at;
 };
 
-// Saves the progress of (project_id, result_id) as one file of the folder `dir`. The file replaces the previous
-// record atomically (a temporary file, flushed, then renamed over it): a failure leaves the previous record intact.
-// Refused with LOOMORA_ERR_INVALID for a malformed identifier, time or bookmark count, with LOOMORA_ERR_IO on a
-// write failure.
+// Saves the progress of (project_id, result_id) as one file of the folder `dir`. The file replaces
+// the previous record atomically (a temporary file, flushed, then renamed over it): a failure
+// leaves the previous record intact. Refused with LOOMORA_ERR_INVALID for a malformed identifier or
+// time, with LOOMORA_ERR_IO on a write failure.
 void save_progress(const std::string &dir, const std::string &project_id, std::uint32_t result_id,
                    const Progress &state);
 
-// Loads the record of (project_id, result_id). Refused with LOOMORA_ERR_NOT_FOUND when no file exists (nothing is
-// written), LOOMORA_ERR_CORRUPT when the file is damaged, is not a progress record, or names another project or
-// result, LOOMORA_ERR_IO when it cannot be read.
+// Loads the record of (project_id, result_id). Refused with LOOMORA_ERR_NOT_FOUND when no file
+// exists (nothing is written), LOOMORA_ERR_CORRUPT when the file is damaged, is not a progress
+// record (its members are the five of the record, so a bookmarks member is refused), or names
+// another project or result, LOOMORA_ERR_IO when it cannot be read.
 Progress load_progress(const std::string &dir, const std::string &project_id, std::uint32_t result_id);
 
 } // namespace workshop

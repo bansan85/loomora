@@ -37,11 +37,13 @@ internal static unsafe class CompositionFitBackend
 
     // Checks the layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`. The backend checks only the
     // offset stored with the layout, so the candidate is stored for the check and `stored` put back at once: on return the
-    // editor holds `stored` again, and nothing is recorded (the project does not become unsaved). A candidate the backend
-    // refuses (not finite, unknown layout) is a refusal; a failure to put `stored` back stops the program.
-    internal static CompositionFitAnswer CheckAt(nint editor, uint frame, uint layout, (double X, double Y) stored,
+    // editor holds `stored` again and the project stays unchanged. A candidate the backend refuses (not finite, unknown layout)
+    // is a refusal. A `stored` that cannot be put back leaves the candidate in the editor: the project is marked edited first,
+    // then the program stops.
+    internal static CompositionFitAnswer CheckAt(ProjectSession session, uint frame, uint layout, (double X, double Y) stored,
                                                  (double X, double Y) candidate)
     {
+        nint editor = session.EditorHandle;
         int rc = Native.EditorLayoutSetOffset(editor, layout, candidate.X, candidate.Y);
         if (rc != 0)
             return new CompositionFitAnswer(false, "offset", ProjectSession.CodeText(rc));
@@ -52,11 +54,18 @@ internal static unsafe class CompositionFitBackend
         finally
         {
             int restored = Native.EditorLayoutSetOffset(editor, layout, stored.X, stored.Y);
-            if (restored != 0)
+            if (MustMarkEdited(restored))
+            {
+                session.NotifyEdited();
                 throw new InvalidOperationException("The stored offset of layout " + layout.ToString(CultureInfo.InvariantCulture)
                                                     + " could not be put back: " + ProjectSession.CodeText(restored));
+            }
         }
     }
+
+    // Whether a candidate check must mark the project edited, given the code of putting the stored offset back: a code other
+    // than 0 leaves the candidate in the editor, so a later save would write it.
+    internal static bool MustMarkEdited(int restoreCode) => restoreCode != 0;
 
     // The text of a NUL-terminated UTF-8 buffer.
     private static string Decode(byte[] buffer)

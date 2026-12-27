@@ -17,36 +17,33 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Session;
 
-// The object of the hatching fill pattern of a String's compute object (ADR 0028, point 2): written only for "hatching".
-internal sealed record HatchingParams(double AngleDeg, double StepMm);
+// The motif of an anchored fill (spec 010, data-model section 2): its pattern and the parameters of that pattern. StepMm is the
+// hatching step, or the spacing of triangulation and Eulerian path. Shape and CellSizeMm belong to polygonal patterns.
+internal sealed record MotifParams(string Pattern, double AngleDeg, double StepMm, string Shape, double CellSizeMm);
 
-// The object of the polygonal_patterns fill pattern of a String's compute object: written only for "polygonal_patterns".
-internal sealed record PolygonalParams(string Shape, double CellSizeMm);
-
-// The object of the least_squares algorithm of a String's compute object: written only for "least_squares".
+// The object of the least_squares parameters of a String's compute object, written whichever algorithm is chosen.
 internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
 
-// The object of the metaheuristic algorithm of a String's compute object: written only for "metaheuristic".
+// The object of the metaheuristic parameters of a String's compute object, written whichever algorithm is chosen.
 internal sealed record MetaheuristicParams(string Variant, int Iterations);
 
 // The members of the compute object of a String (ADR 0026, point 1, ADR 0028, points 2 and 3, spec 014, research R5). `nail_count`
 // is not one of them: the number of nails is the layout's or the anchored rules'. StartNail is null for the first nail of the
-// layout (or the first anchored nail).
+// layout (or the first anchored nail). The fill is not one of them: it is the motif of the anchored set of the String (FillCompute).
 internal sealed record ComputePathParams(
-    string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
+    string Mode, string Algorithm, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
     int LineCount, string Resolution, string Engine, string Strategy,
-    HatchingParams Hatching, PolygonalParams Polygonal, LeastSquaresParams LeastSquares,
-    MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
+    LeastSquaresParams LeastSquares, MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
 {
     // The values of a String that holds none of them (the defaults of the page, ADR 0028).
     public static ComputePathParams Default { get; } = new ComputePathParams(
-        JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000,
+        JobsEntry.ModePhoto, JobsEntry.Greedy, 300, 1, null, 3000,
         JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
-        new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
         new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
         42, false);
 }
@@ -60,7 +57,7 @@ internal sealed record PlacementCrop(double Left, double Top, double Width, doub
 // The placement of a String on its image (strings.<id>.placement): the zoom in percent (5 to 2000), the pan and the crop.
 internal sealed record StringPlacement(double ZoomPercent, PlacementPoint Pan, PlacementCrop Crop);
 
-// The geometry of an image (images.<id>.geometry): the turn in degrees and the two mirrors. The turn is stored in [0, 360).
+// The geometry of an image (images.<id>.geometry): the turn in degrees and the two mirrors. The turn is stored in [-180, 180], as typed.
 internal sealed record ImageGeometry(double RotationDeg, bool FlipHorizontal, bool FlipVertical);
 
 // The adjustments of an image (images.<id>.adjustments, ADR 0025), with the keys and ranges of the core. Threshold is null while
@@ -75,16 +72,16 @@ internal sealed record AnchoredSet(uint Id, string Name, uint Image)
     public override string ToString() => Name;
 }
 
+// An anchored set as the read API lists it (loomora_project_anchored_json): its identity, and the placement token of its rules, null
+// while the set has none. The Images warnings read these, so they need no editor.
+internal sealed record AnchoredSetEntry(uint Id, string Name, uint Image, string? Placement);
+
 // The rules of an anchored set (anchored.<id> of compute.json, spec 014 data-model.md): the fill, whose Count is the maximum number
 // of nails, and the minimum distance and the diameter of the nails.
 internal sealed record AnchoredRules(ComputeNailsParams Fill, double MinDistanceMm, double NailDiameterMm);
 
 // The fill of an anchored set that a type change reset: the set and the placement it had before the reset (ADR 0046 point 6).
 internal sealed record AnchoredReset(uint Set, string FromPlacement);
-
-// The nail source of a frame (spec 014, contracts/c-api.md section 3): Fixed when it has fixed nails, and BlockedBy the Strings that
-// use one of its anchored sets on it.
-internal sealed record FrameSource(bool Fixed, IReadOnlyList<(uint Id, string Name)> BlockedBy);
 
 // The nail source of an anchored set: BlockedBy the Strings that use it.
 internal sealed record AnchoredSetSource(uint Id, IReadOnlyList<(uint Id, string Name)> BlockedBy);
@@ -94,8 +91,8 @@ internal sealed record AnchoredSetSource(uint Id, IReadOnlyList<(uint Id, string
 internal sealed record ImageSource(
     bool Anchored, IReadOnlyList<(uint Id, string Name)> BlockedBy, IReadOnlyList<AnchoredSetSource> Sets);
 
-// The nail sources of the frames and the images of the project, by identifier.
-internal sealed record NailSources(IReadOnlyDictionary<uint, FrameSource> Frames, IReadOnlyDictionary<uint, ImageSource> Images);
+// The nail sources of the images of the project, by identifier.
+internal sealed record NailSources(IReadOnlyDictionary<uint, ImageSource> Images);
 
 // A String of the project (compute.json strings.<id>, spec 014). Id is 0 for a String not saved yet: the project gives it the next
 // identifier. Frame, Layout, Anchored and Image name items of the project. Layout is null when the String has no fixed nails, and
@@ -144,6 +141,7 @@ internal static class JobsEntry
     internal const string NoFillPattern = "none";
     internal const string HatchingPattern = "hatching";
     internal const string PolygonalPattern = "polygonal_patterns";
+    internal const string TriangulationPattern = "triangulation";
     // The defaults of the polygonal shape and of the metaheuristic variant (ADR 0028).
     internal const string SquaresShape = "squares";
     internal const string GeneticVariant = "genetic_algorithm";
@@ -218,7 +216,7 @@ internal static class JobsEntry
             entry = new JsonObject();
             strings[key] = entry;
         }
-        WriteString(entry, s);
+        WriteString(entry, s, SetMotif(root, s.Anchored));
     }
 
     // Saves a String: strings.<id> takes the members of `s`. A new String (Id 0) takes next_string_id, which then moves past it and
@@ -261,10 +259,13 @@ internal static class JobsEntry
 
     // The path request of a String (contracts/c-api.md section 1): the String by its id, its spools and the members of its compute
     // object. The frame, the layout and the image come from the String, so the request holds none of them.
-    public static string RequestFor(StringParams s)
+    public static string RequestFor(ProjectSession session, StringParams s) => RequestText(ReadRoot(session), s);
+
+    // The request of `s` with the fill of its anchored set in `root` (null when there is no entry).
+    internal static string RequestText(JsonObject? root, StringParams s)
     {
         var request = new JsonObject();
-        FillCompute(request, s);
+        FillCompute(request, s, SetMotif(root, s.Anchored));
         request["string"] = s.Id;
         request["spools"] = IdArray(s.Spools);
         return request.ToJsonString();
@@ -277,7 +278,7 @@ internal static class JobsEntry
         if (!session.HasEditor)
             return (null, null);
         var entry = new JsonObject();
-        WriteString(entry, s);
+        WriteString(entry, s, SetMotif(ReadRoot(session), s.Anchored));
         string json = entry.ToJsonString();
         string? text = PathComputationSession.ReadText((buffer, capacity) =>
             Native.JobsStringDefaults(json, session.EditorHandle, buffer, capacity));
@@ -288,7 +289,7 @@ internal static class JobsEntry
 
     // Writes the members of a String into its object: name, frame, layout and anchored set (each only when it has one), image,
     // placement, spools and the compute object. The members of the object this class does not know are kept.
-    private static void WriteString(JsonObject entry, StringParams s)
+    private static void WriteString(JsonObject entry, StringParams s, JsonObject? motif)
     {
         entry["name"] = s.Name;
         entry["frame"] = s.Frame;
@@ -298,7 +299,7 @@ internal static class JobsEntry
         entry["placement"] = PlacementObject(s.Placement);
         entry["spools"] = IdArray(s.Spools);
         JsonObject compute = entry["compute"] as JsonObject ?? new JsonObject();
-        FillCompute(compute, s);
+        FillCompute(compute, s, motif);
         entry["compute"] = compute;
     }
 
@@ -341,22 +342,15 @@ internal static class JobsEntry
     {
         ComputePathParams defaults = ComputePathParams.Default;
         uint? start = compute["start_nail"] is JsonValue value && value.TryGetValue(out uint nail) ? nail : null;
-        JsonObject hatching = Child(compute, "hatching");
-        JsonObject polygonal = Child(compute, "polygonal_patterns");
         JsonObject leastSquares = Child(compute, "least_squares");
         JsonObject metaheuristic = Child(compute, "metaheuristic");
         return new ComputePathParams(
             Token(compute, "mode") ?? defaults.Mode, Token(compute, "algorithm") ?? defaults.Algorithm,
-            Token(compute, "fill_pattern") ?? defaults.FillPattern,
             Number(compute, "max_length_m") ?? defaults.MaxLengthM,
             Number(compute, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
             (int?)Number(compute, "line_count") ?? defaults.LineCount,
             Token(compute, "resolution") ?? defaults.Resolution, Token(compute, "engine") ?? defaults.Engine,
             Token(compute, "strategy") ?? defaults.Strategy,
-            new HatchingParams(Number(hatching, "angle_deg") ?? defaults.Hatching.AngleDeg,
-                               Number(hatching, "step_mm") ?? defaults.Hatching.StepMm),
-            new PolygonalParams(Token(polygonal, "shape") ?? defaults.Polygonal.Shape,
-                                Number(polygonal, "cell_size_mm") ?? defaults.Polygonal.CellSizeMm),
             new LeastSquaresParams(
                 Number(leastSquares, "regularisation_lambda") ?? defaults.LeastSquares.RegularisationLambda,
                 Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
@@ -365,18 +359,31 @@ internal static class JobsEntry
             Id(compute, "seed") ?? defaults.Seed, Flag(compute, "compare_strategies") ?? defaults.CompareStrategies);
     }
 
+    // The motif of an anchored set of the project, for the String page (null when there is none).
+    internal static JsonObject? SetMotifOf(ProjectSession session, uint? set) => SetMotif(ReadRoot(session), set);
+
+    // The motif of the anchored set `set` of a compute.json object (anchored.<id>.motif). Null for no set, and for a set that places its
+    // nails another way (edge, density or mesh): its String is a photograph, with no fill.
+    private static JsonObject? SetMotif(JsonObject? root, uint? set) =>
+        set is uint id && AnchoredSetObjectOf(root, id) is JsonObject rules && Token(rules, "placement") == PlacementMotif
+            ? rules["motif"] as JsonObject
+            : null;
+
     // Sets the members of the compute object of a String: the parameters of `s.Compute` and result_name, removed when it is empty.
-    // The object of each fill pattern or algorithm that is not the chosen one is removed, so that what is stored is what is used
-    // (ADR 0028, points 2 and 3). The members this class does not know are kept.
-    private static void FillCompute(JsonObject compute, StringParams s)
+    // The fill is the pattern of `motif`, the motif of the anchored set of the String, or none without one. The object of the chosen
+    // pattern takes the values of the motif over its stored object, and the objects of the other patterns are kept as stored. The
+    // members this class does not know are kept.
+    private static void FillCompute(JsonObject compute, StringParams s, JsonObject? motif)
     {
         ComputePathParams p = s.Compute;
+        string fill = motif == null ? NoFillPattern : ImagesPage.MotifPatternOf(motif);
         compute["mode"] = p.Mode;
         compute["algorithm"] = p.Algorithm;
-        compute["fill_pattern"] = p.FillPattern;
+        compute["fill_pattern"] = fill;
         compute["max_length_m"] = p.MaxLengthM;
         compute["error_threshold_pct"] = p.ErrorThresholdPct;
-        compute["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
+        uint? start = StringNailRules.StartNailOf(new NailChoice(s.Layout, s.Anchored), p.StartNail);
+        compute["start_nail"] = start.HasValue ? JsonValue.Create(start.Value) : null;
         compute["line_count"] = p.LineCount;
         compute["resolution"] = p.Resolution;
         compute["engine"] = p.Engine;
@@ -384,26 +391,33 @@ internal static class JobsEntry
         compute["seed"] = p.Seed;
         compute["compare_strategies"] = p.CompareStrategies;
         SetOrRemove(compute, "result_name", string.IsNullOrEmpty(s.ResultName) ? null : JsonValue.Create(s.ResultName));
-        SetOrRemove(compute, HatchingPattern, p.FillPattern != HatchingPattern ? null : new JsonObject
-        {
-            ["angle_deg"] = p.Hatching.AngleDeg,
-            ["step_mm"] = p.Hatching.StepMm,
-        });
-        SetOrRemove(compute, PolygonalPattern, p.FillPattern != PolygonalPattern ? null : new JsonObject
-        {
-            ["shape"] = p.Polygonal.Shape,
-            ["cell_size_mm"] = p.Polygonal.CellSizeMm,
-        });
-        SetOrRemove(compute, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
+        if (fill == HatchingPattern)
+            compute[HatchingPattern] = MergedObject(compute[HatchingPattern], new JsonObject
+            {
+                ["angle_deg"] = ImagesPage.MotifAngleOf(motif),
+                ["step_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
+            });
+        if (fill == PolygonalPattern)
+            compute[PolygonalPattern] = MergedObject(compute[PolygonalPattern], new JsonObject
+            {
+                ["shape"] = ImagesPage.MotifShapeOf(motif),
+                ["cell_size_mm"] = ImagesPage.MotifCellOf(motif),
+            });
+        if (fill == TriangulationPattern)
+            compute[TriangulationPattern] = MergedObject(compute[TriangulationPattern], new JsonObject
+            {
+                ["spacing_mm"] = ImagesPage.MotifStepOf(motif) ?? ImagesPage.DefaultMotifStepMm,
+            });
+        compute[LeastSquares] = new JsonObject
         {
             ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
             ["non_negative"] = p.LeastSquares.NonNegative,
-        });
-        SetOrRemove(compute, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
+        };
+        compute[Metaheuristic] = new JsonObject
         {
             ["variant"] = p.Metaheuristic.Variant,
             ["iterations"] = p.Metaheuristic.Iterations,
-        });
+        };
     }
 
     // Gives the layout of a String its parameters in layouts.<id> when the entry has none: the backend takes the minimum step from
@@ -452,7 +466,7 @@ internal static class JobsEntry
     {
         if (session.IsBusy || session.State == SessionState.Saving)
             return new CompositionFitAnswer(false, string.Empty, "Another operation is in progress.");
-        return CompositionFitBackend.CheckAt(session.EditorHandle, frame, layout, stored, candidate);
+        return CompositionFitBackend.CheckAt(session, frame, layout, stored, candidate);
     }
 
     // ---- images (spec 014, data-model.md) ----
@@ -465,7 +479,7 @@ internal static class JobsEntry
     public static ImageGeometry ImageGeometryOf(ProjectSession session, uint image) =>
         ReadGeometry(Child(ImageRecordOf(session, image), "geometry"));
 
-    // Saves the geometry of an image (images.<id>.geometry). The backend normalises the turn to [0, 360).
+    // Saves the geometry of an image (images.<id>.geometry). The backend keeps the turn as typed, from -180 to 180.
     public static Task<(SessionResult Result, string? Problem)> SetImageGeometryAsync(ProjectSession session, uint image,
                                                                                     ImageGeometry geometry) =>
         UpdateAsync(session, root => ImageRecordOrNew(root, image)["geometry"] = new JsonObject
@@ -499,6 +513,17 @@ internal static class JobsEntry
         string? text = PathComputationSession.ReadText((buffer, capacity) =>
             Native.EditorItemsJson(session.EditorHandle, Native.KindAnchored, buffer, capacity));
         return text == null ? Array.Empty<AnchoredSet>() : ParseAnchoredSets(text);
+    }
+
+    // The anchored sets of the project file, in ascending identifier order, from the read API. Empty when no project is open, and null
+    // when the read fails. The editor is not opened.
+    public static unsafe IReadOnlyList<AnchoredSetEntry>? AnchoredSetEntriesOf(ProjectSession session)
+    {
+        nint reader = session.ReaderHandle;
+        if (reader == 0)
+            return Array.Empty<AnchoredSetEntry>();
+        string? text = PathComputationSession.ReadText((buffer, capacity) => Native.ProjectAnchoredJson(reader, buffer, capacity));
+        return text == null ? null : ParseAnchoredListing(text);
     }
 
     // The rules of an anchored set (anchored.<id> of compute.json), or null when the set has none.
@@ -584,6 +609,9 @@ internal static class JobsEntry
     public static string? NetworkMode(ProjectSession session) =>
         ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
 
+    // Whether the Network page writes `chosen` as the network mode: the member is absent, or holds another mode.
+    public static bool NetworkModeNeedsWrite(string? stored, string chosen) => stored != chosen;
+
     // Saves the network mode in network.mode (only "local" is accepted, ADR 0025). The other members of network are kept.
     public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
         UpdateAsync(session, root =>
@@ -619,13 +647,73 @@ internal static class JobsEntry
         return array;
     }
 
-    // The motif object of a fill (spec 010, data-model section 2): the pattern and its one parameter object, with the step in
-    // millimetres. Throws for a pattern the pages do not offer (a caller error).
-    internal static JsonObject MotifObject(string pattern, double stepMm) => pattern switch
+    // The motif object of a fill (spec 010, data-model section 2): the pattern, and the object of each pattern it keeps, with the members
+    // the core parser reads (core/src/placement/motif.cpp). The object of `motif` is written under its pattern. The objects of the other
+    // patterns are kept from `stored`, the motif the fill held before. Throws for a pattern the pages do not offer (a caller error).
+    internal static JsonObject MotifObject(MotifParams motif, JsonObject? stored = null)
     {
-        "hatching" => new JsonObject { ["pattern"] = pattern, ["hatching"] = new JsonObject { ["step_mm"] = stepMm } },
-        "triangulation" => new JsonObject { ["pattern"] = pattern, ["triangulation"] = new JsonObject { ["spacing_mm"] = stepMm } },
-        _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, "The motif pattern is not hatching or triangulation."),
+        JsonObject parameters = motif.Pattern switch
+        {
+            "hatching" => new JsonObject { ["angle_deg"] = motif.AngleDeg, ["step_mm"] = motif.StepMm },
+            "triangulation" or "eulerian_path" => new JsonObject { ["spacing_mm"] = motif.StepMm },
+            "polygonal_patterns" => new JsonObject { ["shape"] = motif.Shape, ["cell_size_mm"] = motif.CellSizeMm },
+            _ => throw new ArgumentOutOfRangeException(nameof(motif), motif.Pattern, "The motif pattern is not one the pages offer."),
+        };
+        JsonObject result = stored is null ? new JsonObject() : CopyObject(stored);
+        result["pattern"] = motif.Pattern;
+        result[motif.Pattern] = parameters;
+        return result;
+    }
+
+    // The motif object a run takes: the chosen pattern, and the object of that pattern alone. The objects of the other patterns stay in the
+    // stored motif.
+    internal static JsonObject ChosenMotifOf(JsonObject motif)
+    {
+        string pattern = ImagesPage.MotifPatternOf(motif);
+        var chosen = new JsonObject { ["pattern"] = pattern };
+        if (motif[pattern] is JsonObject parameters)
+            chosen[pattern] = CopyObject(parameters);
+        return chosen;
+    }
+
+    // A copy of a JSON object. A JSON node has one parent, so a stored object is copied before it is written elsewhere.
+    internal static JsonObject CopyObject(JsonObject source) => JsonNode.Parse(source.ToJsonString()) as JsonObject ?? new JsonObject();
+
+    // The stored object `stored` with the members of `values` written over it. The members that `values` does not name are kept.
+    private static JsonObject MergedObject(JsonNode? stored, JsonObject values)
+    {
+        JsonObject merged = stored is JsonObject existing ? CopyObject(existing) : new JsonObject();
+        foreach (KeyValuePair<string, JsonNode?> member in values)
+            merged[member.Key] = member.Value?.DeepClone();
+        return merged;
+    }
+
+    // The edge object of an edge fill: the detector, the two thresholds, and the black and white threshold when it is set.
+    private static JsonObject EdgeObject(ComputeNailsParams parameters)
+    {
+        var edge = new JsonObject
+        {
+            ["detector"] = parameters.Detector,
+            ["low_threshold"] = parameters.LowThreshold,
+            ["high_threshold"] = parameters.HighThreshold,
+        };
+        if (parameters.BlackWhiteThreshold is int blackWhite)
+            edge["black_white_threshold"] = blackWhite;
+        return edge;
+    }
+
+    // The density object of a density fill: the method and the percent.
+    private static JsonObject DensityObject(ComputeNailsParams parameters) => new JsonObject
+    {
+        ["method"] = parameters.DensityMethod,
+        ["percent"] = parameters.DensityPercent,
+    };
+
+    // The mesh object of a mesh fill: the method and the grid spacing, without the contours member.
+    private static JsonObject MeshObject(ComputeNailsParams parameters) => new JsonObject
+    {
+        ["method"] = parameters.MeshMethod,
+        ["grid_spacing_mm"] = parameters.GridSpacingMm,
     };
 
     // The fill object of a placement (spec 011, section H): the placement, the count, the seed and the object of the placement
@@ -641,39 +729,20 @@ internal static class JobsEntry
         switch (parameters.Placement)
         {
             case PlacementEdge:
-                {
-                    var edge = new JsonObject
-                    {
-                        ["detector"] = parameters.Detector,
-                        ["low_threshold"] = parameters.LowThreshold,
-                        ["high_threshold"] = parameters.HighThreshold,
-                    };
-                    if (parameters.BlackWhiteThreshold is int blackWhite)
-                        edge["black_white_threshold"] = blackWhite;
-                    fill["edge"] = edge;
-                }
+                fill["edge"] = EdgeObject(parameters);
                 break;
             case PlacementDensity:
-                fill["density"] = new JsonObject
-                {
-                    ["method"] = parameters.DensityMethod,
-                    ["percent"] = parameters.DensityPercent,
-                };
+                fill["density"] = DensityObject(parameters);
                 break;
             case PlacementMesh:
-                fill["mesh"] = new JsonObject
                 {
-                    ["method"] = parameters.MeshMethod,
-                    ["grid_spacing_mm"] = parameters.GridSpacingMm,
-                    ["contours"] = parameters.Contours,
-                };
+                    JsonObject mesh = MeshObject(parameters);
+                    mesh["contours"] = parameters.Contours;
+                    fill["mesh"] = mesh;
+                }
                 break;
             case PlacementMotif:
-                {
-                    JsonObject motif = parameters.Motif ?? throw new InvalidOperationException("A motif fill needs its motif object.");
-                    // A copy: a JSON node has one parent, and the placement check takes the same object as well.
-                    fill["motif"] = JsonNode.Parse(motif.ToJsonString());
-                }
+                fill["motif"] = ChosenMotifOf(parameters.Motif ?? throw new InvalidOperationException("A motif fill needs its motif object."));
                 break;
         }
         return fill;
@@ -833,11 +902,11 @@ internal static class JobsEntry
         Flag(adjustments, "invert") ?? false, Token(adjustments, "invert_mode") ?? "auto");
 
     // The anchored object of compute.json (anchored.<id>) of a set: its image, the placement, the maximum number of nails (max_nails),
-    // the seed, the distances and the object of the placement. An anchored mesh has no contours member: it always follows the contours.
-    private static JsonObject AnchoredSetObject(AnchoredSet set, AnchoredRules rules)
+    // the seed, the distances, the edge, density and mesh objects, and the motif with the object of each pattern. Every option is kept,
+    // so a choice made back restores its values. An anchored mesh has no contours member: it always follows the contours.
+    internal static JsonObject AnchoredSetObject(AnchoredSet set, AnchoredRules rules)
     {
         ComputeNailsParams fill = rules.Fill;
-        JsonObject fillObject = FillObject(fill);
         var anchored = new JsonObject
         {
             ["image"] = set.Image,
@@ -846,19 +915,17 @@ internal static class JobsEntry
             ["seed"] = fill.Seed ?? throw new InvalidOperationException("An anchored fill needs a seed."),
             ["min_distance_mm"] = rules.MinDistanceMm,
             ["nail_diameter_mm"] = rules.NailDiameterMm,
+            ["edge"] = EdgeObject(fill),
+            ["density"] = DensityObject(fill),
+            ["mesh"] = MeshObject(fill),
         };
-        foreach (string member in AnchoredPlacements)
-        {
-            if (fillObject[member] is JsonNode node)
-                anchored[member] = JsonNode.Parse(node.ToJsonString());
-        }
-        if (anchored["mesh"] is JsonObject mesh)
-            mesh.Remove("contours");
+        if (fill.Motif is { } motif)
+            anchored["motif"] = CopyObject(motif);
         return anchored;
     }
 
     // The rules of an anchored set from its anchored object, or null when a required member is missing.
-    private static AnchoredRules? ReadAnchoredRules(JsonObject anchored)
+    internal static AnchoredRules? ReadAnchoredRules(JsonObject anchored)
     {
         string? placement = Token(anchored, "placement");
         int? maxNails = (int?)Number(anchored, "max_nails");
@@ -973,6 +1040,20 @@ internal static class JobsEntry
         return sets;
     }
 
+    // The anchored sets of the JSON array of loomora_project_anchored_json. An entry that cannot be read is left out.
+    internal static IReadOnlyList<AnchoredSetEntry> ParseAnchoredListing(string text)
+    {
+        var sets = new List<AnchoredSetEntry>();
+        if (JsonNode.Parse(text) is not JsonArray items)
+            return sets;
+        foreach (JsonNode? item in items)
+        {
+            if (item is JsonObject set && Id(set, "id") is uint id && Token(set, "name") is string name && Id(set, "image") is uint image)
+                sets.Add(new AnchoredSetEntry(id, name, image, Token(set, "placement")));
+        }
+        return sets;
+    }
+
     private static string Refusal(IReadOnlyList<SessionIssue> issues, int code) =>
         issues.FirstOrDefault(issue => issue.IsError)?.Message ?? ProjectSession.CodeText(code);
 
@@ -995,24 +1076,14 @@ internal static class JobsEntry
     }
 
     private static NailSources EmptySources() =>
-        new NailSources(new Dictionary<uint, FrameSource>(), new Dictionary<uint, ImageSource>());
+        new NailSources(new Dictionary<uint, ImageSource>());
 
     // The nail sources of the JSON of loomora_jobs_nail_sources (contracts/c-api.md section 3).
     private static NailSources ParseNailSources(string text)
     {
-        var frames = new Dictionary<uint, FrameSource>();
         var images = new Dictionary<uint, ImageSource>();
         if (JsonNode.Parse(text) is not JsonObject root)
-            return new NailSources(frames, images);
-        if (root["frames"] is JsonObject frameObjects)
-        {
-            foreach (KeyValuePair<string, JsonNode?> item in frameObjects)
-            {
-                if (uint.TryParse(item.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
-                    item.Value is JsonObject source)
-                    frames[id] = new FrameSource(Flag(source, "fixed") ?? false, BlockedBy(source));
-            }
-        }
+            return new NailSources(images);
         if (root["images"] is JsonObject imageObjects)
         {
             foreach (KeyValuePair<string, JsonNode?> item in imageObjects)
@@ -1023,7 +1094,7 @@ internal static class JobsEntry
                                                  AnchoredSetSources(source["sets"]));
             }
         }
-        return new NailSources(frames, images);
+        return new NailSources(images);
     }
 
     // The anchored sets of an image entry: each {"id", "blocked_by"}, in the order of the array. An entry that cannot be read is left out.

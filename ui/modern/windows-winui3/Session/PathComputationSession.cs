@@ -168,7 +168,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             || Native.PathSegmentSize != 32)
             return "The path computation library does not match this interface.";
 
-        string requestJson = JobsEntry.RequestFor(s);
+        string requestJson = JobsEntry.RequestFor(session, s);
         RgbaImage image;
         try
         {

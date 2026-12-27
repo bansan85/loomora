@@ -13,6 +13,15 @@ const char *const kFeatureMultiViewTarget = "multi_view_target";
 namespace {
 
 const char *const kProfileNames[] = {"full", "light"};
+const char *const kPaperNames[] = {"A4", "A3"};
+const char *const kOutputNames[] = {"pdf", "printer"};
+const char *const kNailFileNames[] = {"csv", "json", "dxf", "svg", "gcode"};
+const char *const kResultsNames[] = {"all", "selected"};
+
+const double kMaxSafetyMarginPercent = 100;
+const double kMaxExportMarginMm = 50;
+const double kMaxExportFeedRate = 100000;
+const std::size_t kMaxPrinterBytes = 1024;
 
 std::string decimal(std::uint64_t v) {
     char buf[24];
@@ -55,6 +64,23 @@ void check_order(const std::vector<std::uint32_t> &order, std::uint64_t count, s
                         "next_id of " + k + " is not above the identifier " + decimal(sorted.back()));
 }
 
+// transfer.checked: no repeat, and each identifier is a result of the project.
+void check_checked(const std::vector<std::uint32_t> &checked,
+                   const std::vector<std::uint32_t> &results, Report &report) {
+    const std::string kEntry = "manifest.json";
+    std::vector<std::uint32_t> sorted(checked);
+    std::sort(sorted.begin(), sorted.end());
+    if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end())
+        add_value_error(report, kEntry, kItemNone, 0, "export.transfer.checked repeats a result");
+    std::vector<std::uint32_t> known(results);
+    std::sort(known.begin(), known.end());
+    for (std::size_t i = 0; i < checked.size(); ++i)
+        if (!std::binary_search(known.begin(), known.end(), checked[i]))
+            add_value_error(report, kEntry, kItemNone, 0,
+                            "export.transfer.checked names result " + decimal(checked[i]) +
+                                ", which the project does not have");
+}
+
 } // namespace
 
 const char *to_string(Profile p) {
@@ -67,6 +93,58 @@ bool parse_profile(const std::string &text, Profile &out) {
     if (!lookup_name(kProfileNames, 2, text, i))
         return false;
     out = static_cast<Profile>(i);
+    return true;
+}
+
+const char *to_string(ExportPaper p) {
+    const int i = static_cast<int>(p);
+    return (i >= 0 && i < 2) ? kPaperNames[i] : "";
+}
+
+bool parse_export_paper(const std::string &text, ExportPaper &out) {
+    int i;
+    if (!lookup_name(kPaperNames, 2, text, i))
+        return false;
+    out = static_cast<ExportPaper>(i);
+    return true;
+}
+
+const char *to_string(ExportOutput o) {
+    const int i = static_cast<int>(o);
+    return (i >= 0 && i < 2) ? kOutputNames[i] : "";
+}
+
+bool parse_export_output(const std::string &text, ExportOutput &out) {
+    int i;
+    if (!lookup_name(kOutputNames, 2, text, i))
+        return false;
+    out = static_cast<ExportOutput>(i);
+    return true;
+}
+
+const char *to_string(ExportNailFile f) {
+    const int i = static_cast<int>(f);
+    return (i >= 0 && i < 5) ? kNailFileNames[i] : "";
+}
+
+bool parse_export_nail_file(const std::string &text, ExportNailFile &out) {
+    int i;
+    if (!lookup_name(kNailFileNames, 5, text, i))
+        return false;
+    out = static_cast<ExportNailFile>(i);
+    return true;
+}
+
+const char *to_string(ExportResults r) {
+    const int i = static_cast<int>(r);
+    return (i >= 0 && i < 2) ? kResultsNames[i] : "";
+}
+
+bool parse_export_results(const std::string &text, ExportResults &out) {
+    int i;
+    if (!lookup_name(kResultsNames, 2, text, i))
+        return false;
+    out = static_cast<ExportResults>(i);
     return true;
 }
 
@@ -143,6 +221,36 @@ void check_manifest(const Manifest &m, Report &report) {
     std::sort(paths.begin(), paths.end());
     if (std::adjacent_find(paths.begin(), paths.end()) != paths.end())
         add_error(report, "id.duplicate", kEntry, kItemNone, 0, "entries lists the same path twice");
+    check_export_settings(m.export_settings, m.order.results, report);
+}
+
+void check_export_settings(const ExportSettings &s, const std::vector<std::uint32_t> &results,
+                           Report &report) {
+    const std::string kEntry = "manifest.json";
+    if (s.has_safety_margin_percent &&
+        !(s.safety_margin_percent >= 0 && s.safety_margin_percent <= kMaxSafetyMarginPercent))
+        add_value_error(report, kEntry, kItemNone, 0,
+                        "export.safety_margin_percent must be from 0 to 100");
+    if (s.has_feed_rate && !(s.feed_rate > 0 && s.feed_rate <= kMaxExportFeedRate))
+        add_value_error(report, kEntry, kItemNone, 0,
+                        "export.feed_rate must be above 0 and at most 100000");
+    if (s.has_transfer)
+        check_checked(s.transfer.checked, results, report);
+    if (s.has_template) {
+        const TemplateSettings &t = s.template_settings;
+        if (!(t.margin_mm >= 0 && t.margin_mm <= kMaxExportMarginMm))
+            add_value_error(report, kEntry, kItemNone, 0,
+                            "export.template.margin_mm must be from 0 to 50");
+        if (!(is_finite(t.overlap_mm) && t.overlap_mm >= 0))
+            add_value_error(report, kEntry, kItemNone, 0,
+                            "export.template.overlap_mm must be 0 or more");
+        check_length(report, kEntry, kItemNone, 0, "export.template.printer", t.printer,
+                     kMaxPrinterBytes);
+    }
+    if (s.has_nail_file &&
+        !(s.nail_file.feed_rate > 0 && s.nail_file.feed_rate <= kMaxExportFeedRate))
+        add_value_error(report, kEntry, kItemNone, 0,
+                        "export.nail_file.feed_rate must be above 0 and at most 100000");
 }
 
 } // namespace model

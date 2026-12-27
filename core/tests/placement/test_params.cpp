@@ -554,6 +554,8 @@ TEST_CASE(
     refused(text_of(m), "count");
     m["max_nails"] = "0";
     refused(text_of(m), "max_nails");
+    m["max_nails"] = "4";
+    refused(text_of(m), "max_nails");
     m["max_nails"] = "100001";
     refused(text_of(m), "max_nails");
     m["max_nails"] = "\"200\"";

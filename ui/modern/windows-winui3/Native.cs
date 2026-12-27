@@ -55,6 +55,8 @@ internal static unsafe partial class Native
 
     internal const int ErrIo = -10;                  // LOOMORA_ERR_IO
     internal const int ErrNoMemory = -16;            // LOOMORA_ERR_NO_MEMORY
+    internal const int ErrTooLong = -1;              // LOOMORA_ERR_TOO_LONG
+    internal const int ErrCapacity = -2;             // LOOMORA_ERR_CAPACITY
     internal const int ErrInvalid = -3;              // LOOMORA_ERR_INVALID
     internal const int ErrInternal = -4;             // LOOMORA_ERR_INTERNAL
     internal const int ErrTooLargeForPlatform = -22; // LOOMORA_ERR_TOO_LARGE_FOR_PLATFORM
@@ -201,6 +203,11 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long ProjectItemJson(nint project, int kind, uint id, byte* buffer,
                                                  nuint capacity);
+
+    // The anchored sets of the project file as a JSON array: each {"id", "name", "image", "placement"} (null while a set has no rules).
+    [LibraryImport(Library, EntryPoint = "loomora_project_anchored_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectAnchoredJson(nint project, byte* buffer, nuint capacity);
 
     [LibraryImport(Library, EntryPoint = "loomora_project_entry_size")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
@@ -441,6 +448,22 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_editor_set_order")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorSetOrder(nint editor, int kind, uint* ids, nuint count);
+
+    // Replaces the bookmarks of a result by the steps of a JSON array ("[]" removes them all).
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_result_bookmarks")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetResultBookmarks(nint editor, uint result,
+                                                         [MarshalAs(UnmanagedType.LPUTF8Str)] string json);
+
+    // The export settings as one JSON object ("{}" when none). Called with a null buffer and capacity 0, it returns the length.
+    [LibraryImport(Library, EntryPoint = "loomora_editor_export_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long EditorExportJson(nint editor, byte* buffer, nuint capacity);
+
+    // Replaces the whole export settings by the JSON object of `json`: a member it leaves out is removed.
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_export")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetExport(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json);
 
     [LibraryImport(Library, EntryPoint = "loomora_editor_items_json")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]

@@ -3,6 +3,7 @@
 // Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Loomora.WinUI.Prototype;
@@ -17,6 +18,46 @@ internal static class LatestRunnerSelfTest
         CheckSuperseded(failures);
         CheckRequestAfterRun(failures);
         CheckFailedRun(failures);
+        CheckWaitWhenIdle(failures);
+        CheckWaitDuringRun(failures);
+        CheckWaitCancelled(failures);
+    }
+
+    private static void CheckWaitWhenIdle(List<string> failures)
+    {
+        var runner = new LatestRunner(_ => Task.CompletedTask);
+        Expect(failures, runner.WaitForIdleAsync(CancellationToken.None).IsCompletedSuccessfully,
+            "a wait made while no run is in progress completes at once");
+    }
+
+    private static void CheckWaitDuringRun(List<string> failures)
+    {
+        var gate = new TaskCompletionSource();
+        int runs = 0;
+        var runner = new LatestRunner(_ =>
+        {
+            runs++;
+            return runs == 1 ? gate.Task : Task.CompletedTask;
+        });
+        _ = runner.RequestAsync();
+        Task waited = runner.WaitForIdleAsync(CancellationToken.None);
+        Expect(failures, !waited.IsCompleted, "a wait made during a run does not complete before the run ends");
+        _ = runner.RequestAsync();
+        gate.SetResult();
+        Expect(failures, waited.IsCompleted && runs == 2,
+            "a wait made during a run completes once the run and the request made during it have ended");
+    }
+
+    private static void CheckWaitCancelled(List<string> failures)
+    {
+        var gate = new TaskCompletionSource();
+        var runner = new LatestRunner(_ => gate.Task);
+        _ = runner.RequestAsync();
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        Task cancelled = runner.WaitForIdleAsync(cancel.Token);
+        Expect(failures, cancelled.IsCanceled, "a wait whose token is cancelled ends cancelled");
+        gate.SetResult();
     }
 
     private static void CheckSingleRequest(List<string> failures)

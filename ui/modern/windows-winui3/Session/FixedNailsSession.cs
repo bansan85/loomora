@@ -22,8 +22,9 @@ internal sealed record FillAvailability(string Fill, bool Allowed, string Reason
 // false: a run writes no nails, SaveFixedSetAsync does.
 internal sealed record FillRunResult(bool Succeeded, string Report, IReadOnlyList<Native.LoomoraNail> Nails, bool Stored);
 
-// The outcome of a save. Message is empty on success, else the reason, with the unchanged state when there is one.
-internal sealed record SaveResult(bool Succeeded, string Message);
+// The outcome of a save. Message is empty on success, else the reason, with the unchanged state when there is one. Id is the
+// identifier of the set a save made or changed.
+internal sealed record SaveResult(bool Succeeded, string Message, int? Id = null);
 
 // The values of a fixed nail set as the page shows them. Id is null for a new set. Shape is the shape with its sizes and its details,
 // as the shape panel holds them (a circle and a square have one size, which is the width and the height). Fill is "outline" or
@@ -63,7 +64,6 @@ internal sealed class FixedNailsSession
 
     // The core refuses a name another fixed nail set of the project uses. The page shows the text below.
     private const string DuplicateNameText = "The name is already used in the project.";
-    private const string DefaultComputedName = "Computed nails";
     // The refusal of a draft whose fill is not Outline or Interior: the placement of the other fills is the String tab's.
     private const string NoFillReason = "Choose a fill: outline or interior.";
     // The size of the buffer the native fill check writes its reason to (NUL-terminated, truncated to this size).
@@ -126,14 +126,15 @@ internal sealed class FixedNailsSession
             return Refused(RunRefusal(outcome));
 
         using NailSet nails = outcome.Nails!;
-        string report = outcome.Report!.Text(ComputedNameOf(draft.Name));
+        string report = outcome.Report!.CountText();
         return new FillRunResult(true, report, CopyOf(nails), false);
     }
 
-    // Creates or changes a fixed nail set and stores its nails. An empty `nails` keeps the nails the set holds, so an edit of the
-    // shape, the sizes or the offset leaves them as they are. The offset is checked against the support (CompositionFit) before it
-    // is set. The core refusal jobs.fixed_nails_blocked comes back as its message.
-    public async Task<SaveResult> SaveFixedSetAsync(FixedSetDraft draft, IReadOnlyList<Native.LoomoraNail> nails, CancellationToken ct)
+    // Creates or changes a fixed nail set in one edit: its values, its offset and, when nails are given, its nails. The nails of a
+    // successful run replace the nails the set holds, and an empty list clears them. Null nails keep the nails of the set, so a
+    // change of a value, or a refused run, stores the values as typed. The offset is checked against the nails the set holds
+    // (CompositionFit) before anything is stored.
+    public async Task<SaveResult> SaveFixedSetAsync(FixedSetDraft draft, IReadOnlyList<Native.LoomoraNail>? nails, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         LayoutInfo? existing = draft.Id is int id ? LayoutOf(id) : null;
@@ -142,28 +143,18 @@ internal sealed class FixedNailsSession
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new SaveResult(false, Text(ensured));
-        var offset = (draft.OffsetXmm, draft.OffsetYmm);
-        if (existing != null && RefusedOffset((uint)draft.FrameId, existing.Id, offset) is SaveResult refusal)
+        if (existing != null && RefusedOffset((uint)draft.FrameId, existing.Id, (draft.OffsetXmm, draft.OffsetYmm)) is SaveResult refusal)
             return refusal;
 
-        LayoutParams current = await store.ParamsOfAsync(existing?.Id ?? 0u);
-        bool writesNails = nails.Count > 0;
-        using NailSet layoutNails = NailSet.FromNails(nails);
-        if (writesNails)
+        using NailSet layoutNails = nails == null ? NailSet.Empty() : NailSet.FromNails(nails);
+        if (nails != null)
             layoutNails.MarkReplaced(existing is { NailCount: > 0 });
-        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds.
-        string? method = draft.Fill == "interior" ? draft.Method : null;
-        // The grid spacing is stored whatever the fill. An empty box (NaN) keeps the member its entry holds.
-        double? gridSpacing = double.IsFinite(draft.GridSpacingMm) ? draft.GridSpacingMm : null;
-        SessionResult saved = await store.SaveAsync(root, new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, layoutNails,
-            draft.MinDistanceMm, draft.NailDiameterMm, current.MaxNails, Prototype.SupportStore.ShapeJson(draft.Shape, null),
-            WritesNails: writesNails, Outline: draft.Outline, Method: method, Fill: draft.Fill, GridSpacingMm: gridSpacing));
+        SessionResult saved = await store.SaveAsync(root, EditOf(draft, existing, layoutNails, writesNails: nails != null));
         if (!saved.Succeeded)
             return new SaveResult(false, NameMessage(Text(saved)));
-        if (existing != null && writesNails)
+        if (existing != null)
             Prototype.LayoutDrawing.Forget(existing.Id);
-        uint layoutId = existing?.Id ?? store.LastAddedId;
-        return await MoveFixedSetAsync((uint)draft.FrameId, layoutId, offset);
+        return new SaveResult(true, string.Empty, (int)(existing?.Id ?? store.LastAddedId));
     }
 
     // Renames a fixed nail set. The core refuses an empty name and a name another fixed nail set of the project uses.
@@ -250,7 +241,7 @@ internal sealed class FixedNailsSession
     // exclusions of the support.
     private static PlacementRequest RequestOf(FixedSetDraft draft, FrameInfo frame)
     {
-        var layout = new LayoutParams(draft.MinDistanceMm, draft.NailDiameterMm, Stored: true,
+        var layout = new LayoutParams(draft.MinDistanceMm, draft.NailDiameterMm, Stored: true, MaxNails: draft.Count,
                                       NailingAreaJson: Prototype.SupportStore.ShapeJson(draft.Shape, null));
         string json = JobsEntry.PlacementJson(ParametersOf(draft), layout, false, (draft.OffsetXmm, draft.OffsetYmm));
         (double width, double height) = PlacementGeometry.BoxOf(frame);
@@ -259,16 +250,17 @@ internal sealed class FixedNailsSession
 
     // ---- storage ----
 
-    // Moves a fixed nail set to an offset. The move is refused when the nails of the set would leave the support (CompositionFit).
-    private async Task<SaveResult> MoveFixedSetAsync(uint frame, uint layout, (double X, double Y) offset)
+    // The edit that stores a fixed nail set: its values, its maximum number of nails (the typed count) and its offset. The nails are
+    // written only when writesNails is true (the caller marks them as replaced); a false keeps the nails the set holds.
+    internal static LayoutEdit EditOf(FixedSetDraft draft, LayoutInfo? existing, NailSet nails, bool writesNails)
     {
-        if (RefusedOffset(frame, layout, offset) is SaveResult refusal)
-            return refusal;
-        (double x, double y) = store.OffsetOf(layout);
-        if (x == offset.X && y == offset.Y)
-            return Ok();
-        SessionResult moved = await store.SetOffset(layout, offset.X, offset.Y);
-        return moved.Succeeded ? Ok() : new SaveResult(false, Text(moved));
+        // The placement is stored for the interior fill only: an Outline set keeps the member its entry holds.
+        string? method = draft.Fill == "interior" ? draft.Method : null;
+        // The grid spacing is stored whatever the fill. An empty box (NaN) keeps the member its entry holds.
+        double? gridSpacing = double.IsFinite(draft.GridSpacingMm) ? draft.GridSpacingMm : null;
+        return new LayoutEdit(existing, (uint)draft.FrameId, draft.Name, nails, draft.MinDistanceMm, draft.NailDiameterMm,
+            draft.Count, Prototype.SupportStore.ShapeJson(draft.Shape, null), WritesNails: writesNails, Outline: draft.Outline,
+            Method: method, Fill: draft.Fill, GridSpacingMm: gridSpacing, Offset: (draft.OffsetXmm, draft.OffsetYmm));
     }
 
     // The refusal of an offset that moves the nails of the set off the support, or null when the offset may be set.
@@ -319,8 +311,6 @@ internal sealed class FixedNailsSession
     }
 
     private FrameInfo? FrameOf(int id) => store.Frames().Find((uint)id);
-
-    private static string ComputedNameOf(string name) => name.Length > 0 ? name : DefaultComputedName;
 
     // A copy of the nails of a set, for the caller. The set keeps its nails and is disposed by its owner.
     internal static unsafe IReadOnlyList<Native.LoomoraNail> CopyOf(NailSet nails)

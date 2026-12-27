@@ -485,22 +485,27 @@
                                     <!-- The fixed nail sets of the support in a dropdown, with New fixed nail set while a new set is made. +
                                          starts a new set, - deletes the chosen stored set. A support with no set shows the dropdown empty
                                          and + as the main action, with no field. -->
-                                    <Grid ColumnSpacing="8">
+                                    <Grid ColumnSpacing="8" RowSpacing="4">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <ComboBox x:Name="FixedSetBox" Header="Fixed nail set" HorizontalAlignment="Stretch"
+                                        <TextBlock Text="Fixed nail set" Style="{StaticResource FieldLabel}" Grid.ColumnSpan="3" />
+                                        <ComboBox x:Name="FixedSetBox" Grid.Row="1" HorizontalAlignment="Stretch"
                                                   SelectionChanged="FixedSetBox_SelectionChanged"
                                                   AutomationProperties.Name="Fixed nail set"
                                                   AutomationProperties.HelpText="Choose a fixed nail set of the support. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the project."
                                                   AutomationProperties.AutomationId="supports.fixed-set-combo" />
-                                        <Button x:Name="FixedAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                        <Button x:Name="FixedAddSetButton" Grid.Row="1" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
                                                 Click="FixedAddSet_Click" ToolTipService.ToolTip="New fixed nail set"
                                                 AutomationProperties.Name="New fixed nail set"
                                                 AutomationProperties.AutomationId="supports.fixed-add-set-button" />
-                                        <Button x:Name="FixedRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                        <Button x:Name="FixedRemoveSetButton" Grid.Row="1" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
                                                 Click="FixedRemoveSet_Click" ToolTipService.ToolTip="Delete fixed nail set"
                                                 AutomationProperties.Name="Delete fixed nail set"
                                                 AutomationProperties.HelpText="Deletes the chosen fixed nail set. The dependents dialog lists the Strings and results it removes."
@@ -586,7 +591,7 @@
                                         </StackPanel>
                                     </Expander>
 
-                                    <!-- Why the nails are not computed: the Strings that block the support, or a value that is missing or refused. -->
+                                    <!-- Why the nails are not computed: a value that is missing or refused. -->
                                     <TextBlock x:Name="FixedReason" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                                AutomationProperties.AutomationId="supports.fixed-reason-text" />
 

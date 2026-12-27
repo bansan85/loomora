@@ -186,7 +186,7 @@ internal static partial class Activation
             }
             ProjectSession session = ProjectState.Session;
             XamlRoot? root = await RootWhenLoadedAsync();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, session)).Succeeded)
+            if (root == null || !await ProjectCommands.CommitEditorAsync() || !(await UnsavedPrompt.ConfirmAsync(root, session)).Succeeded)
                 return;
             if (!await ProjectCommands.ConfirmStopRunAsync(root,
                     "A computation is running. Opening a project stops it.", "Stop and open"))
@@ -198,7 +198,6 @@ internal static partial class Activation
                                        "Choose another file, or check that this one is a complete Loomora project.");
                 return;
             }
-            ProjectState.MarkClean();
             SessionIssue? warning = result.Issues.FirstOrDefault(issue => !issue.IsError);
             if (warning != null)
             {

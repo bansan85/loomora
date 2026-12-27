@@ -848,6 +848,15 @@ TEST_CASE("placement run: a count above the maximum of the layout is refused wit
     loomora_placement_free(o.handle);
 }
 
+TEST_CASE("placement run: a layout maximum below 5 is refused with field max_nails",
+          "[placement][c_api]") {
+    Fixture f;
+    Outcome o = run_call(f.editor, call_with_limits(f, "\"max_nails\":4"), NULL);
+    CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(o.field == "max_nails");
+    CHECK(o.handle == NULL);
+}
+
 TEST_CASE("placement read: count, read and report of a handle with nails", "[placement][c_api]") {
     loomora_placement *h = new_placement_handle(line_result(), 2.0);
     REQUIRE(loomora_placement_count(h) == static_cast<int64_t>(kLineNails));

@@ -1,6 +1,7 @@
 // Navigation model of the prototype: the three parts, the 11 sections and their pages.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
@@ -20,6 +21,10 @@ internal interface IEditorTab
 
     // Shows the list of the elements: the editor and the picker are closed.
     void ShowList();
+
+    // Stores the values the editor holds and has not stored yet (a name box or a number box still in focus), without leaving the
+    // editor. Returns true when every one of them is stored or none is pending. A refused value keeps the editor and shows its reason.
+    Task<bool> CommitPendingAsync();
 }
 
 // A page with sub-windows (the picker and the editor of Supports, the editor of Images, Spools and String). The header of the shell
@@ -45,6 +50,9 @@ internal static class EditorLeave
 {
     public static string? RefusalOf(bool hasChanges, string? inputProblem, string? blockedReason) =>
         hasChanges ? (inputProblem ?? blockedReason) : null;
+
+    // Whether a save goes on after its pending values were committed: every commit result is true (none is refused).
+    public static bool CommitsStored(IEnumerable<bool> results) => results.All(stored => stored);
 
     // Shows the list when the editor can be left, as a click on its tab does. A refused editor stays open with its input.
     public static async Task ReturnToListAsync(IEditorTab editor)

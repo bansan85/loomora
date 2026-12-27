@@ -23,6 +23,7 @@ public sealed partial class WorkshopPage : Page
     private static int Convention => WindingConvention.FromToken(Settings.Current.Winding);
 
     // The indexes of ModeButtons.
+    private const int ManualMode = 0;
     private const int AutomaticMode = 1;
     private const int VoiceMode = 2;
 
@@ -38,7 +39,7 @@ public sealed partial class WorkshopPage : Page
     private int _step;
     private int _steps;
 
-    // The bookmarks of the open result (ascending steps), kept in its progress record (WorkshopProgress). The open
+    // The bookmarks of the open result (ascending steps), read from its item and written to the project. The open
     // token changes at each open or close, so a late open does not replace the result that is open now.
     private List<int> _marks = new List<int>();
     private int _openToken;
@@ -77,11 +78,13 @@ public sealed partial class WorkshopPage : Page
         Loaded += (sender, e) => ShowSettings();
     }
 
-    // Shown each time the page is shown: the pulse switch takes the stored value, and an open result is described again,
-    // since the Settings page may have changed the winding convention.
+    // Shown each time the page is shown: the pulse switch, the mode and the pace take the stored values, and an open result
+    // is described again, since the Settings page may have changed the winding convention.
     private void ShowSettings()
     {
         PulseSwitch.IsOn = Settings.Current.VisualPulse;
+        ModeButtons.SelectedIndex = ModeIndex(Settings.Current.WorkshopMode);
+        PaceSlider.Value = Settings.Current.WorkshopPace;
         if (_open != null)
         {
             UpdatePlayer();
@@ -152,8 +155,9 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Opens the player on a result. Its progress record is loaded (loomora_progress_load) and the result resumes at the
-    // step saved there, with its bookmarks; no record starts at step 1. A refused record (damaged, foreign, or outside
-    // the result) starts at step 1 with a notice, and nothing is written: the record is replaced at the first step change.
+    // step saved there. No record starts at step 1. The bookmarks come from the result item. A refused record (damaged,
+    // foreign, or outside the result) starts at step 1 with a notice, and nothing is written: the record is replaced at
+    // the first step change.
     private async Task OpenPlayerAsync(ResultRow row)
     {
         // The result is read from the project as it stands, so a result computed in this session is playable before any save.
@@ -185,16 +189,13 @@ public sealed partial class WorkshopPage : Page
             return; // another open or close came first: CloseOpen released this reader
 
         int start = 1;
-        _marks = new List<int>();
+        _marks = WorkshopBookmarks.FromItem(row.Record.Raw);
         if (saved.Found)
         {
-            if (!IsStep(saved.Step, row) || saved.Bookmarks.Any(mark => !IsStep(mark, row)))
+            if (!IsStep(saved.Step, row))
                 RefuseProgress(row, Native.ErrCorrupt);
             else
-            {
                 start = (int)saved.Step;
-                _marks = saved.Bookmarks.Select(mark => (int)mark).OrderBy(mark => mark).ToList();
-            }
         }
         else if (saved.Code != Native.ErrNotFound)
         {
@@ -297,15 +298,14 @@ public sealed partial class WorkshopPage : Page
         _marks = new List<int>();
     }
 
-    // Saves the progress of the open result (its step and its bookmarks) through loomora_progress_save, on a worker
-    // thread. The values are taken now; a failure is a notice, and the window keeps its step.
+    // Saves the progress of the open result (its step) through loomora_progress_save, on a worker thread. The value is
+    // taken now. A failure is a notice, and the window keeps its step.
     private async void SaveProgress()
     {
         ResultRow? open = _open;
         if (open == null)
             return;
-        int rc = await WorkshopProgress.SaveAsync(_openProject, open.Id, (ulong)_step,
-                                                  _marks.Select(mark => (ulong)mark).ToList());
+        int rc = await WorkshopProgress.SaveAsync(_openProject, open.Id, (ulong)_step);
         if (rc != 0)
         {
             Notice.Error("Save of the progress of \"" + open.Name + "\" in the workshop",
@@ -333,26 +333,47 @@ public sealed partial class WorkshopPage : Page
         return "Step " + step + (described == null ? string.Empty : ", nail " + described.Nail);
     }
 
-    // Stores the current step as a bookmark, in the progress record. A step is bookmarked once.
-    private void AddBookmark_Click(object sender, RoutedEventArgs e)
+    // Adds the current step to the bookmarks of the open result. The whole list is written to the project (a session
+    // edit, so the project becomes dirty), and the list shown changes only once the project took it. The button is off
+    // during the edit, so two adds never write lists that miss each other's step. A step is bookmarked once.
+    private async void AddBookmark_Click(object sender, RoutedEventArgs e)
     {
-        if (_open == null)
+        ResultRow? open = _open;
+        if (open == null)
             return;
-        if (_marks.Contains(_step))
+        int step = _step;
+        if (_marks.Contains(step))
         {
-            BookmarkStatus.Text = "Step " + _step + " is already bookmarked.";
+            BookmarkStatus.Text = "Step " + step + " is already bookmarked.";
             return;
         }
-        if (_marks.Count >= WorkshopProgress.MaxBookmarks)
+        if (_marks.Count >= WorkshopBookmarks.Max)
         {
-            BookmarkStatus.Text = "The progress record keeps at most " + WorkshopProgress.MaxBookmarks + " bookmarks.";
+            BookmarkStatus.Text = "The result keeps at most " + WorkshopBookmarks.Max + " bookmarks.";
             return;
         }
-        _marks.Add(_step);
-        _marks.Sort();
-        BookmarkStatus.Text = "Bookmark added at step " + _step + ".";
+        List<int> marks = WorkshopBookmarks.With(_marks, step);
+        SessionResult result;
+        AddBookmarkButton.IsEnabled = false;
+        try
+        {
+            result = await ProjectState.Session.EditAsync(editor => WorkshopBookmarks.Store(editor, open.Id, marks));
+        }
+        finally
+        {
+            AddBookmarkButton.IsEnabled = true;
+        }
+        if (!result.Succeeded)
+        {
+            Notice.Error("Bookmark at step " + step + " of \"" + open.Name + "\" in the workshop", result.Reason,
+                         result.Unchanged, "Try again.");
+            return;
+        }
+        if (_open != open)
+            return; // the result was closed while the edit ran
+        _marks = marks;
+        BookmarkStatus.Text = "Bookmark added at step " + step + ".";
         RefreshBookmarks();
-        SaveProgress();
     }
 
     private void BookmarkList_ItemClick(object sender, ItemClickEventArgs e)
@@ -535,19 +556,49 @@ public sealed partial class WorkshopPage : Page
         });
     }
 
+    // A mode chosen is saved at once. The value ShowSettings sets is the stored one, so it saves nothing.
     private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ModeText == null)
             return;
+        string mode = ModeToken(ModeButtons.SelectedIndex);
+        if (mode != Settings.Current.WorkshopMode)
+        {
+            Settings.Current.SetWorkshopMode(mode);
+            ShellWindow.SaveSettings();
+        }
         UpdateMode();
     }
 
+    // A pace chosen is saved at once, as a mode is. The slider steps by one second, so the value is whole.
     private void PaceSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (ModeText == null)
             return;
+        int pace = (int)Math.Round(PaceSlider.Value);
+        if (pace != Settings.Current.WorkshopPace)
+        {
+            Settings.Current.SetWorkshopPace(pace);
+            ShellWindow.SaveSettings();
+        }
         UpdateMode();
     }
+
+    // The settings token of a mode radio (Settings.WorkshopMode).
+    private static string ModeToken(int index) => index switch
+    {
+        AutomaticMode => "automatic",
+        VoiceMode => "voice",
+        _ => "manual",
+    };
+
+    // The radio of a settings token (Settings.WorkshopMode).
+    private static int ModeIndex(string token) => token switch
+    {
+        "automatic" => AutomaticMode,
+        "voice" => VoiceMode,
+        _ => ManualMode,
+    };
 
     // The mode text, and the automatic timer: it runs only in automatic mode with a result open and steps left.
     private void UpdateMode()

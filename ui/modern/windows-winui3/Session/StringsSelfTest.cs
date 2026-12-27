@@ -28,6 +28,10 @@ internal static class StringsSelfTest
     {
         CheckRequest(failures);
         CheckRoundTrip(failures);
+        CheckStartNailOnlyWithFixedSet(failures);
+        CheckAlgorithmObjectsKept(failures);
+        CheckSetMotifFill(failures);
+        CheckSetMotifPatterns(failures);
         // The project checks await the core. They run on a worker thread, so that no UI context waits for them.
         Task.Run(() => CheckProjectAsync(failures)).GetAwaiter().GetResult();
     }
@@ -35,7 +39,7 @@ internal static class StringsSelfTest
     // The request names the String and carries its compute members, and none of the items the String holds.
     private static void CheckRequest(List<string> failures)
     {
-        JsonObject? request = JsonNode.Parse(JobsEntry.RequestFor(SampleString(3, 5))) as JsonObject;
+        JsonObject? request = JsonNode.Parse(JobsEntry.RequestText(null, SampleString(3, 5))) as JsonObject;
         if (request == null)
         {
             Expect(failures, false, "the request of a String must be a JSON object");
@@ -67,6 +71,79 @@ internal static class StringsSelfTest
         Expect(failures, read.Any(s => s.Id == 4 && SameString(s, anchored)),
             "a String with an anchored set must read back as it was written");
     }
+
+    // A String on an anchored set with a hatching motif is a vector run with hatching, and its hatching object mirrors the motif. The
+    // fill the String stores is not used: the set decides it.
+    private static void CheckSetMotifFill(List<string> failures)
+    {
+        JsonObject? compute = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("hatching", 30, 7, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(compute) == "hatching", "a String on a hatching motif must fill with hatching");
+        Expect(failures, compute?["hatching"]?["angle_deg"]?.GetValue<double>() == 30 && compute?["hatching"]?["step_mm"]?.GetValue<double>() == 7,
+            "the hatching object of a String must mirror the angle and the step of the motif of its set");
+        Expect(failures, compute?["polygonal_patterns"] == null, "a hatching String must hold no polygonal_patterns object");
+        JsonObject fixedRoot = new JsonObject { ["version"] = 1 };
+        JobsEntry.SetString(fixedRoot, SampleString(3, 5));
+        Expect(failures, FillOf(StoredCompute(fixedRoot, 3)) == JobsEntry.NoFillPattern, "a String with fixed nails must be a photograph");
+    }
+
+    // Each motif gives its own fill: triangulation and polygonal patterns write their object with the motif's values, Eulerian path
+    // writes none, and a set with no motif (edge) gives a photograph with no fill.
+    private static void CheckSetMotifPatterns(List<string> failures)
+    {
+        JsonObject? triangles = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("triangulation", 45, 8, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(triangles) == "triangulation" && triangles?["triangulation"]?["spacing_mm"]?.GetValue<double>() == 8
+                         && triangles?["hatching"] == null && triangles?["polygonal_patterns"] == null,
+            "a String on a triangulation motif must hold the triangulation object with the spacing of the motif, and no other pattern");
+        JsonObject? polygons = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("polygonal_patterns", 45, 10, "honeycomb", 12)));
+        Expect(failures, FillOf(polygons) == "polygonal_patterns" && polygons?["polygonal_patterns"]?["shape"]?.GetValue<string>() == "honeycomb"
+                         && polygons?["polygonal_patterns"]?["cell_size_mm"]?.GetValue<double>() == 12 && polygons?["hatching"] == null,
+            "a String on a polygonal motif must hold the polygonal_patterns object of the motif, and no other pattern");
+        JsonObject? eulerian = StringComputeOn("motif", JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 9, JobsEntry.SquaresShape, 10)));
+        Expect(failures, FillOf(eulerian) == "eulerian_path" && NoPatternObject(eulerian),
+            "a String on an Eulerian path motif must fill with eulerian_path and hold no pattern object");
+        JsonObject? edges = StringComputeOn("edge", null);
+        Expect(failures, FillOf(edges) == JobsEntry.NoFillPattern && NoPatternObject(edges),
+            "a String on an anchored set with no motif must be a photograph with no fill and no pattern object");
+    }
+
+    // The compute object of a String on the anchored set 2 of the image 2, which has `placement` and the motif `motif` (or none).
+    private static JsonObject? StringComputeOn(string placement, JsonObject? motif)
+    {
+        JsonObject root = RootWithSet(2, placement, motif);
+        JobsEntry.SetString(root, SampleString(4, null) with { Anchored = 2 });
+        return StoredCompute(root, 4);
+    }
+
+    // A compute.json object with the anchored set `set` of the image 2, with its placement and its motif object when it has one.
+    private static JsonObject RootWithSet(uint set, string placement, JsonObject? motif)
+    {
+        var rules = new JsonObject
+        {
+            ["image"] = 2,
+            ["placement"] = placement,
+            ["max_nails"] = 300,
+            ["seed"] = AnchoredSeed,
+            ["min_distance_mm"] = 2,
+            ["nail_diameter_mm"] = 1,
+        };
+        if (motif != null)
+            rules["motif"] = motif;
+        return new JsonObject
+        {
+            ["version"] = 1,
+            ["anchored"] = new JsonObject { [set.ToString(CultureInfo.InvariantCulture)] = rules },
+        };
+    }
+
+    // The compute object of the String `id` of a compute.json object, or null when it holds none.
+    private static JsonObject? StoredCompute(JsonObject root, uint id) =>
+        ((root["strings"] as JsonObject)?[id.ToString(CultureInfo.InvariantCulture)] as JsonObject)?["compute"] as JsonObject;
+
+    private static string? FillOf(JsonObject? compute) => compute?["fill_pattern"]?.GetValue<string>();
+
+    // True when a compute object holds none of the pattern objects.
+    private static bool NoPatternObject(JsonObject? compute) =>
+        compute != null && new[] { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" }.All(name => compute[name] == null);
 
     private static async Task CheckProjectAsync(List<string> failures)
     {
@@ -188,9 +265,8 @@ internal static class StringsSelfTest
         id, "Bird outline", 2, layout, null, 2,
         new StringPlacement(80, new PlacementPoint(0.1, 0), new PlacementCrop(0, 0, 1, 1)),
         new uint[] { 1 },
-        new ComputePathParams(JobsEntry.ModeVector, JobsEntry.Greedy, JobsEntry.NoFillPattern, 60, 1, null, 900,
+        new ComputePathParams(JobsEntry.ModeVector, JobsEntry.Greedy, 60, 1, null, 900,
                               JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
-                              new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
                               new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
                               42, false),
         "Bird");
@@ -198,6 +274,48 @@ internal static class StringsSelfTest
     // Anchored rules with the Edge defaults of the fill, a minimum distance of 2 mm and nails of 1 mm in diameter.
     private static AnchoredRules Rules(string placement, int maxNails) => new AnchoredRules(
         ComputeNailsParams.Default with { Placement = placement, Count = maxNails, Seed = AnchoredSeed }, 2, 1);
+
+    // A start nail is written for a fixed nail set only: the core refuses one with an anchored set, so an anchored String writes none.
+    private static void CheckStartNailOnlyWithFixedSet(List<string> failures)
+    {
+        StringParams fixedNails = WithStartNail(SampleString(3, 5), 4);
+        StringParams anchored = WithStartNail(SampleString(4, null) with { Anchored = 2 }, 4);
+        var root = new JsonObject { ["version"] = 1 };
+        JobsEntry.SetString(root, fixedNails);
+        JobsEntry.SetString(root, anchored);
+        IReadOnlyList<StringParams> read = JobsEntry.ReadStrings(root);
+        Expect(failures, read.Single(s => s.Id == 3).Compute.StartNail == 4, "a fixed nail set must store its start nail");
+        Expect(failures, read.Single(s => s.Id == 4).Compute.StartNail == null, "an anchored set must store no start nail");
+        Expect(failures, JsonNode.Parse(JobsEntry.RequestText(null, anchored))?["start_nail"] == null,
+            "the request of an anchored set must carry no start nail");
+    }
+
+    // The least squares and metaheuristic objects are written and read back whichever algorithm is chosen, with the typed values.
+    private static void CheckAlgorithmObjectsKept(List<string> failures)
+    {
+        var leastSquares = new LeastSquaresParams(0.7, true);
+        var metaheuristic = new MetaheuristicParams("simulated_annealing", 4321);
+        foreach (string algorithm in new[] { JobsEntry.Greedy, JobsEntry.LeastSquares, JobsEntry.Metaheuristic })
+        {
+            StringParams s = SampleString(3, 5);
+            s = s with { Compute = s.Compute with { Algorithm = algorithm, LeastSquares = leastSquares, Metaheuristic = metaheuristic } };
+            JsonObject? request = JsonNode.Parse(JobsEntry.RequestText(null, s)) as JsonObject;
+            Expect(failures, request?["least_squares"]?["regularisation_lambda"]?.GetValue<double>() == 0.7
+                && request?["least_squares"]?["non_negative"]?.GetValue<bool>() == true,
+                "the least squares object must hold the typed values whichever algorithm is chosen: " + algorithm);
+            Expect(failures, request?["metaheuristic"]?["variant"]?.GetValue<string>() == "simulated_annealing"
+                && request?["metaheuristic"]?["iterations"]?.GetValue<int>() == 4321,
+                "the metaheuristic object must hold the typed values whichever algorithm is chosen: " + algorithm);
+            var root = new JsonObject { ["version"] = 1 };
+            JobsEntry.SetString(root, s);
+            ComputePathParams read = JobsEntry.ReadStrings(root).Single(item => item.Id == 3).Compute;
+            Expect(failures, read.LeastSquares == leastSquares && read.Metaheuristic == metaheuristic,
+                "the algorithm objects must read back as they were written, for algorithm " + algorithm);
+        }
+    }
+
+    // The String with its start nail set to `start`.
+    private static StringParams WithStartNail(StringParams s, uint? start) => s with { Compute = s.Compute with { StartNail = start } };
 
     private static bool SameString(StringParams a, StringParams b) =>
         a.Id == b.Id && a.Name == b.Name && a.Frame == b.Frame && a.Layout == b.Layout && a.Anchored == b.Anchored && a.Image == b.Image

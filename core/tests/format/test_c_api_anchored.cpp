@@ -116,6 +116,25 @@ std::string set_json(uint32_t image, uint32_t set, const std::string &name) {
            "\",\"image\":" + basic_project::num(image) + "}";
 }
 
+// The read API entry of a set. `placement` is the JSON text of its token: null, or a quoted token.
+std::string listing_json(uint32_t image, uint32_t set, const std::string &name,
+                         const std::string &placement) {
+    return "{\"id\":" + basic_project::num(set) + ",\"name\":\"" + name +
+           "\",\"image\":" + basic_project::num(image) + ",\"placement\":" + placement + "}";
+}
+
+// The text the read API gives for the sets of the archive `archive`.
+std::string anchored_listing(const Bytes &archive, loomora_report **report) {
+    loomora_project *p = open_memory(archive, report);
+    const int64_t size = loomora_project_anchored_json(p, nullptr, 0);
+    REQUIRE(size >= 2);
+    std::string text(static_cast<std::size_t>(size), '\0');
+    REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<uint8_t *>(&text[0]), text.size()) ==
+            size);
+    loomora_project_close(p);
+    return text;
+}
+
 } // namespace
 
 TEST_CASE("an anchored set is written as its own entry and the archive opens without a warning",
@@ -412,6 +431,50 @@ TEST_CASE("an export keeps the sets of the images it keeps and drops the others"
     CHECK(entry_of(exported, set_entry(ids.image[1], dropped)) == "");
 }
 
+TEST_CASE("the read API lists the anchored sets of a saved project in identifier order",
+          "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t first_image = 0, second_image = 0, first = 0, second = 0;
+    REQUIRE(basic_project::add_image(e, &first_image) == 0);
+    REQUIRE(basic_project::add_image(e, &second_image) == 0);
+    REQUIRE(add_set(e, first_image, "Ring", &first) == 0);
+    REQUIRE(add_set(e, second_image, "Band", &second) == 0);
+    const Bytes archive = save_memory(e);
+    loomora_editor_close(e);
+
+    loomora_report *report = nullptr;
+    loomora_project *p = open_memory(archive, &report);
+    // Neither set has rules in compute.json yet, so each placement is null.
+    const std::string expected = "[" + listing_json(first_image, first, "Ring", "null") + "," +
+                                 listing_json(second_image, second, "Band", "null") + "]";
+    const int64_t size = loomora_project_anchored_json(p, nullptr, 0);
+    REQUIRE(size == static_cast<int64_t>(expected.size()));
+    std::string text(expected.size(), '\0');
+    REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<uint8_t *>(&text[0]), text.size()) ==
+            size);
+    CHECK(text == expected);
+    CHECK(loomora_project_anchored_json(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
+    loomora_project_close(p);
+    loomora_report_free(report);
+}
+
+TEST_CASE("the read API lists a project with no anchored set as []", "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    const Bytes archive = save_memory(e);
+    loomora_editor_close(e);
+
+    loomora_report *report = nullptr;
+    loomora_project *p = open_memory(archive, &report);
+    std::string text(2, '\0');
+    REQUIRE(loomora_project_anchored_json(p, reinterpret_cast<uint8_t *>(&text[0]), text.size()) ==
+            2);
+    CHECK(text == "[]");
+    loomora_project_close(p);
+    loomora_report_free(report);
+}
+
 namespace {
 
 // The normalised compute.json text that loomora_jobs_validate gives for `json` over the editor `e`.
@@ -490,4 +553,24 @@ TEST_CASE("a removed set or image leaves its compute entries, which the validati
     CHECK(gone.find("\"anchored\":{\"") == std::string::npos); // no set is left
     loomora_report_free(report);
     loomora_editor_close(e);
+}
+
+TEST_CASE("the read API gives the placement token of each set from its rules in compute.json",
+          "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0, other = 0, ring = 0, band = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(basic_project::add_image(e, &other) == 0);
+    REQUIRE(add_set(e, image, "Ring", &ring) == 0);
+    REQUIRE(add_set(e, other, "Band", &band) == 0);
+    REQUIRE(set_compute_text(e, sets_compute(image, other, ring, band).c_str()) == 0);
+    const Bytes archive = save_memory(e);
+    loomora_editor_close(e);
+
+    loomora_report *report = nullptr;
+    const std::string expected = "[" + listing_json(image, ring, "Ring", "\"edge\"") + "," +
+                                 listing_json(other, band, "Band", "\"edge\"") + "]";
+    CHECK(anchored_listing(archive, &report) == expected);
+    loomora_report_free(report);
 }

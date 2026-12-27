@@ -41,9 +41,15 @@ std::string spool_json(const model::Spool &spool);                // one element
 std::string frame_json(const model::Frame &frame);
 std::string layout_json(const model::Layout &layout);
 std::string anchored_json(const model::AnchoredSet &set);
+// anchored_json with a "placement" member: the token of the set's rules, or null when `placement`
+// is null (the set has no rules yet).
+std::string anchored_listing_json(const model::AnchoredSet &set, const std::string *placement);
 std::string image_json(const model::Image &image);
 std::string result_json(const model::Result &result);
 std::string manifest_json(const model::Manifest &manifest);
+// The object of the present members of `settings` ("{}" when none), as the `export` member is
+// written.
+std::string export_settings_json(const model::ExportSettings &settings);
 
 // ---- reading (editor input) -------------------------------------------------------------------
 void parse_spool_json(const std::string &text, model::Spool &out);
@@ -56,6 +62,14 @@ void parse_anchored_json(const std::string &text, model::AnchoredSet &out);
 // ignored). The image is not in the JSON: the add takes it as an argument.
 std::string anchored_name_of_json(const std::string &text);
 void parse_image_json(const std::string &text, model::Image &out);
+// The object text of loomora_editor_set_export: the members of the export settings, read as
+// model::parse_export_settings reads them. Not valid JSON, not an object, a member of the wrong
+// type or an unknown token throws FormatError(LOOMORA_ERR_INVALID_ITEM) carrying the member's path.
+void parse_export_settings_json(const std::string &text, model::ExportSettings &out);
+// The array text of loomora_editor_set_result_bookmarks: one object with `step` per bookmark. Not
+// valid JSON, not an array, or an element of the wrong type throws
+// FormatError(LOOMORA_ERR_INVALID_ITEM) carrying the path.
+void parse_bookmarks_json(const std::string &text, std::vector<model::Bookmark> &out);
 // `nails` receives the nails of an anchored run (the "nails" array of the text); empty otherwise.
 void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails);
 

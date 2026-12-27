@@ -3,7 +3,8 @@
 // nail diameter, the minimum distance and the maximum number of nails. A set has rules only once a fill is picked. Its rules go with
 // the set when the set is removed. A set that a String uses is read only, with a note that names the Strings. Nothing is placed on
 // this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width of the image, in
-// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync).
+// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image may have
+// no set: until it has one, this tab says so (ImageSetRules).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,8 +20,8 @@ using Microsoft.UI.Xaml.Input;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// One choice of the Fill list: its token, its text, and whether the person can pick it.
-internal sealed record AnchoredChoice(string Fill, string Text, bool Allowed);
+// One choice of the Fill list: its token and its text.
+internal sealed record AnchoredChoice(string Fill, string Text);
 
 // One anchored set a type change reset: its name, the fill it had (ResetFrom), the fill it holds now (StoredFill) and the core reason
 // of the fill for the type.
@@ -44,10 +45,21 @@ public sealed partial class ImagesPage
     private const string DensityPoisson = "poisson_disk_sampling";
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
+    private const string MotifPolygonal = "polygonal_patterns";
+    private const string MotifEulerian = "eulerian_path";
+    // The motif patterns in the order of the Motif pattern radio buttons.
+    private static readonly string[] MotifPatterns = { MotifHatching, MotifTriangulation, MotifPolygonal, MotifEulerian };
     private const double DefaultDiameterMm = 1;
     internal const double DefaultMinDistanceMm = 10;
-    private const double DefaultGridSpacingMm = 5;
-    private const double DefaultMotifStepMm = 5;
+    // The defaults of a grid spacing and of a motif step: 10 mm, so that they hold with the default minimum distance.
+    internal const double DefaultGridSpacingMm = 10;
+    internal const double DefaultMotifStepMm = 10;
+    // The defaults of the hatching angle and of the cell size of polygonal patterns, in degrees and millimetres (the core defaults).
+    internal const double DefaultHatchAngleDeg = 45;
+    internal const double DefaultCellSizeMm = 10;
+    // The range of a motif step and of a grid spacing, in mm, as the core takes it.
+    internal const double MinStepMm = 1;
+    internal const double MaxStepMm = 100;
     private const string DetectorCanny = "canny";
     private const string DetectorSobel = "sobel";
 
@@ -91,18 +103,13 @@ public sealed partial class ImagesPage
     };
 
     // The Fill list: the fills the image type allows, among Edge, Density, Motif and Grid following the contours, in that order.
-    // A fill that `blockedBy` names is disabled with those names.
-    internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills,
-                                                                  IReadOnlyList<string> blockedBy)
+    internal static IReadOnlyList<AnchoredChoice> AnchoredChoices(IReadOnlyList<FillAvailability> fills)
     {
         var choices = new List<AnchoredChoice>();
         foreach (string fill in AnchoredOrder)
         {
-            if (!fills.First(entry => entry.Fill == fill).Allowed)
-                continue;
-            string? reason = blockedBy.Count > 0 ? BlockedReason(blockedBy) : null;
-            string text = reason == null ? AnchoredLabel(fill) : AnchoredLabel(fill) + " (" + reason.TrimEnd('.') + ")";
-            choices.Add(new AnchoredChoice(fill, text, reason == null));
+            if (fills.First(entry => entry.Fill == fill).Allowed)
+                choices.Add(new AnchoredChoice(fill, AnchoredLabel(fill)));
         }
         return choices;
     }
@@ -117,8 +124,7 @@ public sealed partial class ImagesPage
         _ => throw new ArgumentOutOfRangeException(nameof(fill), fill, "There is no icon for this fill."),
     };
 
-    // A Fill entry: the icon of an anchored fill and its text. The text is the name of the entry for assistive technology, and
-    // holds the reason of a disabled fill.
+    // A Fill entry: the icon of an anchored fill and its text, which is also the name of the entry for assistive technology.
     private static ComboBoxItem FillEntry(AnchoredChoice choice)
     {
         var labels = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
@@ -129,7 +135,7 @@ public sealed partial class ImagesPage
         row.Children.Add(FillIcon(choice.Fill));
         Grid.SetColumn(labels, 1);
         row.Children.Add(labels);
-        var item = new ComboBoxItem { Tag = choice.Fill, Content = row, IsEnabled = choice.Allowed };
+        var item = new ComboBoxItem { Tag = choice.Fill, Content = row };
         AutomationProperties.SetName(item, choice.Text);
         return item;
     }
@@ -150,10 +156,6 @@ public sealed partial class ImagesPage
         frame.Children.Add(icon);
         return frame;
     }
-
-    // The reason of a fill that Strings with fixed nails block: they use the support of this image with fixed nails.
-    private static string BlockedReason(IReadOnlyList<string> names) =>
-        "blocked by the fixed nails of " + string.Join(", ", names.Select(name => "\"" + name + "\""));
 
     // The notice line of an anchored set that a type change reset: the core reason of its fill, and the fill its rules now hold. The
     // core reason is used as it is, without its last full stop.
@@ -183,7 +185,8 @@ public sealed partial class ImagesPage
     // The controls of the chosen set. The width is the image's own and is not one of them.
     private Control[] AnchoredControls() => new Control[]
     {
-        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifStepBox,
+        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifAngleBox,
+        MotifStepBox, PolygonShapeBox, CellSizeBox,
         GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
     };
 
@@ -270,11 +273,11 @@ public sealed partial class ImagesPage
     private string? CurrentFill() =>
         _setId != null && AnchoredFillBox.SelectedItem is ComboBoxItem { Tag: string fill } ? fill : null;
 
-    // The Fill list under the type `type`, with `select` chosen (null for none). No fill is blocked: a set that a String uses is read
-    // only as a whole (UsersOfChosenSet).
+    // The Fill list under the type `type`, with `select` chosen (null for none). The fills are never disabled: a set that a String
+    // uses is read only as a whole (UsersOfChosenSet).
     private void ShowAnchoredChoices(string type, string? select)
     {
-        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type), Array.Empty<string>());
+        IReadOnlyList<AnchoredChoice> choices = AnchoredChoices(JobsEntry.AnchoredFillsFor(type));
         Quietly(() =>
         {
             AnchoredFillBox.Items.Clear();
@@ -299,15 +302,56 @@ public sealed partial class ImagesPage
             DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
             GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
-            MotifStepBox.Value = MotifStepOf(rules?.Fill.Motif) ?? DefaultMotifStepMm;
             DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
             {
                 DensityVoronoi => 1,
                 DensityPoisson => 2,
                 _ => 0,
             };
-            MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
+            MotifRadio.SelectedIndex = Math.Max(0, Array.IndexOf(MotifPatterns, MotifPatternOf(rules?.Fill.Motif)));
         });
+        ShowMotifValues();
+        ShowMotifFields();
+    }
+
+    // The motif controls show the values of the chosen pattern that `_rules` holds, and the defaults of those it does not hold.
+    private void ShowMotifValues()
+    {
+        JsonObject? motif = _rules?.Fill.Motif;
+        string shape = MotifShapeOf(motif);
+        Quietly(() =>
+        {
+            MotifAngleBox.Value = MotifAngleOf(motif);
+            MotifStepBox.Value = MotifStepShown(motif, MinDistanceBox.Value);
+            CellSizeBox.Value = MotifCellOf(motif);
+            PolygonShapeBox.SelectedItem = PolygonShapeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => (item.Tag as string) == shape);
+        });
+    }
+
+    // The step the motif step box shows: the step the motif stores for its pattern, else the default of the pattern. Eulerian path has
+    // no default step of its own: it takes the minimum distance until its spacing is stored.
+    internal static double MotifStepShown(JsonObject? motif, double minDistanceMm) =>
+        MotifStepOf(motif) ?? (MotifPatternOf(motif) == MotifEulerian ? DefaultEulerianSpacingMm(minDistanceMm) : DefaultMotifStepMm);
+
+    // The minimum distance kept within the range of a step, 1 to 100 mm. A minimum distance that is not a number gives MinStepMm.
+    internal static double StepMinimumOf(double minDistanceMm) =>
+        double.IsFinite(minDistanceMm) ? Math.Clamp(minDistanceMm, MinStepMm, MaxStepMm) : MinStepMm;
+
+    // The spacing Eulerian path shows while none is stored: the minimum distance, within the range of a step.
+    internal static double DefaultEulerianSpacingMm(double minDistanceMm) => StepMinimumOf(minDistanceMm);
+
+    // Why the hatching angle cannot be stored, or null when it can: a number from 0 to 180 degrees, as the core takes it.
+    internal static string? AngleProblem(double angleDeg) => new FieldRule("Hatching angle (degrees)", 0, 180).Problem(angleDeg);
+
+    // Why a motif step or a grid spacing cannot be stored, or null when it can: a value from 1 to 100 mm, at least the minimum distance
+    // (the core refuses a motif step below it). `label` names the field in the message.
+    internal static string? StepProblem(string label, double stepMm, double minDistanceMm)
+    {
+        if (new FieldRule(label, MinStepMm, MaxStepMm).Problem(stepMm) is { } range)
+            return range;
+        return stepMm < minDistanceMm
+            ? label + ": must be at least the minimum distance, " + FieldRule.Show(minDistanceMm) + " mm."
+            : null;
     }
 
     // The header of the options group of a fill: the name of the fill, for a fill with options on this page. Null for no fill and
@@ -317,9 +361,6 @@ public sealed partial class ImagesPage
         JobsEntry.PlacementEdge or JobsEntry.PlacementDensity or JobsEntry.PlacementMotif or JobsEntry.PlacementMesh => AnchoredLabel(fill),
         _ => null,
     };
-
-    // The Edge options sit above the Nails group for the Edge fill only.
-    internal static bool EdgeOptionsFirst(string? fill) => fill == JobsEntry.PlacementEdge;
 
     // The layout of the chosen fill: its fields, its options group and the expanded state of the two groups. None while no fill is
     // chosen (FR-014). A shown fill opens the Nails group and closes the options group. It runs when the fill changes or the editor
@@ -337,21 +378,8 @@ public sealed partial class ImagesPage
         FillOptionsSection.Visibility = VisibleIf(options != null);
         FillOptionsSection.Header = options;
         AutomationProperties.SetName(FillOptionsSection, options ?? string.Empty);
-        OrderAnchoredGroups(EdgeOptionsFirst(fill));
         FillOptionsSection.IsExpanded = false;
         NailsSection.IsExpanded = true;
-    }
-
-    // Puts the options group above the Nails group, or below it, when the order differs from `edgeFirst`. A group that does
-    // not move keeps the focus, so a move happens only when the order must change.
-    private void OrderAnchoredGroups(bool edgeFirst)
-    {
-        bool edgeFirstNow = AnchoredFields.Children.IndexOf(FillOptionsSection) < AnchoredFields.Children.IndexOf(NailsSection);
-        if (edgeFirstNow == edgeFirst)
-            return;
-        AnchoredFields.Children.Remove(FillOptionsSection);
-        int nailsAt = AnchoredFields.Children.IndexOf(NailsSection);
-        AnchoredFields.Children.Insert(edgeFirst ? nailsAt : nailsAt + 1, FillOptionsSection);
     }
 
     // The default rules of a fill picked on the page: its defaults, a new seed (research R16), and the maximum and the sizes of
@@ -364,25 +392,54 @@ public sealed partial class ImagesPage
             Seed = JobsEntry.NewSeed(),
             DensityMethod = DensityBlue,
             GridSpacingMm = DefaultGridSpacingMm,
-            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifHatching, DefaultMotifStepMm) : null,
+            Motif = fill == JobsEntry.PlacementMotif
+                ? JobsEntry.MotifObject(new MotifParams(MotifHatching, DefaultHatchAngleDeg, DefaultMotifStepMm, JobsEntry.SquaresShape, DefaultCellSizeMm))
+                : null,
         },
         DefaultMinDistanceMm,
         DefaultDiameterMm);
 
+    // The rules of a fill picked on the page. A set with no rules takes the defaults of the fill (DefaultRules). A set that has rules
+    // keeps its maximum number of nails, its minimum distance, its diameter, its seed and the values of its options: only the placement
+    // changes.
+    internal static AnchoredRules RulesForFill(AnchoredRules? current, string fill) =>
+        current is { } rules ? rules with { Fill = rules.Fill with { Placement = fill } } : DefaultRules(fill);
+
     // The pattern of a motif object (JobsEntry.MotifObject), hatching when it holds none.
-    private static string MotifPatternOf(JsonObject? motif) =>
+    internal static string MotifPatternOf(JsonObject? motif) =>
         motif?["pattern"] is JsonValue pattern && pattern.TryGetValue(out string? name) && name != null ? name : MotifHatching;
 
-    // The step of a motif object in millimetres, or null when it holds none.
-    private static double? MotifStepOf(JsonObject? motif)
+    // The number that a motif object holds under `member` of the object of `pattern`, or null when it holds none.
+    private static double? MotifNumberOf(JsonObject? motif, string pattern, string member) =>
+        motif?[pattern] is JsonObject parameters && parameters[member] is JsonValue value && value.TryGetValue(out double number)
+            ? number
+            : null;
+
+    // The step of a motif object in millimetres: the hatching step, or the spacing of triangulation and Eulerian path. Null for
+    // polygonal patterns, which have none, and for a motif that holds none.
+    internal static double? MotifStepOf(JsonObject? motif)
     {
-        if (motif?["hatching"] is JsonObject hatching && hatching["step_mm"] is JsonValue step && step.TryGetValue(out double stepMm))
-            return stepMm;
-        if (motif?["triangulation"] is JsonObject triangulation && triangulation["spacing_mm"] is JsonValue spacing
-            && spacing.TryGetValue(out double spacingMm))
-            return spacingMm;
-        return null;
+        string pattern = MotifPatternOf(motif);
+        return pattern switch
+        {
+            MotifHatching => MotifNumberOf(motif, pattern, "step_mm"),
+            MotifTriangulation or MotifEulerian => MotifNumberOf(motif, pattern, "spacing_mm"),
+            _ => null,
+        };
     }
+
+    // The hatching angle of a motif object in degrees, DefaultHatchAngleDeg when it holds none.
+    internal static double MotifAngleOf(JsonObject? motif) => MotifNumberOf(motif, MotifHatching, "angle_deg") ?? DefaultHatchAngleDeg;
+
+    // The cell size of a motif object in millimetres, DefaultCellSizeMm when it holds none.
+    internal static double MotifCellOf(JsonObject? motif) => MotifNumberOf(motif, MotifPolygonal, "cell_size_mm") ?? DefaultCellSizeMm;
+
+    // The shape of the polygonal patterns of a motif object, Squares when it holds none.
+    internal static string MotifShapeOf(JsonObject? motif) =>
+        motif?[MotifPolygonal] is JsonObject parameters && parameters["shape"] is JsonValue value && value.TryGetValue(out string? shape)
+        && shape != null
+            ? shape
+            : JobsEntry.SquaresShape;
 
     // The rules the controls hold. The members the controls do not show come from `basis`. The maximum number of nails is read as
     // a whole number: AnchoredProblem refuses any other value before the rules are read.
@@ -393,7 +450,7 @@ public sealed partial class ImagesPage
         {
             Count = (int)MaxNailsBox.Value,
             GridSpacingMm = GridSpacingBox.Value,
-            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
+            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifControls(), basis.Fill.Motif) : basis.Fill.Motif,
         };
         if (fill == JobsEntry.PlacementEdge)
             parameters = WithEdge(parameters, DetectorToken(), EdgeLowBox.Value, EdgeHighBox.Value);
@@ -403,6 +460,43 @@ public sealed partial class ImagesPage
     }
 
     private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
+
+    // The shape the list holds for polygonal patterns, Squares while none is chosen.
+    private string ShapeToken() => PolygonShapeBox.SelectedItem is ComboBoxItem { Tag: string shape } ? shape : JobsEntry.SquaresShape;
+
+    // The motif the controls hold: the chosen pattern with its parameters. The parameters of the other patterns are not used.
+    private MotifParams MotifControls() => new(MotifToken(), MotifAngleBox.Value, MotifStepBox.Value, ShapeToken(), CellSizeBox.Value);
+
+    // The controls of the chosen motif pattern: the angle of hatching, the step or spacing of hatching, triangulation and Eulerian
+    // path, and the shape and the cell size of polygonal patterns.
+    internal void ShowMotifFields()
+    {
+        string pattern = MotifToken();
+        MotifAngleBox.Visibility = VisibleIf(pattern == MotifHatching);
+        MotifStepBox.Visibility = VisibleIf(pattern != MotifPolygonal);
+        PolygonShapeBox.Visibility = VisibleIf(pattern == MotifPolygonal);
+        CellSizeBox.Visibility = VisibleIf(pattern == MotifPolygonal);
+    }
+
+    // The number boxes of the chosen motif pattern that the motif holds.
+    private double[] MotifNumbers() => MotifToken() switch
+    {
+        MotifHatching => new[] { MotifAngleBox.Value, MotifStepBox.Value },
+        MotifPolygonal => new[] { CellSizeBox.Value },
+        _ => new[] { MotifStepBox.Value },
+    };
+
+    // Why the motif cannot be stored, or null when it can: the hatching angle, then the size of the chosen pattern, which is at least
+    // the minimum distance (the core refuses a smaller one).
+    private string? MotifProblem()
+    {
+        string pattern = MotifToken();
+        if (pattern == MotifHatching && AngleProblem(MotifAngleBox.Value) is { } angleProblem)
+            return angleProblem;
+        return pattern == MotifPolygonal
+            ? StepProblem("Cell size (mm)", CellSizeBox.Value, MinDistanceBox.Value)
+            : StepProblem("Motif step (mm)", MotifStepBox.Value, MinDistanceBox.Value);
+    }
 
     private string DetectorToken() => EdgeDetectorBox.SelectedItem is ComboBoxItem { Tag: string detector } ? detector : DetectorCanny;
 
@@ -444,7 +538,7 @@ public sealed partial class ImagesPage
     {
         JobsEntry.PlacementEdge => new[] { EdgeLowBox.Value, EdgeHighBox.Value },
         JobsEntry.PlacementDensity => new[] { DensityPercentBox.Value },
-        JobsEntry.PlacementMotif => new[] { MotifStepBox.Value },
+        JobsEntry.PlacementMotif => MotifNumbers(),
         JobsEntry.PlacementMesh => new[] { GridSpacingBox.Value },
         _ => Array.Empty<double>(),
     };
@@ -455,7 +549,8 @@ public sealed partial class ImagesPage
             .All(value => !double.IsNaN(value));
 
     // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen. A maximum number of
-    // nails that is not a whole number in its range is refused with its reason, as on Fixed nails (SupportsPage.FixedProblem).
+    // nails that is not a whole number in its range is refused with its reason, as on Fixed nails (SupportsPage.FixedProblem). A motif
+    // step or a grid spacing below the minimum distance is refused too (StepProblem).
     private string? AnchoredProblem()
     {
         string? fill = CurrentFill();
@@ -469,6 +564,8 @@ public sealed partial class ImagesPage
         {
             JobsEntry.PlacementEdge => EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value),
             JobsEntry.PlacementDensity => PercentProblem(DensityPercentBox.Value),
+            JobsEntry.PlacementMotif => MotifProblem(),
+            JobsEntry.PlacementMesh => StepProblem("Grid spacing (mm)", GridSpacingBox.Value, MinDistanceBox.Value),
             _ => null,
         };
     }
@@ -493,7 +590,10 @@ public sealed partial class ImagesPage
         AnchoredRules rules = ReadRules(_rules ?? throw new InvalidOperationException("A fill chosen on the page has its rules."));
         (SessionResult result, string? problem) = await JobsEntry.SetAnchoredRulesAsync(Session, set, rules);
         if (result.Succeeded)
+        {
+            _rules = rules;
             return true;
+        }
         return Refused(result, problem, operation, result.Unchanged, "Correct the anchored nails, then try again.");
     }
 
@@ -531,6 +631,11 @@ public sealed partial class ImagesPage
             ? "\"" + name + "\" is read only: the String " + names + " uses it."
             : "\"" + name + "\" is read only: the Strings " + names + " use it.";
     }
+
+    // The note of the Anchored nails tab for the image as the project holds it: a Solid shape image with no set needs one. Null when no
+    // note is due (ImageSetRules).
+    private string? NeedsSetNote() =>
+        _edited is { } edited ? ImageSetRules.MissingSetNote(TypeToken(edited.Current.Type), _sets.Count) : null;
 
     // The set dropdown is on when the image has a set and no reason keeps the editor off.
     internal static bool SetBoxEnabled(int setCount, string? offReason) => offReason == null && setCount > 0;
@@ -641,15 +746,17 @@ public sealed partial class ImagesPage
 
     // The name typed in the dropdown is stored on Enter or when the box loses focus. A blank name is not stored: the box shows the name
     // the set has. A name is stored only when it differs from the stored one.
-    private async Task CommitSetNameAsync()
+    private Task<bool> CommitSetNameAsync()
     {
         if (_quiet || _edited == null || _setId is not uint set)
-            return;
+            return Task.FromResult(true);
         string name = AnchoredSetBox.Text.Trim();
         if (name.Length == 0)
+        {
             ShowAnchoredSetNames();
-        else if (name != CurrentSetName())
-            await CommitAsync(_ => RenameSetAsync(set, name));
+            return Task.FromResult(true);
+        }
+        return name == CurrentSetName() ? Task.FromResult(true) : CommitAsync(_ => RenameSetAsync(set, name));
     }
 
     // Renames a set. The core refuses a name another set of the image uses, and the page shows its text.
@@ -676,15 +783,15 @@ public sealed partial class ImagesPage
     }
 
     // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed.
-    private async Task<bool> RemoveSetAsync(uint set, string name)
+    private async Task<bool> RemoveSetAsync(EditedImage edited, uint set, string name)
     {
+        string operation = "Removal of the anchored nail set \"" + name + "\"";
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindAnchored, set, confirm),
             Native.KindAnchored, set, DependentsChange.Remove, "Removing the anchored nail set \"" + name + "\"");
         if (removed.Cancelled)
             return false;
-        return removed.Succeeded
-            || Refused(removed, null, "Removal of the anchored nail set \"" + name + "\"", removed.Unchanged, "Try again.");
+        return removed.Succeeded || Refused(removed, null, operation, removed.Unchanged, "Try again.");
     }
 
     // ---- events ----
@@ -728,16 +835,16 @@ public sealed partial class ImagesPage
         await FlushStoresAsync();
         if (_edited == null || ChosenSet() is not { } set)
             return;
-        if (await CommitAsync(_ => RemoveSetAsync(set.Id, set.Name)))
+        if (await CommitAsync(edited => RemoveSetAsync(edited, set.Id, set.Name)))
             ShowAnchoredSetLayout();
     }
 
-    // A fill is picked: its rules take the defaults of the fill, and a new seed.
+    // A fill is picked: a set with no rules takes the defaults of the fill, and a set with rules keeps them (RulesForFill).
     private async void AnchoredFill_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null || CurrentFill() is not { } fill)
             return;
-        _rules = DefaultRules(fill);
+        _rules = RulesForFill(_rules, fill);
         ShowAnchoredValues();
         ShowAnchoredFields();
         ApplyEditorState();
@@ -758,6 +865,7 @@ public sealed partial class ImagesPage
         if (_quiet || _edited == null)
             return;
         _ = ShowHeightAsync();
+        ShowStageFrame();
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreWidthAsync);
@@ -767,7 +875,28 @@ public sealed partial class ImagesPage
 
     private async void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => await AnchoredChangedAsync();
 
-    // An option or a number changed: the rules are stored when they are valid.
+    // A motif pattern is picked: the rules name it, and the controls show the values that pattern holds (its stored object, else its
+    // defaults). The objects of the other patterns stay in the rules.
+    private async void MotifRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_quiet || _edited == null || _rules is not { } rules)
+            return;
+        _rules = rules with { Fill = rules.Fill with { Motif = MotifNamed(rules.Fill.Motif, MotifToken()) } };
+        ShowMotifValues();
+        ShowMotifFields();
+        await AnchoredChangedAsync();
+    }
+
+    // A copy of a motif object that names `pattern` as its chosen pattern. The objects of all the patterns are kept.
+    private static JsonObject MotifNamed(JsonObject? motif, string pattern)
+    {
+        JsonObject named = motif is null ? new JsonObject() : JobsEntry.CopyObject(motif);
+        named["pattern"] = pattern;
+        return named;
+    }
+
+    // An option or a number changed: the rules are stored when they are valid. A step below the minimum distance is refused, and its
+    // reason is shown by ApplyEditorState, so no value is changed without a word.
     private async Task AnchoredChangedAsync()
     {
         if (_quiet || _edited == null)

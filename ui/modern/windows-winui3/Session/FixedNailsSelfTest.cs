@@ -27,6 +27,10 @@ internal static class FixedNailsSelfTest
         CheckWrittenFill(failures);
         CheckRunMesh(failures);
         CheckRunRequest(failures);
+        CheckEmptyRunWrites(failures);
+        CheckCandidateEdited(failures);
+        CheckEditCarriesTypedValues(failures);
+        CheckNewSetIsValuesFirst(failures);
 
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindLayout, 3, "Top")) == "Fixed nail set \"Top\"",
             "a dependent fixed nail set must be named Fixed nail set \"<name>\"");
@@ -34,6 +38,24 @@ internal static class FixedNailsSelfTest
             "a dependent String must be named String \"<name>\"");
         Expect(failures, DependentsDialog.ItemText(new DependentItem(Native.KindResult, 5, "Shot")) == "Result \"Shot\"",
             "a dependent result must be named Result \"<name>\"");
+        CheckDependentLines(failures);
+    }
+
+    // The dialog shows one line per dependent, in the order the backend gives: the Strings and results by name, or by identifier when
+    // the item has no name. No dependent gives no line.
+    private static void CheckDependentLines(List<string> failures)
+    {
+        var items = new List<DependentItem>
+        {
+            new DependentItem(Native.KindString, 4, "Border"),
+            new DependentItem(Native.KindResult, 5, string.Empty),
+            new DependentItem(Native.KindResult, 6, "Shot"),
+        };
+        IReadOnlyList<string> lines = DependentsDialog.ListLines(items);
+        Expect(failures, lines.Count == 3 && lines[0] == "String \"Border\"" && lines[1] == "Result 5" && lines[2] == "Result \"Shot\"",
+            "the dependents dialog must list one line per dependent, in the order given, each named or else by identifier");
+        Expect(failures, DependentsDialog.ListLines(new List<DependentItem>()).Count == 0,
+            "a removal with no dependent must list no line");
     }
 
     // A stored set without the outline and method members reads unchecked and grid, and one with them reads them (LayoutStore.ParseParams).
@@ -136,6 +158,43 @@ internal static class FixedNailsSelfTest
             "an Outline run request must hold no outline flag and no mesh change");
     }
 
+    // A run that finds no nail writes the empty set, so the nails the set holds are cleared. The edit of a stored set names the set.
+    private static void CheckEmptyRunWrites(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        LayoutEdit added = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, writesNails: true);
+        Expect(failures, added.WritesNails && added.Nails.Count == 0,
+            "a successful run with no nail must write the empty set, so that the nails of the layout are cleared");
+        var stored = new LayoutInfo(3, "Top", 1, false, 4, "{}");
+        LayoutEdit saved = FixedNailsSession.EditOf(DraftWithFill("outline"), stored, none, writesNails: true);
+        Expect(failures, saved.WritesNails && saved.Nails.Count == 0 && saved.Existing == stored,
+            "a successful run with no nail on a stored fixed nail set must write the empty set over the nails the set holds");
+    }
+
+    // The edit of a set takes the typed count as its maximum number of nails, and the typed offset in the same edit.
+    private static void CheckEditCarriesTypedValues(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        FixedSetDraft draft = DraftWithFill("outline") with { OffsetXmm = 3, OffsetYmm = 4 };
+        LayoutEdit edit = FixedNailsSession.EditOf(draft, null, none, writesNails: true);
+        Expect(failures, edit.MaxNails == draft.Count,
+            "the edit of a fixed nail set must carry the typed number of nails, not the number the layout held");
+        Expect(failures, edit.Offset == (3.0, 4.0),
+            "the edit of a fixed nail set must carry the typed offset, so that it is stored with the values");
+        LayoutEdit valuesOnly = FixedNailsSession.EditOf(draft, null, none, writesNails: false);
+        Expect(failures, !valuesOnly.WritesNails && valuesOnly.MaxNails == draft.Count,
+            "a save of the values alone must keep the nails of the set and still carry the typed values");
+    }
+
+    // A new set is made with its name and values and no nail, before any run starts (the edit adds the set).
+    private static void CheckNewSetIsValuesFirst(List<string> failures)
+    {
+        using NailSet none = NailSet.Empty();
+        LayoutEdit created = FixedNailsSession.EditOf(DraftWithFill("outline"), null, none, writesNails: true);
+        Expect(failures, created.Existing == null && created.Name == "Top" && created.Nails.Count == 0,
+            "a new fixed nail set must be made with its name and values and no nail, before any run");
+    }
+
     // The run request of a draft as the placement check and run take it (JobsEntry.PlacementJson always returns an object).
     private static JsonObject RequestOf(FixedSetDraft draft, LayoutParams layout) =>
         (JsonObject)JsonNode.Parse(JobsEntry.PlacementJson(FixedNailsSession.ParametersOf(draft), layout, false))!;
@@ -144,6 +203,16 @@ internal static class FixedNailsSelfTest
     private static FixedSetDraft DraftWithFill(string fill, bool outline = false, string method = "delaunay") =>
         new FixedSetDraft(null, 1, "Top", new Prototype.ShapeSpec("Circle", 150, 150, new Prototype.ShapeDetails()), 0, 0, fill,
                           10, 5, 1.2, 2, outline, method);
+
+    // A candidate offset check marks the project edited only when the stored offset could not be put back: the candidate then
+    // stays in the editor. A put-back that succeeds, whatever the check answered, marks nothing.
+    private static void CheckCandidateEdited(List<string> failures)
+    {
+        Expect(failures, !CompositionFitBackend.MustMarkEdited(restoreCode: 0),
+            "a candidate offset check whose stored offset is put back must not mark the project edited");
+        Expect(failures, CompositionFitBackend.MustMarkEdited(restoreCode: 1),
+            "a candidate offset check whose stored offset cannot be put back must mark the project edited");
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

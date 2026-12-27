@@ -2,7 +2,8 @@
 <Page
     x:Class="Loomora.WinUI.Prototype.Pages.ImagesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
         <DataTemplate x:Key="ImageItemTemplate">
@@ -10,6 +11,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}" CornerRadius="4"
@@ -29,7 +31,17 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="ImageActions_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
+                <!-- The warning of the row, shown only while its image has an issue (ImageSetRules.IssuesOf). A click, Enter or Space opens
+                     the issues in a flyout, and the tooltip lists them. It stays enabled: a warning edits nothing. -->
+                <Button Grid.Column="2" Tag="window" Click="ImageWarning_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
+                        Visibility="{Binding WarningVisibility}"
+                        ToolTipService.ToolTip="{Binding WarningText}"
+                        AutomationProperties.Name="{Binding WarningName}"
+                        AutomationProperties.HelpText="{Binding WarningText}"
+                        AutomationProperties.AutomationId="{Binding WarningId}">
+                    <FontIcon Glyph="&#xE7BA;" />
+                </Button>
+                <Button Grid.Column="3" Tag="window" Click="ImageActions_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
                         IsEnabled="{Binding CanEdit}"
                         ToolTipService.ToolTip="{Binding ActionsHelp}"
                         AutomationProperties.Name="{Binding ActionsName}"
@@ -93,7 +105,7 @@
                           ItemTemplate="{StaticResource ImageItemTemplate}"
                           ItemClick="ImageList_ItemClick"
                           AutomationProperties.Name="Images of the project"
-                          AutomationProperties.HelpText="The images the computations can use. Click a row to edit it, or use its … button to edit or remove it."
+                          AutomationProperties.HelpText="The images the computations can use. Click a row to edit it, or use its … button to edit or remove it. A row with a warning button has an issue: the button lists it."
                           AutomationProperties.AutomationId="images.image-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
@@ -116,18 +128,12 @@
 
                     <!-- The left column: the stage, and under it the width of the image on the Anchored nails sub-tab. -->
                     <StackPanel Spacing="16" VerticalAlignment="Top">
-                        <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
+                        <!-- The stage: the image as customised in its frame, on every sub-tab, with the anchored nails over it and the zoom and
+                             the millimetre rulers of the support stage. It keeps a light stage in both themes. -->
                         <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
                                 VerticalAlignment="Top">
                             <Grid RowDefinitions="*,Auto">
-                                <Image x:Name="CustomisationPreview" Stretch="Uniform"
-                                       AutomationProperties.Name="Preview of the customised image"
-                                       AutomationProperties.AutomationId="images.customisation-preview" />
-                                <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
-                                <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
-                                        SizeChanged="AnchoredPreviewCanvas_SizeChanged"
-                                        AutomationProperties.Name="Anchored nails preview"
-                                        AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                                <local:ImageStage x:Name="PreviewStage" />
                                 <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
                                 <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
@@ -135,6 +141,19 @@
                                            AutomationProperties.AutomationId="images.anchored-preview-text" />
                             </Grid>
                         </Border>
+
+                        <!-- The view options of the stage, under it on the Anchored nails sub-tab (ShowSubTab): check boxes that show or hide
+                             the nails, and that draw the nails at least 5 px across. They are not stored. -->
+                        <StackPanel x:Name="ViewOptionsPanel" Orientation="Horizontal" Spacing="24" Visibility="Collapsed">
+                            <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Show nails"
+                                      AutomationProperties.AutomationId="images.anchored-show-nails-check" />
+                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Enlarge nails"
+                                      AutomationProperties.AutomationId="images.anchored-enlarge-nails-check" />
+                        </StackPanel>
 
                         <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this
                              width. It sits under the stage, on the Anchored nails sub-tab (ShowSubTab). -->
@@ -255,7 +274,7 @@
                                             Value="0" ValueChanged="Customisation_ValueChanged"
                                             AutomationProperties.Name="Contrast"
                                             AutomationProperties.AutomationId="images.contrast-slider" />
-                                    <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.01"
+                                    <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" StepFrequency="0.1" SmallChange="0.1"
                                             Value="1" ValueChanged="Customisation_ValueChanged"
                                             AutomationProperties.Name="Gamma"
                                             AutomationProperties.AutomationId="images.gamma-slider" />
@@ -299,22 +318,30 @@
                             <!-- The anchored nail sets of the image in a dropdown, with + (a new set) and - (delete the chosen set) beside it.
                                  Enter or the loss of focus stores a name typed in the box (CommitSetNameAsync). -->
                             <Grid ColumnSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="AnchoredSetBox" Header="Anchored nail set" IsEditable="True" HorizontalAlignment="Stretch"
+                                <!-- The label is a text block of its own: a disabled dropdown would dim its header. The dropdown is off while the
+                                     image has no set. -->
+                                <TextBlock x:Name="AnchoredSetLabel" Text="Anchored nail set" Grid.ColumnSpan="3"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <ComboBox x:Name="AnchoredSetBox" Grid.Row="1" IsEditable="True" IsEnabled="False" HorizontalAlignment="Stretch"
                                           SelectionChanged="AnchoredSetBox_SelectionChanged"
                                           AutomationProperties.Name="Anchored nail set"
                                           AutomationProperties.HelpText="Choose an anchored nail set of the image. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the image."
                                           AutomationProperties.AutomationId="images.anchored-set-combo" />
-                                <Button x:Name="AnchoredAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                <Button x:Name="AnchoredAddSetButton" Grid.Row="1" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
                                         Style="{StaticResource AccentButtonStyle}"
                                         Click="AnchoredAddSet_Click" ToolTipService.ToolTip="New anchored nail set"
                                         AutomationProperties.Name="New anchored nail set"
                                         AutomationProperties.AutomationId="images.anchored-add-set-button" />
-                                <Button x:Name="AnchoredRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                <Button x:Name="AnchoredRemoveSetButton" Grid.Row="1" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
                                         Click="AnchoredRemoveSet_Click" ToolTipService.ToolTip="Delete anchored nail set"
                                         AutomationProperties.Name="Delete anchored nail set"
                                         AutomationProperties.HelpText="Deletes the chosen anchored nail set. The dependents dialog lists the Strings it removes."
@@ -329,29 +356,7 @@
                                       AutomationProperties.AutomationId="images.anchored-fill-combo" />
 
                             <StackPanel x:Name="AnchoredFields" Spacing="12" Visibility="Collapsed">
-                                <!-- Nails: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
-                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
-                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
-                                          AutomationProperties.Name="Nails"
-                                          AutomationProperties.AutomationId="images.anchored-nails-section">
-                                    <StackPanel Spacing="12">
-                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact"
-                                                   AutomationProperties.Name="Nail diameter in millimetres"
-                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact"
-                                                   AutomationProperties.Name="Minimum distance in millimetres"
-                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
-                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
-                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
-                                                   ValueChanged="Anchored_ValueChanged"
-                                                   AutomationProperties.Name="Maximum number of nails"
-                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
-                                    </StackPanel>
-                                </Expander>
-
-                                <!-- The options of the chosen fill, named after the fill. Hidden for a fill with no option, closed at first. -->
+                                <!-- The options of the chosen fill, named after the fill, above the Nails group. Hidden for a fill with no option, closed at first. -->
                                 <Expander x:Name="FillOptionsSection" HorizontalAlignment="Stretch"
                                           HorizontalContentAlignment="Stretch" IsExpanded="False" Visibility="Collapsed"
                                           AutomationProperties.AutomationId="images.anchored-options-section">
@@ -403,25 +408,76 @@
                                         </StackPanel>
 
                                         <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
-                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
+                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="MotifRadio_SelectionChanged"
                                                           AutomationProperties.Name="Motif pattern"
                                                           AutomationProperties.AutomationId="images.anchored-motif-radio">
                                                 <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
                                                              AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
                                                 <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
                                                              AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
+                                                <RadioButton Content="Polygonal patterns" Tag="polygonal_patterns"
+                                                             AutomationProperties.Name="Polygonal patterns"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-polygonal-patterns-radio" />
+                                                <RadioButton Content="Eulerian path" Tag="eulerian_path"
+                                                             AutomationProperties.Name="Eulerian path"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-eulerian-path-radio" />
                                             </RadioButtons>
-                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="5" SmallChange="0.5"
+                                            <NumberBox x:Name="MotifAngleBox" Header="Hatching angle (degrees)" Width="160" Value="45" SmallChange="1"
+                                                       Minimum="0" Maximum="180" LargeChange="10" Visibility="Collapsed"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Hatching angle"
+                                                       AutomationProperties.HelpText="From 0 to 180 degrees."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-angle-number" />
+                                            <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                       Minimum="1" Maximum="100"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
                                                        AutomationProperties.Name="Motif step in millimetres"
-                                                       AutomationProperties.HelpText="From 1 to 100 mm."
+                                                       AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                        AutomationProperties.AutomationId="images.anchored-motif-step-number" />
+                                            <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" Width="160" SelectedIndex="0"
+                                                      Visibility="Collapsed" SelectionChanged="Anchored_SelectionChanged"
+                                                      AutomationProperties.Name="Polygon shape"
+                                                      AutomationProperties.AutomationId="images.anchored-motif-shape-combo">
+                                                <ComboBoxItem Content="Squares" Tag="squares" />
+                                                <ComboBoxItem Content="Diamonds" Tag="diamonds" />
+                                                <ComboBoxItem Content="Honeycomb" Tag="honeycomb" />
+                                            </ComboBox>
+                                            <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                       Minimum="1" Maximum="100" Visibility="Collapsed"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Cell size in millimetres"
+                                                       AutomationProperties.HelpText="From the minimum distance to 100 mm."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-cell-size-number" />
                                         </StackPanel>
 
-                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="5" SmallChange="0.5"
+                                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                   Minimum="1" Maximum="100"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged" Visibility="Collapsed"
                                                    AutomationProperties.Name="Grid spacing in millimetres"
+                                                   AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                    AutomationProperties.AutomationId="images.anchored-grid-spacing-number" />
+                                    </StackPanel>
+                                </Expander>
+
+                                <!-- Nails, the last group for every fill: the diameter, the minimum distance and the maximum number of nails. Open at first. -->
+                                <Expander x:Name="NailsSection" Header="Nails" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" IsExpanded="True"
+                                          AutomationProperties.Name="Nails"
+                                          AutomationProperties.AutomationId="images.anchored-nails-section">
+                                    <StackPanel Spacing="12">
+                                        <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact"
+                                                   AutomationProperties.Name="Nail diameter in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-diameter-number" />
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact"
+                                                   AutomationProperties.Name="Minimum distance in millimetres"
+                                                   AutomationProperties.AutomationId="images.anchored-min-distance-number" />
+                                        <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"
+                                                   Value="500" SmallChange="1" LargeChange="100" SpinButtonPlacementMode="Compact"
+                                                   ValueChanged="Anchored_ValueChanged"
+                                                   AutomationProperties.Name="Maximum number of nails"
+                                                   AutomationProperties.AutomationId="images.anchored-max-number" />
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>

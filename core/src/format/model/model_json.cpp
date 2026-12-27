@@ -101,6 +101,24 @@ void read_layout_motif(const Fields &layout, Layout &out) {
     const Value *member = layout.find("motif");
     if (member == nullptr)
         return;
+    // A layout keeps the object of its own pattern only (motif-layout.md section 1): the writer
+    // writes no other, so another one is refused here.
+    if (member->IsObject()) {
+        static const char *const objects[] = {"hatching", "triangulation", "polygonal_patterns",
+                                              "eulerian_path"};
+        const Value::ConstMemberIterator pattern = member->FindMember("pattern");
+        const std::string owner =
+            pattern != member->MemberEnd() && pattern->value.IsString()
+                ? std::string(pattern->value.GetString(), pattern->value.GetStringLength())
+                : std::string();
+        for (std::size_t i = 0; i < sizeof objects / sizeof objects[0]; ++i)
+            if (owner != objects[i] && member->HasMember(objects[i]))
+                json::fail(layout.entry(),
+                           ::loomora::placement::refusal_token(
+                               ::loomora::placement::RefusalCode::kForeignMember),
+                           layout.path_of("motif") + ": " + objects[i] + " is not a member of " +
+                               owner);
+    }
     // The text goes to the one parser of the motif: it checks the closed member lists, the tokens
     // and the ranges, and gives the refusal code.
     ::loomora::placement::Motif motif;
@@ -145,6 +163,57 @@ std::string dump_json(const Value &value) {
     rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
     value.Accept(writer);
     return std::string(buffer.GetString(), buffer.GetSize());
+}
+
+void parse_export_settings(const Fields &object, ExportSettings &out) {
+    const std::string entry = object.entry();
+    out = ExportSettings();
+    if (object.has("safety_margin_percent")) {
+        out.has_safety_margin_percent = true;
+        out.safety_margin_percent = object.number("safety_margin_percent");
+    }
+    if (object.has("feed_rate")) {
+        out.has_feed_rate = true;
+        out.feed_rate = object.number("feed_rate");
+    }
+    if (object.has("transfer")) {
+        const Fields t = object.object("transfer");
+        out.has_transfer = true;
+        if (!parse_profile(str(t, "profile"), out.transfer.profile))
+            fail_value(entry, t.path_of("profile") + " must be full or light");
+        if (!parse_export_results(str(t, "results"), out.transfer.results))
+            fail_value(entry, t.path_of("results") + " must be all or selected");
+        const Value &a = t.array("checked");
+        const std::string path = t.path_of("checked");
+        out.transfer.checked.clear();
+        out.transfer.checked.reserve(a.Size());
+        for (rapidjson::SizeType i = 0; i < a.Size(); ++i)
+            out.transfer.checked.push_back(json::as_u32(a[i], entry, index_path(path, i)));
+    }
+    if (object.has("template")) {
+        const Fields t = object.object("template");
+        out.has_template = true;
+        if (!parse_export_paper(str(t, "paper"), out.template_settings.paper))
+            fail_value(entry, t.path_of("paper") + " must be A4 or A3");
+        if (!parse_export_output(str(t, "output"), out.template_settings.output))
+            fail_value(entry, t.path_of("output") + " must be pdf or printer");
+        out.template_settings.printer = str(t, "printer");
+        out.template_settings.margin_mm = t.number("margin_mm");
+        out.template_settings.overlap_mm = t.number("overlap_mm");
+    }
+    if (object.has("nail_file")) {
+        const Fields t = object.object("nail_file");
+        out.has_nail_file = true;
+        if (!parse_export_nail_file(str(t, "format"), out.nail_file.format))
+            fail_value(entry, t.path_of("format") + " must be csv, json, dxf, svg or gcode");
+        out.nail_file.feed_rate = t.number("feed_rate");
+    }
+    if (object.has("nail_plan")) {
+        const Fields t = object.object("nail_plan");
+        out.has_nail_plan = true;
+        if (!parse_export_paper(str(t, "paper"), out.nail_plan.paper))
+            fail_value(entry, t.path_of("paper") + " must be A4 or A3");
+    }
 }
 
 void parse_manifest(const Value &root, Manifest &m, const std::string &entry) {
@@ -227,6 +296,9 @@ void parse_manifest(const Value &root, Manifest &m, const std::string &entry) {
             m.entries.push_back(me);
         }
     }
+    m.export_settings = ExportSettings();
+    if (f.has("export"))
+        parse_export_settings(f.object("export"), m.export_settings);
     m.extensions_json = "{}";
     if (const Value *x = f.find("extensions")) {
         if (!x->IsObject())
@@ -381,6 +453,19 @@ void parse_image(const Value &root, Image &im, const std::string &entry) {
     parse_entry_ref(f, "thumbnail", im.thumbnail);
 }
 
+void parse_bookmarks(const Value &list, const std::string &entry, const std::string &path,
+                     std::vector<Bookmark> &out) {
+    array_of(list, entry, path);
+    out.clear();
+    out.reserve(list.Size());
+    for (rapidjson::SizeType i = 0; i < list.Size(); ++i) {
+        const Fields g(list[i], entry, index_path(path, i));
+        Bookmark bookmark;
+        bookmark.step = g.u64("step");
+        out.push_back(bookmark);
+    }
+}
+
 void parse_result(const Value &root, Result &r, const std::string &entry) {
     const Fields f(root, entry, "");
     r.id = f.u32("id");
@@ -431,6 +516,9 @@ void parse_result(const Value &root, Result &r, const std::string &entry) {
     r.has_settings = f.has("settings");
     if (r.has_settings)
         parse_entry_ref(f, "settings", r.settings);
+    r.bookmarks.clear();
+    if (f.has("bookmarks"))
+        parse_bookmarks(f.get("bookmarks"), entry, f.path_of("bookmarks"), r.bookmarks);
     // The String snapshot is kept as it is, compact: the model does not read its members.
     r.string_json.clear();
     if (f.has("string")) {

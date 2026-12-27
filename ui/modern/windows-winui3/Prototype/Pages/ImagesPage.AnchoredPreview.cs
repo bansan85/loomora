@@ -4,8 +4,8 @@
 // change, with no debounce. A newer request cancels the run in progress, and the runs go on the store queue (_stores), so a run
 // never overlaps a store of the page. A run that cannot start, or that is refused, shows its reason on the stage, under the last
 // nails shown.
-// The pure functions (LumaOf, CapSize, PlacementGrayOf, PreviewFrameMm, StageFit) hold no rule of placement: they prepare the image
-// the run receives and place its box on the stage. The run and the drawing are not pure.
+// The pure functions (LumaOf, CapSize, PlacementGrayOf, PreviewFrameMm) hold no rule of placement: they prepare the image the run
+// receives and size its frame. The run and the drawing are not pure.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -14,25 +14,17 @@ using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// What the stage shows of the anchored nails: the box of the image in mm, the nails of the last run that placed them, and the line
-// under the stage. Refused tells that the line is a reason (not the report of a run).
-internal sealed record AnchoredPreviewShown(double WidthMm, double HeightMm, IReadOnlyList<Native.LoomoraNail> Nails, string Message,
-                                            bool Refused);
+// What the stage shows of the anchored nails: the nails of the last run that placed them, and the line under the stage. Refused tells
+// that the line is a reason (not the report of a run).
+internal sealed record AnchoredPreviewShown(IReadOnlyList<Native.LoomoraNail> Nails, string Message, bool Refused);
 
 public sealed partial class ImagesPage
 {
     // The longest side of the image the run receives, in px: the core takes 4096 px a side at most.
     internal const int PlacementMaxSide = 4096;
-
-    // The name the computed nails of a preview carry. The run needs one, and nothing is stored under it.
-    private const string PreviewName = "Anchored nails preview";
-
-    // The smallest radius of a dot on the stage, in px: a nail thinner than a pixel stays visible.
-    private const double MinDotRadiusPx = 0.5;
 
     // The last shown preview (null while none is shown), the cancellation source of the run in progress, and whether a run is
     // waiting on the store queue (one waits at most: it reads the newest settings when it starts).
@@ -85,15 +77,6 @@ public sealed partial class ImagesPage
     {
         double widthMm = widthCm * 10;
         return (widthMm, widthMm * heightPx / widthPx);
-    }
-
-    // The fit of a box of `boxWidthMm` by `boxHeightMm` in an area of `areaWidth` by `areaHeight` px, as Stretch.Uniform fits an
-    // image: the scale in px per mm, and the left and the top of the box in px, centred in the area.
-    internal static (double Scale, double Left, double Top) StageFit(double boxWidthMm, double boxHeightMm, double areaWidth,
-                                                                      double areaHeight)
-    {
-        double scale = Math.Min(areaWidth / boxWidthMm, areaHeight / boxHeightMm);
-        return (scale, (areaWidth - boxWidthMm * scale) / 2, (areaHeight - boxHeightMm * scale) / 2);
     }
 
     // ---- the run ----
@@ -172,8 +155,7 @@ public sealed partial class ImagesPage
                 return;
             }
             using NailSet nails = outcome.Nails!;
-            _anchoredShown = new AnchoredPreviewShown(widthMm, heightMm, FixedNailsSession.CopyOf(nails),
-                                                      outcome.Report!.Text(PreviewName), Refused: false);
+            _anchoredShown = new AnchoredPreviewShown(FixedNailsSession.CopyOf(nails), outcome.Report!.CountText(), Refused: false);
             DrawAnchoredPreview();
         }
         catch (ImageException ex)
@@ -203,50 +185,32 @@ public sealed partial class ImagesPage
     {
         _anchoredShown = _anchoredShown is { } last
             ? last with { Message = message, Refused = refused }
-            : new AnchoredPreviewShown(0, 0, Array.Empty<Native.LoomoraNail>(), message, refused);
+            : new AnchoredPreviewShown(Array.Empty<Native.LoomoraNail>(), message, refused);
         DrawAnchoredPreview();
     }
 
     // ---- the stage ----
 
-    // Draws the nails shown: one dot per nail, its diameter scaled to the box of the image on the stage, and the line under the stage.
-    // The overlay is shown on the Anchored nails sub-tab only.
+    // Shows the nails shown on the stage, and the line under it. The nails are drawn on the Anchored nails sub-tab only.
     private void DrawAnchoredPreview()
     {
         bool onTab = _tab == Tab.Anchored;
-        AnchoredPreviewCanvas.Visibility = VisibleIf(onTab);
-        AnchoredPreviewCanvas.Children.Clear();
         string message = onTab ? (_anchoredShown?.Message ?? string.Empty) : string.Empty;
         SetTextOrCollapse(AnchoredPreviewText, message);
         AnchoredPreviewText.Foreground = (Brush)Application.Current.Resources[
             _anchoredShown is { Refused: true } ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush"];
-        if (!onTab || _anchoredShown is not { } shown || shown.WidthMm <= 0 || shown.HeightMm <= 0)
-            return;
-        double areaWidth = AnchoredPreviewCanvas.ActualWidth;
-        double areaHeight = AnchoredPreviewCanvas.ActualHeight;
-        if (areaWidth <= 0 || areaHeight <= 0)
-            return;
-        (double scale, double left, double top) = StageFit(shown.WidthMm, shown.HeightMm, areaWidth, areaHeight);
-        var dots = new GeometryGroup();
-        foreach (Native.LoomoraNail nail in shown.Nails)
-        {
-            double radius = Math.Max(nail.Diameter * scale / 2, MinDotRadiusPx);
-            dots.Children.Add(new EllipseGeometry
-            {
-                Center = new Point(left + (nail.X + shown.WidthMm / 2) * scale, top + (shown.HeightMm / 2 - nail.Y) * scale),
-                RadiusX = radius,
-                RadiusY = radius,
-            });
-        }
-        AnchoredPreviewCanvas.Children.Add(NailDotsPath(dots));
+        PreviewStage.SetNails(onTab && _anchoredShown is { } shown ? shown.Nails : Array.Empty<Native.LoomoraNail>());
     }
 
-    // The path of the nail dots of the preview: the nail colour of the app, as the nails of the Supports stage.
-    internal static Microsoft.UI.Xaml.Shapes.Path NailDotsPath(Geometry dots) => new Microsoft.UI.Xaml.Shapes.Path
-    {
-        Data = dots,
-        Fill = DrawingStyle.Brush(DrawingStyle.NailColor),
-    };
+    // A check box under the stage changes the stage. Nothing is stored, and the set and its fields do not change.
+    private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => ApplyViewOptions();
 
-    private void AnchoredPreviewCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => DrawAnchoredPreview();
+    // The view options act on the Anchored nails sub-tab only, as their check boxes show. On the other sub-tabs the stage shows the
+    // nails with every option on.
+    private void ApplyViewOptions()
+    {
+        bool onTab = _tab == Tab.Anchored;
+        PreviewStage.ShowNails = !onTab || ShowNailsBox.IsChecked == true;
+        PreviewStage.EnlargeNails = !onTab || EnlargeNailsBox.IsChecked == true;
+    }
 }

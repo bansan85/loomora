@@ -109,16 +109,10 @@ std::string record_path(const std::string &dir, const std::string &project_id, s
 }
 
 std::string to_json(const std::string &project_id, std::uint32_t result_id, const Progress &state) {
-    std::string out = "{\"version\":1,\"project_id\":\"" + project_id + "\",\"result_id\":" +
-                      loomora::internal::decimal(result_id) + ",\"step\":" +
-                      loomora::internal::decimal(state.step) + ",\"bookmarks\":[";
-    for (std::size_t i = 0; i < state.bookmarks.size(); ++i) {
-        if (i != 0)
-            out += ',';
-        out += loomora::internal::decimal(state.bookmarks[i]);
-    }
-    out += "],\"updated_at\":\"" + state.updated_at + "\"}\n";
-    return out;
+    return "{\"version\":1,\"project_id\":\"" + project_id +
+           "\",\"result_id\":" + loomora::internal::decimal(result_id) +
+           ",\"step\":" + loomora::internal::decimal(state.step) + ",\"updated_at\":\"" +
+           state.updated_at + "\"}\n";
 }
 
 // Refuses a damaged progress record (a file that is not one of ours, or one of another project or result).
@@ -195,8 +189,6 @@ std::uint64_t unweave(const Sequence &seq, std::uint64_t current, const std::vec
 
 void save_progress(const std::string &dir, const std::string &project_id, std::uint32_t result_id,
                    const Progress &state) {
-    if (state.bookmarks.size() > kMaxBookmarks)
-        refuse(LOOMORA_ERR_INVALID, "more bookmarks than a progress record keeps");
     if (!valid_updated_at(state.updated_at))
         refuse(LOOMORA_ERR_INVALID, "the time of the progress is not a short printable text");
     const std::string path = record_path(dir, project_id, result_id);
@@ -225,8 +217,9 @@ Progress load_progress(const std::string &dir, const std::string &project_id, st
     doc.Parse(text.c_str());
     if (doc.HasParseError() || !doc.IsObject())
         corrupt("not a JSON object");
-    // The six members, and only them.
-    static const char *const kMembers[] = {"version", "project_id", "result_id", "step", "bookmarks", "updated_at"};
+    // The five members, and only them.
+    static const char *const kMembers[] = {"version", "project_id", "result_id", "step",
+                                           "updated_at"};
     for (std::size_t i = 0; i < sizeof kMembers / sizeof kMembers[0]; ++i) {
         if (!doc.HasMember(kMembers[i]))
             corrupt("a member is missing");
@@ -246,9 +239,6 @@ Progress load_progress(const std::string &dir, const std::string &project_id, st
     const rapidjson::Value &step = doc["step"];
     if (!step.IsUint64())
         corrupt("the step is not a whole number");
-    const rapidjson::Value &marks = doc["bookmarks"];
-    if (!marks.IsArray() || marks.Size() > kMaxBookmarks)
-        corrupt("the bookmarks are not a short list");
     const rapidjson::Value &time = doc["updated_at"];
     if (!time.IsString() || !valid_updated_at(std::string(time.GetString(), time.GetStringLength())))
         corrupt("the time is not a short printable text");
@@ -256,11 +246,6 @@ Progress load_progress(const std::string &dir, const std::string &project_id, st
     Progress state;
     state.step = step.GetUint64();
     state.updated_at.assign(time.GetString(), time.GetStringLength());
-    for (rapidjson::SizeType i = 0; i < marks.Size(); ++i) {
-        if (!marks[i].IsUint64())
-            corrupt("a bookmark is not a whole number");
-        state.bookmarks.push_back(marks[i].GetUint64());
-    }
     return state;
 }
 

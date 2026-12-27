@@ -255,22 +255,18 @@ void check_vector(const json::Fields &root, Request &r) {
                 refuse_vector(placement::RefusalCode::kForeignMember,
                               std::string(kPatternObjects[i]) + " is not a member of " + fill);
 
+        // The compute schema declares no object for eulerian_path, so its member is refused here.
+        if (eulerian && root.has("eulerian_path"))
+            refuse_vector(
+                placement::RefusalCode::kForeignMember,
+                "eulerian_path is not a member of the request: eulerian_path has no object");
+
+        // The object of the pattern is checked by the rules of the motif (parse_motif).
         const json::Value *object = root.find(fill.c_str());
-        if (eulerian) {
-            // No parameter: the object, when given, is empty.
-            if (object != nullptr && !object->IsObject())
-                refuse_vector(placement::RefusalCode::kParameterOutOfRange, "eulerian_path is not an object");
-            if (object != nullptr && object->MemberBegin() != object->MemberEnd())
-                refuse_vector(placement::RefusalCode::kForeignMember,
-                              std::string(object->MemberBegin()->name.GetString(),
-                                          object->MemberBegin()->name.GetStringLength()) +
-                                  " is not a member of eulerian_path");
-        } else {
-            placement::Motif motif;
-            placement::Refusal refusal;
-            if (!placement::parse_motif(motif_text(fill, object), motif, refusal))
-                refuse_vector(refusal.code, refusal.reason);
-        }
+        placement::Motif motif;
+        placement::Refusal refusal;
+        if (!placement::parse_motif(motif_text(fill, object), motif, refusal))
+            refuse_vector(refusal.code, refusal.reason);
 
         // pairing: triangulation and polygonal_patterns only (D3).
         const json::Value *pairing = root.find("pairing");

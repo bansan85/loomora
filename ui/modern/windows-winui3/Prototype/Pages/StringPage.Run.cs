@@ -345,7 +345,7 @@ public sealed partial class StringPage
                 return;
             job.Discard();
         }
-        if (!await SaveAsync())
+        if (!await SaveWithNailRuleAsync())
         {
             UpdateJob();
             return;
@@ -422,10 +422,8 @@ public sealed partial class StringPage
             parameters = "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
         if (parameters == null && _refusal != null && !PathComputationSession.IsEngineRefusal(_refusal))
             parameters = _refusal;
-        bool fixedSupport = SupportHasFixed(_supportId);
-        bool chosen = fixedSupport ? _fixedSetId != null : _anchoredSetId != null;
         return new StartState(NameBox.Text, _supportId != null, _imageId != null, SpoolPicker.SelectedItems.Count > 0,
-            parameters, NailSourceRefusalOf(fixedSupport, chosen, ImageIsAnchored(_imageId)));
+            parameters, NailProblem());
     }
 
     private void ResultName_TextChanged(object sender, TextChangedEventArgs e)

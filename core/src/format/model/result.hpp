@@ -53,10 +53,20 @@ struct AddedNail {
     std::int64_t y_um = 0;           // integer micrometres, in the frame coordinates
 };
 
+// One element of `bookmarks` (the workshop bookmarks of a result): a step the user kept. JSON key
+// order: step.
+struct Bookmark {
+    std::uint64_t step = 0; // from 1 to the steps of the result (validator)
+};
+
+// The most bookmarks one result keeps (the workshop accepts no more).
+const std::size_t kMaxBookmarks = 256;
+
 // JSON key order: id, name, created_at, frame, layout or nails, images, spools, steps, levels,
-// thumbnail, settings, string, added_nails, added_strings, duplicated_strings, left_out_strings.
-// The last four are the vector run members (spec 010 contracts/vector-run.md section 3): written
-// for every result, 0 or an empty list when none.
+// thumbnail, settings, string, added_nails, added_strings, duplicated_strings, left_out_strings,
+// stop_reason, bookmarks. The four counts and lists before stop_reason are the vector run members
+// (spec 010 contracts/vector-run.md section 3): written for every result, 0 or an empty list when
+// none. `bookmarks` is written only when it holds a step.
 struct Result {
     std::uint32_t id = 0;
     std::string name;                // up to 256 bytes
@@ -83,6 +93,7 @@ struct Result {
     std::uint64_t left_out_strings = 0;     // pattern strings left out for a missing end nail (FR-008), 0 when none
     bool has_stop_reason = false;           // a vector run stores why it stopped (spec 010 E-10); a photographic one does not
     std::uint32_t stop_reason = 0;          // 1 to 6 (data-model E-10), meaningful when has_stop_reason
+    std::vector<Bookmark> bookmarks; // at most kMaxBookmarks, no repeated step, empty when none
 };
 
 // `frame_kind` is the kind of the result's frame (it decides how many images and whether views

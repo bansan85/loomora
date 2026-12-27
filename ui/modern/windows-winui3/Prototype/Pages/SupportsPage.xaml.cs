@@ -102,6 +102,9 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // Ends the pending calls when the page is left. A new source starts each time the page is loaded.
     private CancellationTokenSource _lifetime = new CancellationTokenSource();
 
+    // Ends the fixed nail runs and their stores: a removed set or another project ends them (EndFixedRuns). Leaving the page does not.
+    private CancellationTokenSource _runs = new CancellationTokenSource();
+
     public SupportsPage()
     {
         InitializeComponent();
@@ -205,6 +208,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         string key = ProjectKey();
         bool other = key != _projectKey;
         _projectKey = key;
+        if (other)
+            EndFixedRuns(FixedRunEnd.ProjectClosed);
         bool editorStale = EditorScroll.Visibility == Visibility.Visible && !_working
             && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id)));
         bool pickerStale = PickerScroll.Visibility == Visibility.Visible && other;
@@ -633,7 +638,30 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // nothing to store, or stored. False keeps the editor and its input, and the reason is shown. ShowList closes the editor and the picker.
     public bool EditorOpen => EditorScroll.Visibility == Visibility.Visible;
 
-    public Task<bool> TryLeaveEditorAsync() => StoreAsync("Saving the support");
+    public Task<bool> TryLeaveEditorAsync() => CommitPendingAsync();
+
+    // Stores the typed values of the support with the editor kept open: the boxes take their typed text, then the support and the
+    // name of the fixed nail set are stored. True when both are stored or none is pending.
+    public async Task<bool> CommitPendingAsync()
+    {
+        SupportShape.CommitTyped();
+        FixedCommitTyped();
+        FieldGate.TakeTypedText(ZoneXBox);
+        FieldGate.TakeTypedText(ZoneYBox);
+        // The save waits for the nail run that the typed values started, so that it stores the latest nails.
+        try
+        {
+            await _fixedRun.WaitForIdleAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left while the run was pending: nothing is stored.
+            return false;
+        }
+        bool stored = await StoreAsync("Saving the support");
+        bool named = await CommitFixedName();
+        return stored && named;
+    }
 
     // Stores the changes of the open support when there are some and they are valid. A value that is not valid, or a project that cannot
     // be changed, refuses the store: the reason is shown, and the editor keeps its input. The controls keep their values: only the support
@@ -753,13 +781,13 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     }
 
     // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
-    // the preview follow it), and is stored. The picker gives "#RRGGBB", which is stored in lower case.
+    // the preview follow it), and is stored as the picker gives it.
     private async void Colour_Click(object sender, RoutedEventArgs e)
     {
         string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
         if (hex == null)
             return;
-        _background = hex.ToLowerInvariant();
+        _background = hex;
         RedrawShape();
         await StoreAsync("Saving the support");
     }
@@ -835,7 +863,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportStage.SetSupportColour(_background);
         SupportStage.SetLayoutNailingArea(null);
         SupportStage.LayoutOffsetMm = (0, 0);
-        SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>());
+        SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>(),
+                                     _editing?.Id);
     }
 
     // The message of the first field of the editor that holds a value out of range (the shape or the zone position), or null.
@@ -894,9 +923,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             return;
         zone.Bind(support);
         RedrawPreview(SupportShape.Spec);
+        _ = StoreAsync("Saving the zone");
     }
 
-    // A position out of range is flagged and not taken: the zone keeps its last valid position.
+    // A position out of range is flagged and not taken: the zone keeps its last valid position. A position taken is stored.
     private void ZonePosition_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         ZoneItem? zone = SelectedZone();
@@ -908,9 +938,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             zone.Y = ZoneYBox.Value;
         }
         RedrawPreview(SupportShape.Spec);
+        _ = StoreAsync("Saving the zone");
     }
 
-    // A new zone is a 20 mm circle at the centre of the support; its shape can be replaced by the shape of a support.
+    // A new zone is a 20 mm circle at the centre of the support; its shape can be replaced by the shape of a support. It is stored at once.
     private void AddZone_Click(object sender, RoutedEventArgs e)
     {
         ZoneItem zone = new ZoneItem(0, new ShapeSpec("Circle", 20, 20, new ShapeDetails()), null, 0, 0);
@@ -918,6 +949,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         ZoneList.SelectedItem = zone;
         LoadZone(zone);
         RedrawPreview(SupportShape.Spec);
+        _ = StoreAsync("Saving the zone");
     }
 
     private void RemoveZone_Click(object sender, RoutedEventArgs e)
@@ -930,6 +962,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             ZoneList.SelectedIndex = Math.Min(index, _zones.Count - 1);
         LoadZone(_zones.Count > 0 ? SelectedZone() : null);
         RedrawPreview(SupportShape.Spec);
+        _ = StoreAsync("Saving the zone");
     }
 
     private static double Number(NumberBox box)

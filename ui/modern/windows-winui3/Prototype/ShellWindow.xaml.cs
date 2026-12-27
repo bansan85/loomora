@@ -176,8 +176,6 @@ public sealed partial class ShellWindow : Window
     {
         if (_closeConfirmed)
             return;
-        if (!ProjectState.IsDirty && !ProjectState.Session.IsBusy && !PathComputationSession.Shared.IsRunning)
-            return;
         args.Cancel = true;
         if (_closeAsking)
             return;
@@ -185,7 +183,8 @@ public sealed partial class ShellWindow : Window
         bool proceed;
         try
         {
-            proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+            // The values of the editor are stored first (a refused value keeps the window open), then the unsaved changes are asked about.
+            proceed = await CommitOpenEditorAsync() && await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
             if (proceed && PathComputationSession.Shared.IsRunning)
             {
                 proceed = await RunPrompt.ConfirmStopAsync(RootGrid.XamlRoot,
@@ -423,6 +422,15 @@ public sealed partial class ShellWindow : Window
     }
 
     // Leaves the editor of the shown page for the section `tag`. The page of `tag` is shown only when the editor was left.
+    // Stores the values the open editor holds and has not stored yet, before a save-like command or the window close. True when the
+    // command may go on; a refused value stops it, and the editor shows the reason.
+    internal async Task<bool> CommitOpenEditorAsync()
+    {
+        if (ContentFrame.Content is not IEditorTab editor)
+            return true;
+        return EditorLeave.CommitsStored(new[] { await editor.CommitPendingAsync() });
+    }
+
     private async Task LeaveAndShowAsync(IEditorTab editor, string tag)
     {
         if (!await LeaveEditorAsync(editor))

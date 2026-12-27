@@ -115,6 +115,9 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
     manifest_.order.images = filtered(manifest_.order.images, images);
     manifest_.order.spools = filtered(manifest_.order.spools, spools);
     manifest_.order.results = filtered(manifest_.order.results, results);
+    // The checked results are the ones the export keeps (check_export_settings refuses any other).
+    manifest_.export_settings.transfer.checked =
+        filtered(manifest_.export_settings.transfer.checked, results);
 
     for (std::map<std::uint32_t, SpoolRecord>::const_iterator it = r.spools().begin(); it != r.spools().end(); ++it)
         if (spools.count(it->first) != 0)

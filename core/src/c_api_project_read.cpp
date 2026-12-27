@@ -5,6 +5,7 @@
 #include "../include/loomora.h"
 
 #include <cstring>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,9 +16,11 @@
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/file.hpp"
 #include "format/io/memory_io.hpp"
+#include "format/item_json.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "jobs/jobs.hpp"
 
 using namespace loomora::format;
 
@@ -146,6 +149,20 @@ void write_nails(const model::NailTable &t, loomora_nail *out) {
 
 } // namespace
 
+namespace {
+// The placement of each anchored set, from compute.json, which the reader does not keep. Empty when
+// the archive has no compute.json. C++ linkage: a C function cannot return std::map (MSVC rejects it).
+std::map<std::uint32_t, std::string> placements_of(const ProjectReader &reader) {
+    const ZipEntry *entry = reader.find_entry(kComputeName);
+    if (entry == nullptr)
+        return std::map<std::uint32_t, std::string>();
+    std::string text(static_cast<std::size_t>(entry->size), '\0');
+    if (reader.read_entry(kComputeName, 0, &text[0], text.size()) != text.size())
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "compute.json could not be read whole");
+    return loomora::jobs::anchored_placements(text.data(), text.size());
+}
+} // namespace
+
 extern "C" {
 
 int32_t loomora_project_open_path(const char *path, loomora_progress_fn cb, void *user,
@@ -235,6 +252,30 @@ int64_t loomora_project_item_json(const loomora_project *p, int32_t kind, uint32
     try {
         const std::vector<uint8_t> bytes = p->reader->read_item_json(kind, id);
         return copy_out(bytes.data(), bytes.size(), buf, cap);
+    } catch (...) {
+        return fail_code();
+    }
+}
+
+int64_t loomora_project_anchored_json(const loomora_project *p, uint8_t *buf, size_t cap) {
+    if (p == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        // The sets in ascending identifier order, the order of the map.
+        const std::map<std::uint32_t, AnchoredRecord> &sets = p->reader->anchored();
+        const std::map<std::uint32_t, std::string> placements = placements_of(*p->reader);
+        std::string out = "[";
+        for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = sets.begin();
+             it != sets.end(); ++it) {
+            if (it != sets.begin())
+                out += ',';
+            const std::map<std::uint32_t, std::string>::const_iterator placement =
+                placements.find(it->first);
+            out += anchored_listing_json(
+                it->second.set, placement == placements.end() ? nullptr : &placement->second);
+        }
+        out += ']';
+        return copy_out(out.data(), out.size(), buf, cap);
     } catch (...) {
         return fail_code();
     }

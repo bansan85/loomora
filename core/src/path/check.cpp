@@ -199,7 +199,18 @@ void set_nails(const std::vector<format::model::Nail> &from, format::model::Nail
         to.add(from[i]);
 }
 
+// True for an object of compute that belongs to one pattern (jobs.cpp keeps each one, whichever
+// pattern is chosen).
+bool is_pattern_object(const std::string &name) {
+    return name == "hatching" || name == "triangulation" || name == "polygonal_patterns";
+}
+
 } // namespace
+
+bool is_motif_placement(const json::Value &rules) {
+    const json::Value *fill = member(rules, "placement");
+    return fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0;
+}
 
 std::int32_t resolve_string(const format::ProjectReader &project, const char *json_text,
                             std::size_t len, std::string *out, char *msg, std::size_t cap) {
@@ -240,12 +251,20 @@ std::int32_t resolve_string(const format::ProjectReader &project, const char *js
         }
 
         // The compute parameters: a given member must equal the String's, a missing one takes it.
+        // The objects of the patterns that the String does not use are left out: they are neither
+        // copied nor compared.
         const json::Value *parameters = member(*string_object, "compute");
         if (parameters == nullptr || !parameters->IsObject())
             return refuse(msg, cap, "string", "the String has no compute parameters");
+        const json::Value *fill = member(*parameters, "fill_pattern");
+        const std::string chosen = fill != nullptr && fill->IsString()
+                                       ? std::string(fill->GetString(), fill->GetStringLength())
+                                       : std::string();
         for (json::Value::ConstMemberIterator it = parameters->MemberBegin();
              it != parameters->MemberEnd(); ++it) {
             const std::string key(it->name.GetString(), it->name.GetStringLength());
+            if (key != chosen && is_pattern_object(key))
+                continue;
             const json::Value *given = member(request, key.c_str());
             if (given == nullptr)
                 add_copy(request, key.c_str(), it->value);
@@ -314,8 +333,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         }
         const json::Value *rules = out->anchored ? &out->anchored_rules : nullptr;
         // The motif fill needs solid shapes (ADR 0044, point 4), as the placement checks it.
-        const json::Value *fill = rules != nullptr ? member(*rules, "placement") : nullptr;
-        if (fill != nullptr && fill->IsString() && std::strcmp(fill->GetString(), "motif") == 0) {
+        if (rules != nullptr && is_motif_placement(*rules)) {
             const placement::ImageKind kind = is_solid_image(out->compute, out->image)
                                                   ? placement::ImageKind::kSolidShapes
                                                   : placement::ImageKind::kPhotograph;

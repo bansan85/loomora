@@ -17,12 +17,12 @@
 namespace loomora {
 namespace placement {
 
-// The pattern of a motif. The set is closed (ADR 0025): `eulerian_path` has no motif, because its
-// nails come from the outline of the layout, and `none` is not a vector pattern.
+// The pattern of a motif. The set is closed (ADR 0025). `none` is not a vector pattern.
 enum class MotifPattern {
     kHatching,          // token `hatching`: parallel lines across the shape
     kTriangulation,     // token `triangulation`: a uniform triangle mesh
     kPolygonalPatterns, // token `polygonal_patterns`: a lattice of squares, diamonds or hexagons
+    kEulerianPath,      // token `eulerian_path`: nails along the outline of the shape
 };
 
 // The cell shape of the pattern `polygonal_patterns`. The set is closed. Tokens: `squares`,
@@ -59,9 +59,17 @@ struct PolygonalParams {
     std::int64_t cell_size_um;
 };
 
+// The parameters of `eulerian_path`. Contract: the spacing is the nail spacing on the outline of
+// every outer ring and hole, in micrometres, in the range 1000 to 100000 once parsed. The default
+// is 10000 um.
+struct EulerianParams {
+    EulerianParams() : spacing_um(10000) {}
+    std::int64_t spacing_um;
+};
+
 // A motif: one pattern and every parameter of every pattern, written out, with no coordinate
 // (data-model.md E-3). Contract: only the parameter struct that matches `pattern` is meaningful, the
-// other two keep their defaults and are never read or compared. A default-constructed motif is a
+// others keep their defaults and are never read or compared. A default-constructed motif is a
 // hatching motif with the default parameters. Two motifs of the same pattern are equal when the
 // parameters of that pattern are equal, which is how a run compares itself with a stored motif (V5).
 struct Motif {
@@ -70,6 +78,7 @@ struct Motif {
     HatchingParams hatching;
     TriangulationParams triangulation;
     PolygonalParams polygonal;
+    EulerianParams eulerian;
 };
 
 // A nail in the layout frame, in integer micrometres (data-model.md E-4). Contract: `index` is the
@@ -108,11 +117,11 @@ struct Graph {
 
 // The result of placing a motif on an image. Contract: `nails` are ordered by index, the nails of
 // one hatching part come as a pair, `edges` are the candidate strings of the pattern between the
-// nails (hatching parts, lattice edges inside the shape, and for the triangulation the sides of the
-// outline cycles between two consecutive nails, the other triangulation edges come from the
-// Delaunay triangulation of the nails in the path module), and `dropped_lines` counts the hatching
-// parts shorter than the layout minimum distance that were left out. It is 0 for the other
-// patterns.
+// nails (hatching parts, lattice edges inside the shape, and for the triangulation and the Eulerian
+// path the sides of the outline cycles between two consecutive nails, the other triangulation edges
+// come from the Delaunay triangulation of the nails in the path module), and `dropped_lines` counts
+// the hatching parts shorter than the layout minimum distance that were left out. It is 0 for the
+// other patterns.
 struct MotifPlacement {
     MotifPlacement() : dropped_lines(0) {}
     std::vector<Nail> nails;
@@ -190,6 +199,9 @@ const char *refusal_text(RefusalCode code);
 //   polygonal_patterns: a lattice of squares, diamonds or honeycomb centred on the bounding box of
 //     all the outer rings. An edge is kept when both its ends and its middle lie inside the image
 //     (even-odd rule over all the rings) or on an outline (1 um). The nails are the ends of the kept edges.
+//   eulerian_path: the outline nails of the triangulation, at `spacing_um` along each outline cycle
+//     (every outer ring and every hole, every corner included), and no nail inside. Each side
+//     between two consecutive nails of a cycle is an edge.
 // Contract: pure and deterministic, the same input gives the same nails and edges in the same
 // order. The rules V2 (the motif value against `min_distance_um`) and V4 (nothing fits the shape)
 // are checked here. V1 (spool string diameter) and V3 (nail cap) need values this function does
@@ -234,7 +246,7 @@ struct MotifRequest {
     double string_diameter_mm; // the spool string diameter, greater than 0, at most 100 (V1)
     double nail_diameter_mm;   // the nail diameter, greater than 0, at most 100
     std::uint32_t
-        max_nails;   // the maximum number of nails (V3), from 1 to 100000, 0 when there is none
+        max_nails;   // the maximum number of nails (V3), from 5 to 100000, 0 when there is none
     bool photograph; // the image is a photograph: refused with not_solid_shapes
     // true (the default): run_motif drops a nail or a corner closer than min_distance_mm to the
     // outline. False: nothing is dropped for the outline, and the minimum distance holds between
@@ -281,8 +293,9 @@ bool run_motif(const MotifRequest &request, const SolidShape &image,
 // ---- Parsing of the motif members (data-model.md section 2) ----
 
 // Parses the text of a motif object, such as {"pattern":"hatching","hatching":{"step_mm":5}}, and
-// checks it: the pattern token (`unknown_token`), the closed member lists (a member of another
-// pattern or an unknown member gives `foreign_member`), the ranges (`parameter_out_of_range`), the
+// checks it: the pattern token (`unknown_token`), the closed member list (a member that is neither
+// `pattern` nor a pattern object gives `foreign_member`), every present pattern object (the one
+// named by `pattern` is the one the run uses), the ranges (`parameter_out_of_range`), the
 // number format (at most 3 decimals, else `too_many_decimals`) and the `shape` token
 // (`unknown_token`). An absent member takes its default and the result always holds every member
 // of its pattern. A length is converted from mm to integer micrometres by rounding to the nearest

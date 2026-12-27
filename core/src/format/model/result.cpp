@@ -106,6 +106,22 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
     std::sort(nails.begin(), nails.end());
     if (std::adjacent_find(nails.begin(), nails.end()) != nails.end())
         add_value_error(report, entry, kItemResult, r.id, "an added nail index appears twice");
+    if (r.bookmarks.size() > kMaxBookmarks)
+        add_value_error(report, entry, kItemResult, r.id,
+                        "bookmarks holds " + std::to_string(r.bookmarks.size()) +
+                            " steps, at most 256");
+    std::vector<std::uint64_t> steps;
+    steps.reserve(r.bookmarks.size());
+    for (std::size_t i = 0; i < r.bookmarks.size(); ++i) {
+        const std::uint64_t step = r.bookmarks[i].step;
+        if (step < 1 || step > r.steps)
+            add_value_error(report, entry, kItemResult, r.id,
+                            "bookmarks[].step must be from 1 to the steps of the result");
+        steps.push_back(step);
+    }
+    std::sort(steps.begin(), steps.end());
+    if (std::adjacent_find(steps.begin(), steps.end()) != steps.end())
+        add_value_error(report, entry, kItemResult, r.id, "a bookmark step appears twice");
 }
 
 } // namespace model

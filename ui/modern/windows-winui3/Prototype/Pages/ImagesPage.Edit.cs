@@ -260,7 +260,7 @@ public sealed partial class ImagesPage
         _resetNotice = null;
         _editingNew = false;
         _previewSource = null;
-        SetStageImage(null, null);
+        SetStageImage(null, null, null);
         _anchoredShown = null;
         DrawAnchoredPreview();
         EditorScroll.Visibility = Visibility.Collapsed;
@@ -308,7 +308,7 @@ public sealed partial class ImagesPage
         SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? widthProblem ?? string.Empty);
         SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacedFile == null ? string.Empty : "New image: " + _replacedFile);
-        SetTextOrCollapse(AnchoredSetNoteText, SetUsersNote(CurrentSetName(), users));
+        SetTextOrCollapse(AnchoredSetNoteText, NeedsSetNote() ?? SetUsersNote(CurrentSetName(), users));
 
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
@@ -332,7 +332,9 @@ public sealed partial class ImagesPage
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         CustomisationPanel.Visibility = VisibleIf(_tab == Tab.Customisation);
         AnchoredPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        ViewOptionsPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         WidthPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        ApplyViewOptions();
         Quietly(() => EditTabBar.SelectedItem = _tab switch
         {
             Tab.Customisation => TabCustomisation,
@@ -376,14 +378,25 @@ public sealed partial class ImagesPage
     }
 
     // The type decides which anchored fills are allowed: the fill list follows the type in the box, not the saved one. The type
-    // is stored when it is selected.
+    // is stored when it is selected. A refused change leaves the type the image holds.
     private async void EditType_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_quiet || _edited == null)
             return;
         ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), CurrentFill());
         ApplyEditorState();
-        await CommitAsync(StoreTypeAsync);
+        if (!await CommitAsync(StoreTypeAsync))
+            ShowStoredType();
+    }
+
+    // Shows the type the image holds after a refused change: the type box and the Fill list follow it again.
+    private void ShowStoredType()
+    {
+        if (_edited is not { } edited)
+            return;
+        Quietly(() => EditTypeBox.SelectedIndex = edited.Current.Type == TypeSolidShapes ? 0 : 1);
+        ShowAnchoredChoices(TypeToken(edited.Current.Type), CurrentFill());
+        ApplyEditorState();
     }
 
     // ---- replacing the image ----
@@ -575,8 +588,8 @@ public sealed partial class ImagesPage
 
     // ---- leaving the tab (IEditorTab, Navigation.cs) ----
 
-    // The tab is left with the editor open. The stores that wait are done first. A refused value, or a new image with no anchored
-    // choice, keeps the editor open with the reason. Otherwise the editor shows the image as the project holds it.
+    // The tab is left with the editor open. The stores that wait are done first. The name is checked (NameProblem), then the anchored
+    // choice (AnchoredProblem): a refusal keeps the editor open with its reason. Otherwise the editor shows the image as the project holds it.
     // Import adds an image without an editor, so this page has no element to add.
     public bool EditorOpen => _edited != null;
 
@@ -594,6 +607,26 @@ public sealed partial class ImagesPage
         }
         ReopenEditor(edited.Facts.Id);
         return true;
+    }
+
+    // Stores the typed values of the editor with the editor kept open: the width (its box takes the typed text first), the name, then the
+    // anchored set name. A name, a width or an anchored value not valid stops the command with its reason shown, the same refusal as
+    // TryLeaveEditorAsync. True when all are stored.
+    public async Task<bool> CommitPendingAsync()
+    {
+        if (_edited is not { } edited)
+            return true;
+        FieldGate.TakeTypedText(WidthCmBox);
+        string? problem = NameProblem(EditNameBox.Text) ?? WidthProblem(WidthCmBox.Value) ?? AnchoredProblem();
+        if (problem != null)
+        {
+            Notice.Error("Edit of \"" + edited.Facts.Name + "\"", problem, NothingChanged, "Correct the value, then save again.");
+            return false;
+        }
+        bool named = await CommitAsync(StoreNameAsync);
+        bool sized = await CommitAsync(StoreWidthAsync);
+        bool set = await CommitSetNameAsync();
+        return EditorLeave.CommitsStored(new[] { named, sized, set });
     }
 
     // The type and the mode the project keeps for the image. When compute.json has none (a project made elsewhere),
@@ -620,7 +653,7 @@ public sealed partial class ImagesPage
         {
             if (facts.Width <= 0 || facts.Height <= 0)
                 return SessionResult.Fail(Native.ErrInvalidItem, "The size of this image cannot be read.", NothingChanged);
-            string itemJson = ImageJson(facts.Name, colorMode, (int)facts.Width, (int)facts.Height);
+            string itemJson = ImageJson(facts.Name, colorMode, (int)facts.Width, (int)facts.Height, facts.WidthCm);
             return await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindImage, id, itemJson, confirm),
                 Native.KindImage, id, DependentsChange.Change, description);
@@ -628,7 +661,7 @@ public sealed partial class ImagesPage
 
         byte[] target = await Images.EncodePngAsync(image.Image);
         byte[] thumbnail = await Images.MakeStoredThumbnailPngAsync(image.Image);
-        string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height);
+        string json = ImageJson(facts.Name, colorMode, image.Image.Width, image.Image.Height, facts.WidthCm);
         // The thumbnail and the source are kept inside the edit, before the session tells the pages that it changed.
         return await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) =>

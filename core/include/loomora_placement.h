@@ -106,10 +106,10 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
    the motif is accepted, or {"status":"refused","code","reason"} when it is refused.
    When `gray` is given, the solid shapes are traced from the image raster (a pixel below 128 is solid,
    as the vector run traces them) and the motif is placed on the image as a whole: one bounding box over
-   all the shapes, one hatching family or lattice, and one triangulation. The nails are one list, and
-   dropped_lines, dropped_min_distance and refused_strings count over the whole image. An image with no
-   solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the
-   shape and its exclusions are the holes.
+   all the shapes, one hatching family or lattice, one triangulation or one Eulerian outline.
+   The nails are one list, and dropped_lines, dropped_min_distance and refused_strings count over the
+   whole image. An image with no solid shape is refused with "no_solid_shape". When `gray` is
+   NULL, the one outline of the input is the shape and its exclusions are the holes.
    The outline of the input is the support edge: a nail closer than min_distance_mm to it is not kept,
    and counts in dropped_min_distance. When the image fills the support, the nails on its outline are
    never kept.
