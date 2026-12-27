@@ -391,13 +391,15 @@ void check_compute_path(const Value &p, const std::string &path) {
     token_in(required(p, "resolution", path), join(path, "resolution"), kResolutions);
     token_in(required(p, "engine", path), join(path, "engine"), kEngines);
     token_in(required(p, "strategy", path), join(path, "strategy"), kStrategies);
-    // The object of the chosen pattern and of the chosen algorithm (ADR 0028, point 2).
+    // The object of the chosen pattern (ADR 0028, point 2).
     const std::string fill = str_of(*find(p, "fill_pattern"));
-    const std::string algorithm = str_of(*find(p, "algorithm"));
     choice_object(p, path, "hatching", fill == "hatching", "fill_pattern", fill, check_hatching);
     choice_object(p, path, "polygonal_patterns", fill == "polygonal_patterns", "fill_pattern", fill, check_polygonal);
-    choice_object(p, path, "least_squares", algorithm == "least_squares", "algorithm", algorithm, check_least_squares);
-    choice_object(p, path, "metaheuristic", algorithm == "metaheuristic", "algorithm", algorithm, check_metaheuristic);
+    // Both algorithm objects are kept whichever algorithm is chosen: each present one is checked.
+    if (const Value *o = find(p, "least_squares"))
+        check_least_squares(*o, join(path, "least_squares"));
+    if (const Value *o = find(p, "metaheuristic"))
+        check_metaheuristic(*o, join(path, "metaheuristic"));
     // pairing (spec 010, FR-021, D3): read by triangulation and polygonal_patterns only. Another pattern refuses it as a
     // member of another pattern. complete_compute_path supplies greedy_local when it is absent.
     if (const Value *pairing = find(p, "pairing")) {

@@ -1081,7 +1081,7 @@ TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_patter
     d.refuse(add_to_path(d.valid(), kPolygonal), "strings.1.compute.polygonal_patterns"); // fill_pattern none
 }
 
-TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is least_squares", "[jobs]") {
+TEST_CASE("jobs_validate: least_squares is checked when present, whichever algorithm", "[jobs]") {
     Doc d;
     const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
     struct Ls {
@@ -1099,13 +1099,12 @@ TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is lea
              "strings.1.compute.least_squares.non_negative");
     d.refuse(add_to_path(base, "\"least_squares\":{\"non_negative\":true}"),
              "strings.1.compute.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(d.valid(), Ls::make("1", "true")), "strings.1.compute.least_squares"); // greedy takes none
-    d.refuse(add_to_path(replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\""),
-                         Ls::make("1", "true")),
-             "strings.1.compute.least_squares");
+    // Greedy takes none, and the object is kept when present: it is checked the same way.
+    d.accept(add_to_path(d.valid(), Ls::make("1", "true")));
+    d.refuse(add_to_path(d.valid(), Ls::make("-1", "true")), "strings.1.compute.least_squares.regularisation_lambda");
 }
 
-TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is metaheuristic", "[jobs]") {
+TEST_CASE("jobs_validate: metaheuristic is checked when present, whichever algorithm", "[jobs]") {
     Doc d;
     const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\"");
     struct Mh {
@@ -1121,7 +1120,23 @@ TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is met
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1000001")), "strings.1.compute.metaheuristic.iterations");
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1.5")), "strings.1.compute.metaheuristic.iterations");
     d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "strings.1.compute.metaheuristic.iterations");
-    d.refuse(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")), "strings.1.compute.metaheuristic");
+    // Greedy takes none, and the object is kept when present: it is checked the same way.
+    d.accept(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")));
+    d.refuse(add_to_path(d.valid(), Mh::make("\"tabu\"", "10")), "strings.1.compute.metaheuristic.variant");
+}
+
+TEST_CASE("jobs_validate: both algorithm objects are kept when one algorithm is chosen", "[jobs]") {
+    Doc d;
+    const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
+    const std::string both = add_to_path(add_to_path(base, kLeastSquares), kMetaheuristic);
+    const Validated v = validate(d.e, both);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find(kLeastSquares) != std::string::npos);
+    CHECK(v.json.find(kMetaheuristic) != std::string::npos);
+    // The object that is not chosen is checked too: an iteration count of 0 is refused.
+    d.refuse(add_to_path(base, "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":0}"),
+             "strings.1.compute.metaheuristic.iterations");
 }
 
 TEST_CASE("jobs_validate: seed and compare_strategies", "[jobs]") {
