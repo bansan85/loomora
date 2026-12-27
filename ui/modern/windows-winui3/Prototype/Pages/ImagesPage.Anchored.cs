@@ -302,6 +302,8 @@ public sealed partial class ImagesPage
             MaxNailsBox.Value = rules?.Fill.Count ?? MaxNailsDefault;
             DiameterBox.Value = rules?.NailDiameterMm ?? DefaultDiameterMm;
             MinDistanceBox.Value = rules?.MinDistanceMm ?? DefaultMinDistanceMm;
+            // The minimums first: a step box keeps its value within the minimum it holds, which an earlier image may have set.
+            ShowStepMinimums(CurrentFill());
             GridSpacingBox.Value = rules?.Fill.GridSpacingMm ?? DefaultGridSpacingMm;
             MotifStepBox.Value = MotifStepOf(rules?.Fill.Motif) ?? DefaultMotifStepMm;
             DensityRadio.SelectedIndex = rules?.Fill.DensityMethod switch
