@@ -376,13 +376,22 @@ internal static class ImagesPageSelfTest
                "the Density controls must keep the seed and the count of the fill");
     }
 
-    // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).
+    // The maximum number of nails is required, a whole number from 5 to 100,000, with 500 by default (spec FR-015). A decimal is
+    // refused with its reason, as on Fixed nails of Supports.
     private static void CheckMaxNails(List<string> failures)
     {
-        Expect(failures, ImagesPage.MaxNailsHint == "Required, 5 to 100,000, default 500",
-               "the maximum number of nails must read Required, 5 to 100,000, default 500");
+        Expect(failures, ImagesPage.MaxNailsHint == "Required, whole number from 5 to 100,000, default 500",
+               "the maximum number of nails must read Required, whole number from 5 to 100,000, default 500");
         Expect(failures, ImagesPage.MaxNailsMinimum == 5 && ImagesPage.MaxNailsMaximum == 100000 && ImagesPage.MaxNailsDefault == 500,
                "the maximum number of nails must range from 5 to 100,000 with 500 by default");
+        Expect(failures, ImagesPage.MaxNailsRule.Problem(5) == null && ImagesPage.MaxNailsRule.Problem(500) == null
+                         && ImagesPage.MaxNailsRule.Problem(100000) == null,
+               "a whole maximum number of nails from 5 to 100,000 must be stored");
+        Expect(failures,
+               ImagesPage.MaxNailsRule.Problem(12.5) is { } reason && reason.Contains("whole number", StringComparison.Ordinal),
+               "a decimal maximum number of nails must be refused with its reason");
+        Expect(failures, ImagesPage.MaxNailsRule.Problem(4) != null && ImagesPage.MaxNailsRule.Problem(100001) != null,
+               "a maximum number of nails outside 5 to 100,000 must be refused");
     }
 
     // Reset all edits returns the rotation, the mirrors, the tones and the filters to their defaults, and leaves the other

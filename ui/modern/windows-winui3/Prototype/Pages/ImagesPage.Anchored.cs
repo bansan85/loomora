@@ -32,7 +32,11 @@ public sealed partial class ImagesPage
     internal const int MaxNailsMinimum = 5;
     internal const int MaxNailsMaximum = 100000;
     internal const int MaxNailsDefault = 500;
-    internal const string MaxNailsHint = "Required, 5 to 100,000, default 500";
+    internal const string MaxNailsHint = "Required, whole number from 5 to 100,000, default 500";
+
+    // The maximum number of nails is a whole number in its range: a decimal is refused (AnchoredProblem), and its spin step is 1.
+    internal static readonly FieldRule MaxNailsRule = new FieldRule("Maximum number of nails", MaxNailsMinimum, MaxNailsMaximum,
+        Whole: true);
 
     // The defaults of the options of a picked fill (spec 012 FR-020, the values of the Nailing area tab).
     private const string DensityBlue = "blue_noise";
@@ -380,13 +384,14 @@ public sealed partial class ImagesPage
         return null;
     }
 
-    // The rules the controls hold. The members the controls do not show come from `basis`.
+    // The rules the controls hold. The members the controls do not show come from `basis`. The maximum number of nails is read as
+    // a whole number: AnchoredProblem refuses any other value before the rules are read.
     private AnchoredRules ReadRules(AnchoredRules basis)
     {
         string fill = basis.Fill.Placement;
         ComputeNailsParams parameters = basis.Fill with
         {
-            Count = Whole(MaxNailsBox),
+            Count = (int)MaxNailsBox.Value,
             GridSpacingMm = GridSpacingBox.Value,
             Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
         };
@@ -417,9 +422,6 @@ public sealed partial class ImagesPage
     // are kept, the black and white threshold among them.
     internal static ComputeNailsParams WithEdge(ComputeNailsParams fill, string detector, double low, double high) =>
         fill with { Detector = detector, LowThreshold = WholeOf(low), HighThreshold = WholeOf(high) };
-
-    // A whole number of a number box (the core refuses the values out of its range).
-    private static int Whole(NumberBox box) => WholeOf(box.Value);
 
     // A number rounded to a whole number, clamped to the int range.
     private static int WholeOf(double value) => (int)Math.Round(Math.Clamp(value, int.MinValue, int.MaxValue));
@@ -452,7 +454,8 @@ public sealed partial class ImagesPage
         new[] { MaxNailsBox.Value, DiameterBox.Value, MinDistanceBox.Value }.Concat(OptionNumbers(fill))
             .All(value => !double.IsNaN(value));
 
-    // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen.
+    // The reason the anchored rules cannot be stored, or null. The number boxes count only while a fill is chosen. A maximum number of
+    // nails that is not a whole number in its range is refused with its reason, as on Fixed nails (SupportsPage.FixedProblem).
     private string? AnchoredProblem()
     {
         string? fill = CurrentFill();
@@ -460,6 +463,8 @@ public sealed partial class ImagesPage
             return null;
         if (!NumbersFilled(fill))
             return NumbersNeeded;
+        if (MaxNailsRule.Problem(MaxNailsBox.Value) is string countProblem)
+            return countProblem;
         return fill switch
         {
             JobsEntry.PlacementEdge => EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value),
