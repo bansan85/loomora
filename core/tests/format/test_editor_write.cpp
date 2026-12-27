@@ -17,6 +17,7 @@
 #include "../../src/c_api_project_editor_handle.hpp"
 #include "../../src/c_api_project_handles.hpp"
 #include "../basic_project.hpp"
+#include "../multi_project.hpp"
 #include "format/codec/nails_codec.hpp"
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/memory_io.hpp"
@@ -699,6 +700,20 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     double cm = 0;
     REQUIRE(width_cm_of(item_json(r.project(), LOOMORA_KIND_IMAGE, image), cm));
     CHECK(cm == 7.0);
+}
+
+TEST_CASE("a frame colour is saved in the case it was typed", "[format][editor][frame]") {
+    for (const char *colour : {"#1A2B3C", "#1a2b3c"}) {
+        INFO("colour " << colour);
+        loomora_editor *e = nullptr;
+        REQUIRE(basic_project::create(&e) == 0);
+        uint32_t frame = 0;
+        REQUIRE(loomora_editor_add_frame(e, multi_project::rect_json("Frame", 500, 500, colour).c_str(), &frame) == 0);
+        const Reopened r(e);
+        loomora_editor_close(e);
+        const std::string text = item_json(r.project(), LOOMORA_KIND_FRAME, frame);
+        CHECK(text.find(std::string("\"background\":\"") + colour + "\"") != std::string::npos);
+    }
 }
 
 TEST_CASE("the max nails and shape of a layout are saved, and a layout update keeps its nails",
