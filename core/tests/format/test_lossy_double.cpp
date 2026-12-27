@@ -205,14 +205,15 @@ bool within(const std::string &field, const std::string &prefix) {
 // fill pattern, the algorithm and the optional result name, which the typical project does not
 // hold): the edge, mesh and motif objects of an anchored set in "anchored-edge-typical",
 // "anchored-mesh-typical" and "anchored-motif", the polygonal patterns in "jobs-polygon-squares",
-// the metaheuristic in "jobs-hatching-max", the result name in "max". The density object and every
-// other field (the outline included) are in the typical "matrix".
+// the metaheuristic in "jobs-hatching-max", the result name in "max". The String of an anchored set
+// (strings.<id>.anchored, which replaces the layout) is in "anchored-mesh-typical". The density object
+// and every other field (the outline included) are in the typical "matrix".
 std::string project_of(const std::string &field) {
     if (within(field, "jobs.anchored.*.edge"))
         return "anchored-edge-typical";
     if (within(field, "jobs.anchored.*.motif"))
         return "anchored-motif";
-    if (within(field, "jobs.anchored.*.mesh"))
+    if (within(field, "jobs.anchored.*.mesh") || field == "jobs.strings.*.anchored")
         return "anchored-mesh-typical";
     if (within(field, "jobs.strings.*.compute.polygonal_patterns"))
         return "jobs-polygon-squares";
