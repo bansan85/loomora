@@ -372,7 +372,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 |---------|----|------|-----------------|
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
 | ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
-| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Disabled and empty when the support has none |
+| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Enabled and empty when the support has none, with the reason as placeholder and help text. Disabled while the chosen image has anchored nails, with the reason as placeholder and help text |
 | ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, under the title "Anchored nails". Shown only when the image has sets. Disabled while the support has fixed nail sets, with the reason as help text |
 | ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
