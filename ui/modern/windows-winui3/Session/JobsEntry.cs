@@ -685,9 +685,13 @@ internal static class JobsEntry
     // The parameters of the placement check and run as JSON (contracts/c-api-placement.md, Check): the fill, the frame, the layout and
     // the computed name, the image left out when there is no image, and the minimum distance and the nail diameter of the layout
     // (data-model.md, sections 1 and 2). A motif is sent as the motif request (method "motif"). With an image, its type
-    // ("solid_shapes" or "photograph") is sent too: the core requires it for edge and for the contours of a mesh.
+    // ("solid_shapes" or "photograph") is sent too: the core requires it for edge and for the contours of a mesh. The member
+    // support_edge_rule is written only when supportEdgeRule is false (the core's default is true, the member absent). False turns
+    // off the minimum distance to the outline, for an outline that is no support, such as the frame of the anchored nails preview.
+    // The nails keep the minimum distance between nails and still lie in the outline.
     internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasImage,
-                                         (double X, double Y)? layoutOffset = null, string? imageType = null)
+                                         (double X, double Y)? layoutOffset = null, string? imageType = null,
+                                         bool supportEdgeRule = true)
     {
         JsonObject json = FillObject(parameters);
         json["frame"] = parameters.Frame;
@@ -713,6 +717,9 @@ internal static class JobsEntry
         // shifts the support by it (layout_offset). Without it the core uses the stored offset of the layout.
         if (layoutOffset is { } offset)
             json["layout_offset"] = new JsonObject { ["x_mm"] = offset.X, ["y_mm"] = offset.Y };
+        // Written only when false: the core applies its support edge rule when the member is absent.
+        if (!supportEdgeRule)
+            json["support_edge_rule"] = false;
         return json.ToJsonString();
     }
 

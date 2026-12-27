@@ -215,6 +215,7 @@ internal sealed class Settings
             ImagesPageSelfTest.Run(failures);
             StringsSelfTest.Run(failures);
             FixedNailsSelfTest.Run(failures);
+            PlacementJsonSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
         }

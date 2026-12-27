@@ -8,7 +8,6 @@
 // the run receives and place its box on the stage. The run and the drawing are not pure.
 using System;
 using System.Collections.Generic;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -191,10 +190,8 @@ public sealed partial class ImagesPage
     {
         ComputeNailsParams parameters = rules.Fill with { Image = image, Frame = 0, Layout = 0 };
         var layout = new LayoutParams(rules.MinDistanceMm, rules.NailDiameterMm, Stored: true, MaxNails: parameters.Count);
-        var request = (JsonObject)JsonNode.Parse(JobsEntry.PlacementJson(parameters, layout, hasImage: true, layoutOffset: (0.0, 0.0),
-                                                                          imageType: type))!;
-        request["support_edge_rule"] = false;
-        string json = request.ToJsonString();
+        string json = JobsEntry.PlacementJson(parameters, layout, hasImage: true, layoutOffset: (0.0, 0.0), imageType: type,
+                                              supportEdgeRule: false);
         double halfWidth = widthMm / 2;
         double halfHeight = heightMm / 2;
         double[] outline = { -halfWidth, -halfHeight, halfWidth, -halfHeight, halfWidth, halfHeight, -halfWidth, halfHeight };
