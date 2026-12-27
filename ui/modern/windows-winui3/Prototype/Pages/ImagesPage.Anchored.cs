@@ -721,16 +721,22 @@ public sealed partial class ImagesPage
         return true;
     }
 
-    // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed.
-    private async Task<bool> RemoveSetAsync(uint set, string name)
+    // Removes a set through the dependents dialog, which lists the Strings it removes and asks first. True when removed. The last set of
+    // a Solid shape image is kept, as the image needs one (ImageSetRules): the refusal is shown before the dialog opens.
+    private async Task<bool> RemoveSetAsync(EditedImage edited, uint set, string name)
     {
+        string operation = "Removal of the anchored nail set \"" + name + "\"";
+        if (ImageSetRules.RemovalProblem(TypeToken(edited.Current.Type), _sets.Count) is { } problem)
+        {
+            Notice.Error(operation, problem, ImageSetRules.LastSetUnchanged, ImageSetRules.LastSetNextStep);
+            return false;
+        }
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindAnchored, set, confirm),
             Native.KindAnchored, set, DependentsChange.Remove, "Removing the anchored nail set \"" + name + "\"");
         if (removed.Cancelled)
             return false;
-        return removed.Succeeded
-            || Refused(removed, null, "Removal of the anchored nail set \"" + name + "\"", removed.Unchanged, "Try again.");
+        return removed.Succeeded || Refused(removed, null, operation, removed.Unchanged, "Try again.");
     }
 
     // ---- events ----
@@ -774,7 +780,7 @@ public sealed partial class ImagesPage
         await FlushStoresAsync();
         if (_edited == null || ChosenSet() is not { } set)
             return;
-        if (await CommitAsync(_ => RemoveSetAsync(set.Id, set.Name)))
+        if (await CommitAsync(edited => RemoveSetAsync(edited, set.Id, set.Name)))
             ShowAnchoredSetLayout();
     }
 
