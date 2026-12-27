@@ -153,6 +153,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportStage.Readout = StageReadout.SupportSize;
         SupportStage.ReadOnly = true;
         SupportStage.LayoutMode = true;
+        // The stage starts with the state of its check box. JobStage keeps its default off, as the String page uses it.
+        SupportStage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
         SupportStage.LayoutOffsetCommitted += FixedStage_LayoutOffsetCommitted;
         SupportStage.NailingAreaResized += FixedStage_NailingAreaResized;
     }

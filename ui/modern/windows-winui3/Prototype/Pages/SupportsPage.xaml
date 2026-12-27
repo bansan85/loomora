@@ -284,7 +284,7 @@
                                       Click="ViewOptionBox_Click"
                                       AutomationProperties.Name="Show nails"
                                       AutomationProperties.AutomationId="supports.fixed-show-nails-check" />
-                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="False"
+                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="True"
                                       Click="EnlargeNailsBox_Click"
                                       AutomationProperties.Name="Enlarge nails"
                                       AutomationProperties.AutomationId="supports.fixed-enlarge-nails-check" />
