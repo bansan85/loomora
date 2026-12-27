@@ -9,7 +9,8 @@
 // 0033 (the anchored rules of an image, the threshold rule for both detectors, the minimum distance). Then the
 // cases of spec 014 (Strings in compute.json, image geometry, the anchored rules and the nail sources), then the
 // cases of spec 010 (the pairing member of the compute, and a layout motif seen by a vector request, T009).
-// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names).
+// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names), and the
+// anchored set that each solid shape image needs.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -2297,4 +2298,106 @@ TEST_CASE("anchored sets: a set that names no set item is pruned with a warning,
     const std::string sources = nail_sources_of(d.e, text);
     CHECK(sources.find("{\"id\":1,") != std::string::npos);
     CHECK(sources.find("\"id\":5") == std::string::npos);
+}
+
+namespace {
+
+// An image of 64 x 64 px added to `e` with no anchored set. Returns its id.
+std::uint32_t add_plain_image(loomora_editor *e) {
+    const Bytes source = basic_project::make_png(64, 64, 30);
+    const Bytes thumb = basic_project::make_png(8, 8, 10);
+    const std::string json = "{\"name\":\"Plain\",\"color_mode\":\"gray\",\"shape\":\"square\","
+                             "\"width_px\":64,\"height_px\":64}";
+    std::uint32_t id = 0;
+    REQUIRE(loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &source[0],
+                                     source.size(), &thumb[0], thumb.size(), &id) == 0);
+    return id;
+}
+
+// compute.json with the image `image` of the type `type` only (the adjustments and the geometry of
+// kImageAdjustments, with the type replaced). `members` are more top-level members, each with its
+// leading comma.
+std::string typed_image_doc(std::uint32_t image, const char *type, const std::string &members = std::string()) {
+    const std::string adjustments = replaced(kImageAdjustments, "\"type\":\"photograph\"",
+                                             std::string("\"type\":\"") + type + "\"");
+    return "{\"version\":1,\"images\":{\"" + std::to_string(image) + "\":{" + adjustments + "," +
+           kImageGeometry + "}}" + members + "}";
+}
+
+// The text that loomora_jobs_set_image_type gives for the image `image` of `text`, set to `type`.
+std::string set_type_text(const std::string &text, std::uint32_t image, const char *type) {
+    const int64_t n = loomora_jobs_set_image_type(text.c_str(), image, type, nullptr, 0, nullptr);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_set_image_type(text.c_str(), image, type,
+                                        reinterpret_cast<std::uint8_t *>(&out[0]), out.size(),
+                                        nullptr) == n);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("image: a solid shape image with no anchored set is refused on validate",
+          "[anchored][image]") {
+    StrDoc d;
+    const std::uint32_t plain = add_plain_image(d.e);
+    const std::string id = std::to_string(plain);
+    const Validated v = validate(d.e, typed_image_doc(plain, "solid_shapes"));
+    CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(v.mentions("image.solid_needs_anchored"));
+    CHECK(v.mentions("images." + id + ".adjustments.type: image " + id +
+                     " is a solid shape image, which needs an anchored nail set"));
+}
+
+TEST_CASE("image: a solid shape image with an anchored set and a photograph with none are accepted",
+          "[anchored][image]") {
+    StrDoc d;
+    // The image `big` holds set 1 of StrDoc: the set needs no entry of compute.json.
+    d.accept(typed_image_doc(d.big, "solid_shapes"));
+    d.accept(typed_image_doc(add_plain_image(d.e), "photograph"));
+}
+
+TEST_CASE("image: changing an image to solid shapes with no anchored set is refused on validate",
+          "[anchored][image]") {
+    StrDoc d;
+    const std::uint32_t plain = add_plain_image(d.e);
+    const std::string photograph = typed_image_doc(plain, "photograph");
+    d.accept(photograph);
+    // The caller validates the text of loomora_jobs_set_image_type before it stores it.
+    d.refuse_with_code(set_type_text(photograph, plain, "solid_shapes"),
+                       "image.solid_needs_anchored");
+}
+
+TEST_CASE("anchored: removing the last anchored set of a solid shape image is refused",
+          "[anchored][image]") {
+    StrDoc d;
+    // The editor holds next_anchored_id 2 after StrDoc adds set 1, and set_compute never lowers it.
+    REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":2").c_str()) == 0);
+    loomora_report *report = nullptr;
+    CHECK(loomora_editor_remove_item_report(d.e, LOOMORA_KIND_ANCHORED, 1, 1, &report) ==
+          LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(report != nullptr);
+    REQUIRE(loomora_report_count(report) == 1);
+    CHECK(report_text(report, 0, 1) == "image.solid_needs_anchored");
+    CHECK(report_text(report, 0, 3)
+              .find("image " + d.image() +
+                    " is a solid shape image, which needs an anchored nail set") !=
+          std::string::npos);
+    loomora_report_free(report);
+    // Nothing changed: the set is still in the project.
+    const Opened s(save_memory(d.e));
+    CHECK(s.ids(LOOMORA_KIND_ANCHORED) == std::vector<std::uint32_t>(1, 1));
+}
+
+TEST_CASE("anchored: removing one of two anchored sets of a solid shape image is accepted",
+          "[anchored][image]") {
+    StrDoc d;
+    // The identifier of the second set is the next_anchored_id that StrDoc stored: 2.
+    std::uint32_t second = 0;
+    REQUIRE(loomora_editor_add_anchored(d.e, d.big, "{\"name\":\"Second\"}", &second) == 0);
+    REQUIRE(second == 2);
+    REQUIRE(set_compute(d.e, typed_image_doc(d.big, "solid_shapes", ",\"next_anchored_id\":3").c_str()) == 0);
+    CHECK(loomora_editor_remove_item(d.e, LOOMORA_KIND_ANCHORED, 1, 0) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(s.ids(LOOMORA_KIND_ANCHORED) == std::vector<std::uint32_t>(1, 2));
 }

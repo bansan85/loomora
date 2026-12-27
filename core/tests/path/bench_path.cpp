@@ -141,7 +141,14 @@ int bench_vector(const std::string &path) {
         std::fprintf(stderr, "bench_path vector: the reference project could not be built\n");
         return 1;
     }
-    // The image is solid shapes: the compute.json of the reference project says photograph.
+    // A solid shape image needs an anchored set (ADR 0048), which the reference project lacks.
+    std::uint32_t set = 0;
+    if (loomora_editor_add_anchored(editor, ids.image, "{\"name\":\"Edge\"}", &set) != 0) {
+        std::fprintf(stderr, "bench_path vector: the anchored set could not be added\n");
+        loomora_editor_close(editor);
+        return 1;
+    }
+    // The compute.json of the reference project says photograph: it becomes solid shapes.
     std::string compute = fx::compute_json(ids);
     const std::string photograph = "\"type\":\"photograph\"";
     compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
