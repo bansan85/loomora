@@ -259,12 +259,17 @@ TEST_CASE("path request: the refusals of a vector request carry their code", "[p
     }
 }
 
-TEST_CASE("test_eulerian_path_member_is_checked_as_a_motif", "[path][vector]") {
-    // The object of eulerian_path holds spacing_mm alone, checked by the rules of the motif.
-    accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5}"));
-    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":0.5}", "parameter_out_of_range");
-    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5.0001}", "too_many_decimals");
-    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"colour\":1}", "foreign_member");
+TEST_CASE("test_eulerian_path_member_is_refused", "[path][vector]") {
+    // compute.json declares no object for eulerian_path, so the member is refused whatever it
+    // holds.
+    const std::string member =
+        vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5}",
+                       "foreign_member");
+    CHECK(member.find("eulerian_path is not a member of the request") != std::string::npos);
+    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{}", "foreign_member");
+    vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":0.5}",
+                   "foreign_member");
+    accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\""));
 }
 
 TEST_CASE("path request: algorithms other than greedy are refused", "[path]") {
