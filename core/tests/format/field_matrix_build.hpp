@@ -302,9 +302,10 @@ class Builder {
         if (doc.HasMember("target"))
             target = spec(doc["target"]["entry"].GetString()).bytes;
         const Bytes thumb = spec(doc["thumbnail"]["entry"].GetString()).bytes;
-        std::string json = std::string("{\"name\":") + dump(doc["name"]) + ",\"color_mode\":" + dump(doc["color_mode"]) +
-                           ",\"shape\":" + dump(doc["shape"]) + ",\"width_px\":" + dump(doc["width_px"]) +
-                           ",\"height_px\":" + dump(doc["height_px"]);
+        std::string json =
+            std::string("{\"name\":") + dump(doc["name"]) +
+            ",\"color_mode\":" + dump(doc["color_mode"]) + ",\"shape\":" + dump(doc["shape"]) +
+            ",\"width_px\":" + dump(doc["width_px"]) + ",\"height_px\":" + dump(doc["height_px"]);
         if (doc.HasMember("width_cm"))
             json += ",\"width_cm\":" + dump(doc["width_cm"]);
         json += "}";
@@ -363,12 +364,14 @@ class Builder {
                                           thumb.size(), settings.empty() ? nullptr : settings.c_str(), &id) == 0);
         ids_.kind[LOOMORA_KIND_RESULT][matrix_id] = id;
         if (doc.HasMember("bookmarks"))
-            REQUIRE(loomora_editor_set_result_bookmarks(e_, id, dump(doc["bookmarks"]).c_str()) == 0);
+            REQUIRE(loomora_editor_set_result_bookmarks(e_, id, dump(doc["bookmarks"]).c_str()) ==
+                    0);
         return id;
     }
 
   private:
-    // The export settings of the manifest, after the results: `checked` names their identifiers in the project.
+    // The export settings of the manifest, after the results: `checked` names their identifiers in
+    // the project.
     void set_export() {
         if (!manifest_->HasMember("export"))
             return;

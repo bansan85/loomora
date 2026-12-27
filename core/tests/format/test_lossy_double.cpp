@@ -206,8 +206,8 @@ bool within(const std::string &field, const std::string &prefix) {
 // hold): the edge, mesh and motif objects of an anchored set in "anchored-edge-typical",
 // "anchored-mesh-typical" and "anchored-motif", the polygonal patterns in "jobs-polygon-squares",
 // the metaheuristic in "jobs-hatching-max", the result name in "max". The String of an anchored set
-// (strings.<id>.anchored, which replaces the layout) is in "anchored-mesh-typical". The density object
-// and every other field (the outline included) are in the typical "matrix".
+// (strings.<id>.anchored, which replaces the layout) is in "anchored-mesh-typical". The density
+// object and every other field (the outline included) are in the typical "matrix".
 std::string project_of(const std::string &field) {
     if (within(field, "jobs.anchored.*.edge"))
         return "anchored-edge-typical";

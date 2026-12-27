@@ -333,7 +333,8 @@ inline void map_entry_member(Value &obj, const char *key, const IdMaps &ids, Doc
     }
 }
 
-// The checked results of the export settings `settings` (manifest.json "export") with the identifiers `ids`.
+// The checked results of the export settings `settings` (manifest.json "export") with the
+// identifiers `ids`.
 inline void map_checked_results(Value &settings, const IdMaps &ids) {
     if (!settings.HasMember("transfer"))
         return;
