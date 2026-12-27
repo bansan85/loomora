@@ -61,6 +61,55 @@ internal static class ImagesPageSelfTest
         CheckNailsGroupLast(failures);
         CheckEditOffReason(failures);
         CheckWarningRow(failures);
+        CheckViewOptions(failures);
+    }
+
+    // The view options under the stage: Show image area, Show nails and Enlarge nails are check boxes under the stage, above the width
+    // block. They are checked by default, and the stage starts with every option on. They are hidden until the Anchored nails sub-tab
+    // is shown, and they are not stored.
+    private static void CheckViewOptions(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("ShowImageAreaBox") is not Microsoft.UI.Xaml.Controls.CheckBox area
+            || page.FindName("ShowNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox nails
+            || page.FindName("EnlargeNailsBox") is not Microsoft.UI.Xaml.Controls.CheckBox enlarge
+            || page.FindName("ViewOptionsPanel") is not Microsoft.UI.Xaml.Controls.StackPanel panel
+            || page.FindName("PreviewStage") is not ImageStage stage)
+        {
+            failures.Add("images page, the Show image area, Show nails and Enlarge nails check boxes, their panel and the stage must exist");
+            return;
+        }
+        Expect(failures, area.IsChecked == true && nails.IsChecked == true && enlarge.IsChecked == true,
+               "the Show image area, Show nails and Enlarge nails check boxes must be checked by default");
+        Expect(failures, stage.ShowArea && stage.ShowNails && stage.EnlargeNails,
+               "the stage must start with every view option on, as its check boxes show");
+        Expect(failures, panel.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+               "the view options must be hidden until the Anchored nails sub-tab is shown");
+        Expect(failures, (string?)area.Content == "Show image area"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show image area"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(area) == "images.anchored-show-area-check",
+               "the Show image area check box must be labelled and named Show image area, with the id images.anchored-show-area-check");
+        Expect(failures, (string?)nails.Content == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(nails) == "images.anchored-show-nails-check",
+               "the Show nails check box must be labelled and named Show nails, with the id images.anchored-show-nails-check");
+        Expect(failures, (string?)enlarge.Content == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(enlarge) == "images.anchored-enlarge-nails-check",
+               "the Enlarge nails check box must be labelled and named Enlarge nails, with the id images.anchored-enlarge-nails-check");
+        if (page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border host
+            || page.FindName("WidthPanel") is not Microsoft.UI.Xaml.Controls.StackPanel width
+            || host.Parent is not Microsoft.UI.Xaml.Controls.Panel column)
+        {
+            failures.Add("images page, the stage, the width block and the column of the stage must exist on the page");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = column.Children.ToList();
+        int stageIndex = children.IndexOf(host);
+        int viewIndex = children.IndexOf(panel);
+        int widthIndex = children.IndexOf(width);
+        Expect(failures, stageIndex >= 0 && stageIndex < viewIndex && viewIndex < widthIndex,
+               "the view options must sit under the stage and above the width block, in the same left column");
     }
 
     // A row shows its warning button only while its image has an issue. The button is named after the image, and its id is in the
@@ -151,12 +200,20 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImageStage.BaseScale(0, 0) == 2.8,
                "without a frame the base scale must use the default side of 100 mm");
 
-        Expect(failures, ImageStage.DotRadiusMm(4, 2) == 2,
-               "a nail of 4 mm at 2 px per mm must keep its real radius of 2 mm");
-        Expect(failures, ImageStage.DotRadiusMm(0.2, 10) == 0.1,
-               "a nail of 0.2 mm at 10 px per mm must keep its real radius of 0.1 mm");
-        Expect(failures, ImageStage.DotRadiusMm(0.2, 1) == 0.5,
-               "a nail under a pixel on the stage must keep a radius of 0.5 px, which is 0.5 mm at 1 px per mm");
+        var nailStage = new ImageStage();
+        Expect(failures, nailStage.DrawnRadiusMm(4, 2) == 2,
+               "with Enlarge nails, a nail of 4 mm at 2 px per mm must keep its real radius of 2 mm, as it is over 5 px across");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 10) == 0.25,
+               "with Enlarge nails, a nail of 0.2 mm at 10 px per mm must be drawn 5 px across, a radius of 0.25 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 1) == 2.5,
+               "with Enlarge nails, a nail at 1 px per mm must be drawn 5 px across, a radius of 2.5 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 4) * 4 == 2.5,
+               "with Enlarge nails, a nail at 4 px per mm must still be 5 px across, whatever the zoom");
+        nailStage.EnlargeNails = false;
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 10) == 0.1,
+               "with Enlarge nails cleared, a nail of 0.2 mm at 10 px per mm must keep its real radius of 0.1 mm");
+        Expect(failures, nailStage.DrawnRadiusMm(0.2, 1) == 0.1,
+               "with Enlarge nails cleared, a nail under a pixel must keep its real radius, even below a pixel");
 
         var pixels = new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 };
         PlacementGray pair = ImagesPage.PlacementGrayOf(new RgbaImage(pixels, 2, 1), 4096);

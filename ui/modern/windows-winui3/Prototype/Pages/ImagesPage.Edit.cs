@@ -332,7 +332,9 @@ public sealed partial class ImagesPage
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         CustomisationPanel.Visibility = VisibleIf(_tab == Tab.Customisation);
         AnchoredPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        ViewOptionsPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         WidthPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        ApplyViewOptions();
         Quietly(() => EditTabBar.SelectedItem = _tab switch
         {
             Tab.Customisation => TabCustomisation,

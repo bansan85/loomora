@@ -204,4 +204,17 @@ public sealed partial class ImagesPage
             _anchoredShown is { Refused: true } ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush"];
         PreviewStage.SetNails(onTab && _anchoredShown is { } shown ? shown.Nails : Array.Empty<Native.LoomoraNail>());
     }
+
+    // A check box under the stage changes the stage. Nothing is stored, and the set and its fields do not change.
+    private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => ApplyViewOptions();
+
+    // The view options act on the Anchored nails sub-tab only, as their check boxes show. On the other sub-tabs the stage shows the
+    // image area and the nails with every option on.
+    private void ApplyViewOptions()
+    {
+        bool onTab = _tab == Tab.Anchored;
+        PreviewStage.ShowArea = !onTab || ShowImageAreaBox.IsChecked == true;
+        PreviewStage.ShowNails = !onTab || ShowNailsBox.IsChecked == true;
+        PreviewStage.EnlargeNails = !onTab || EnlargeNailsBox.IsChecked == true;
+    }
 }

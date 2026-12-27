@@ -142,6 +142,23 @@
                             </Grid>
                         </Border>
 
+                        <!-- The view options of the stage, under it on the Anchored nails sub-tab (ShowSubTab): check boxes that show or hide
+                             the image area and the nails, and that draw the nails at least 5 px across. They are not stored. -->
+                        <StackPanel x:Name="ViewOptionsPanel" Orientation="Horizontal" Spacing="24" Visibility="Collapsed">
+                            <CheckBox x:Name="ShowImageAreaBox" Content="Show image area" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Show image area"
+                                      AutomationProperties.AutomationId="images.anchored-show-area-check" />
+                            <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Show nails"
+                                      AutomationProperties.AutomationId="images.anchored-show-nails-check" />
+                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="True"
+                                      Click="ViewOptionBox_Click"
+                                      AutomationProperties.Name="Enlarge nails"
+                                      AutomationProperties.AutomationId="images.anchored-enlarge-nails-check" />
+                        </StackPanel>
+
                         <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this
                              width. It sits under the stage, on the Anchored nails sub-tab (ShowSubTab). -->
                         <StackPanel x:Name="WidthPanel" Spacing="4" Visibility="Collapsed">

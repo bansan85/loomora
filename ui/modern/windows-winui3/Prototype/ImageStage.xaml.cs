@@ -20,9 +20,6 @@ internal sealed partial class ImageStage : UserControl
     // The side of the frame when none is shown, in mm: the default width of an image (10 cm).
     private const double DefaultFrameMm = 100;
 
-    // The smallest radius of a nail's dot on the stage, in px: a nail thinner than a pixel stays visible.
-    private const double MinDotRadiusPx = 0.5;
-
     private readonly MmRulers _rulers;
     private readonly StageView _view = new StageView();
     private readonly PendingWheelZoom _pendingWheel = new PendingWheelZoom();
@@ -31,6 +28,11 @@ internal sealed partial class ImageStage : UserControl
     // The frame of the image in mm (zero while none is shown), and the anchored nails in mm from the centre of the frame.
     private (double Width, double Height) _frameMm;
     private IReadOnlyList<Native.LoomoraNail> _nails = Array.Empty<Native.LoomoraNail>();
+
+    // The view options of the stage, on at start: the frame is drawn, the nails are drawn, and each nail is drawn at least 5 px across.
+    private bool _showArea = true;
+    private bool _showNails = true;
+    private bool _enlargeNails = true;
 
     public ImageStage()
     {
@@ -54,14 +56,48 @@ internal sealed partial class ImageStage : UserControl
         return JobStage.SupportSidePx / (side > 0 ? side : DefaultFrameMm);
     }
 
-    // The radius of a nail's dot in mm at `scale` px per mm: its real radius, or the radius of MinDotRadiusPx on the stage when that is larger.
-    internal static double DotRadiusMm(double diameterMm, double scale) => Math.Max(diameterMm / 2, MinDotRadiusPx / scale);
+    // The radius of a nail's dot in mm at `scale` px per mm: its real radius, or with EnlargeNails the radius of JobStage.EnlargedRadiusMm.
+    internal double DrawnRadiusMm(double diameterMm, double scale) =>
+        _enlargeNails ? JobStage.EnlargedRadiusMm(diameterMm, scale) : diameterMm / 2;
 
     // True while a picture is shown.
     internal bool HasPicture => PreviewImage.Source != null;
 
     // The fill of the nail dots: the nail colour of DrawingStyle.
     internal Brush? NailFill => NailsPath.Fill;
+
+    // Show image area: the frame of the image, with its picture, is drawn when true.
+    internal bool ShowArea
+    {
+        get => _showArea;
+        set
+        {
+            _showArea = value;
+            Render();
+        }
+    }
+
+    // Show nails: the anchored nails are drawn when true.
+    internal bool ShowNails
+    {
+        get => _showNails;
+        set
+        {
+            _showNails = value;
+            Render();
+        }
+    }
+
+    // Enlarge nails: each nail is drawn at least 5 px across, at any zoom. Off, each nail is drawn at its real diameter.
+    internal bool EnlargeNails
+    {
+        get => _enlargeNails;
+        set
+        {
+            _enlargeNails = value;
+            Render();
+        }
+    }
 
     // Shows the picture of the image as customised, or none (null). The picture fills the frame set by SetFrame.
     internal void SetPicture(ImageSource? picture) => PreviewImage.Source = picture;
@@ -88,7 +124,7 @@ internal sealed partial class ImageStage : UserControl
         double centreX = _view.CentreX;
         double centreY = _view.CentreY;
         bool framed = _frameMm.Width > 0 && _frameMm.Height > 0;
-        FrameBorder.Visibility = framed ? Visibility.Visible : Visibility.Collapsed;
+        FrameBorder.Visibility = framed && _showArea ? Visibility.Visible : Visibility.Collapsed;
         if (framed)
         {
             double width = _frameMm.Width * scale;
@@ -103,19 +139,20 @@ internal sealed partial class ImageStage : UserControl
         NailLayerMove.X = centreX;
         NailLayerMove.Y = centreY;
         NailsPath.Data = NailsGeometry(scale);
-        NailLayer.Visibility = _nails.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NailLayer.Visibility = _showNails && _nails.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, centreX, centreY, scale);
         ViewTools.Show(_view.Zoom);
         ViewTools.PlaceTopRight(Stage.ActualWidth);
     }
 
-    // The nail dots in mm, each with the radius DotRadiusMm gives at `scale`. The geometry follows the zoom, so a thin nail stays visible.
+    // The nail dots in mm, each with the radius DrawnRadiusMm gives at `scale`. The geometry follows the zoom, so with EnlargeNails
+    // a thin nail stays visible.
     private Geometry NailsGeometry(double scale)
     {
         var dots = new GeometryGroup();
         foreach (Native.LoomoraNail nail in _nails)
         {
-            double radius = DotRadiusMm(nail.Diameter, scale);
+            double radius = DrawnRadiusMm(nail.Diameter, scale);
             dots.Children.Add(new EllipseGeometry { Center = new Point(nail.X, nail.Y), RadiusX = radius, RadiusY = radius });
         }
         return dots;
