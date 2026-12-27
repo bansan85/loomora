@@ -563,7 +563,7 @@ void check_layouts(const Value &layouts) {
         // The nailing area and the number of nails the layout allows (optional; the same shape
         // parameters as a frame).
         if (const Value *max_nails = find(it->value, "max_nails"))
-            integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
+            integer_in(*max_nails, join(path, "max_nails"), 5, 100000);
         if (const Value *nailing_area = find(it->value, "shape")) {
             const std::string nailing_area_path = join(path, "shape");
             object_at(*nailing_area, nailing_area_path);

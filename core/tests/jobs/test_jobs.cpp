@@ -1413,7 +1413,7 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
     Doc d;
     const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
     d.accept(head + "}}}");
-    d.accept(head + ",\"max_nails\":1}}}");
+    d.accept(head + ",\"max_nails\":5}}}");
     d.accept(head + ",\"max_nails\":100000}}}");
     d.accept(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200},\"max_nails\":250}}}");
     d.refuse(head + ",\"max_nails\":0}}}", "layouts." + d.layout() + ".max_nails");
@@ -1424,6 +1424,19 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
     d.refuse(head + ",\"shape\":{\"width_mm\":200,\"height_mm\":200}}}}", "layouts." + d.layout() + ".shape.shape");
     d.refuse(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":5,\"height_mm\":200}}}}",
              "layouts." + d.layout() + ".shape.width_mm");
+}
+
+TEST_CASE("jobs_validate: a layout max_nails is an integer from 5 to 100000", "[jobs]") {
+    Doc d;
+    const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() +
+                             "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
+    const std::string field = "layouts." + d.layout() + ".max_nails";
+    d.accept(head + ",\"max_nails\":5}}}");
+    d.accept(head + ",\"max_nails\":100000}}}");
+    d.refuse(head + ",\"max_nails\":4}}}", field);
+    d.refuse(head + ",\"max_nails\":100001}}}", field);
+    const Validated v = validate(d.e, head + ",\"max_nails\":4}}}");
+    CHECK(v.mentions(field + ": must be an integer from 5 to 100000"));
 }
 
 // ---- Strings (spec 014; data-model.md String, Image, Anchored rules; contracts/compute-json.md
