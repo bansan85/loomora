@@ -6,12 +6,13 @@
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
-// the state of the set dropdown, the label of the set, the four motif patterns with their parameters and motif objects, the minimum of the motif step and of the grid spacing, the Edge options order
+// the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the Edge options order
 // and the reason that turns the editor fields off.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
@@ -60,6 +61,7 @@ internal static class ImagesPageSelfTest
         CheckStepMinimums(failures);
         CheckMotifPatterns(failures);
         CheckMotifObjects(failures);
+        CheckMotifReadback(failures);
         CheckEdgeOptionsFirst(failures);
         CheckEditOffReason(failures);
     }
@@ -753,6 +755,33 @@ internal static class ImagesPageSelfTest
         Expect(failures, Throws(() => JobsEntry.MotifObject(new MotifParams("spiral", 45, 10, JobsEntry.SquaresShape, 10))),
                "a motif pattern the page does not offer must be refused");
     }
+
+    // The readback of a motif gives back its pattern and the parameters of that pattern, and the defaults of a motif that holds none.
+    // The motif is read from the JSON text the rules are stored as.
+    private static void CheckMotifReadback(List<string> failures)
+    {
+        JsonObject hatching = Stored(JobsEntry.MotifObject(new MotifParams("hatching", 30, 12, JobsEntry.SquaresShape, 10)));
+        JsonObject triangulation = Stored(JobsEntry.MotifObject(new MotifParams("triangulation", 45, 8, JobsEntry.SquaresShape, 10)));
+        JsonObject polygonal = Stored(JobsEntry.MotifObject(new MotifParams("polygonal_patterns", 45, 10, "honeycomb", 12)));
+        JsonObject eulerian = Stored(JobsEntry.MotifObject(new MotifParams("eulerian_path", 45, 25, JobsEntry.SquaresShape, 10)));
+        Expect(failures, ImagesPage.MotifPatternOf(hatching) == "hatching" && ImagesPage.MotifPatternOf(triangulation) == "triangulation"
+                         && ImagesPage.MotifPatternOf(polygonal) == "polygonal_patterns" && ImagesPage.MotifPatternOf(eulerian) == "eulerian_path",
+               "the readback of a stored motif must give back its pattern");
+        Expect(failures, ImagesPage.MotifStepOf(hatching) == 12 && ImagesPage.MotifStepOf(triangulation) == 8
+                         && ImagesPage.MotifStepOf(eulerian) == 25 && ImagesPage.MotifStepOf(polygonal) is null,
+               "the step of hatching and the spacing of triangulation and of Eulerian path must be read back; polygonal patterns have none");
+        Expect(failures, ImagesPage.MotifAngleOf(hatching) == 30 && ImagesPage.MotifAngleOf(null) == 45,
+               "the hatching angle must be read back, and 45 degrees when the motif holds none");
+        Expect(failures, ImagesPage.MotifShapeOf(polygonal) == "honeycomb" && ImagesPage.MotifShapeOf(null) == "squares",
+               "the shape of polygonal patterns must be read back, and Squares when the motif holds none");
+        Expect(failures, ImagesPage.MotifCellOf(polygonal) == 12 && ImagesPage.MotifCellOf(null) == 10,
+               "the cell size of polygonal patterns must be read back, and 10 mm when the motif holds none");
+        Expect(failures, ImagesPage.MotifPatternOf(null) == "hatching",
+               "a motif that holds no object must read as hatching");
+    }
+
+    // The JSON text of a motif object, read back as a new object.
+    private static JsonObject Stored(JsonObject motif) => JsonNode.Parse(motif.ToJsonString())!.AsObject();
 
     // Whether a motif control is shown.
     private static bool Shown(Microsoft.UI.Xaml.UIElement element) => element.Visibility == Microsoft.UI.Xaml.Visibility.Visible;
