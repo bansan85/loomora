@@ -450,6 +450,16 @@ internal static unsafe partial class Native
     internal static partial int EditorSetResultBookmarks(nint editor, uint result,
                                                          [MarshalAs(UnmanagedType.LPUTF8Str)] string json);
 
+    // The export settings as one JSON object ("{}" when none). Called with a null buffer and capacity 0, it returns the length.
+    [LibraryImport(Library, EntryPoint = "loomora_editor_export_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long EditorExportJson(nint editor, byte* buffer, nuint capacity);
+
+    // Replaces the whole export settings by the JSON object of `json`: a member it leaves out is removed.
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_export")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetExport(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_items_json")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long EditorItemsJson(nint editor, int kind, byte* buffer, nuint capacity);

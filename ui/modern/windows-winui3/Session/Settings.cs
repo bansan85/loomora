@@ -253,6 +253,7 @@ internal sealed class Settings
             FieldRulesSelfTest.Run(failures);
             NavigationSelfTest.Run(failures);
             DefaultsSelfTest.Run(failures);
+            ExportSettingsSelfTest.Run(failures);
             NoStringSelfTest.Run(failures);
             StageFrameSelfTest.Run(failures);
             OutlineHandlesSelfTest.Run(failures);
