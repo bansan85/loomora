@@ -143,6 +143,9 @@
                                               SelectionChanged="AnchoredSetBox_SelectionChanged"
                                               AutomationProperties.Name="Anchored nail set"
                                               AutomationProperties.AutomationId="string.anchored-set-combo" />
+                                    <TextBlock x:Name="NailProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                                               AutomationProperties.AutomationId="string.nail-problem-text" />
                                     <TextBlock Text="Image" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ComboBox x:Name="ImageBox" PlaceholderText="No image" HorizontalAlignment="Stretch"
                                               SelectionChanged="ImageBox_SelectionChanged"

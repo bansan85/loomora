@@ -37,6 +37,14 @@ public sealed partial class StringPage
     // Start names the missing item first, and the save keeps it. Once both are chosen the nail rule applies.
     private string? SaveNailProblem() => _supportId != null && _imageId != null ? NailProblem() : null;
 
+    // Shows the reason the nail source cannot be saved under the nail dropdowns, collapsed when there is none.
+    private void ShowNailProblem()
+    {
+        string? problem = SaveNailProblem();
+        NailProblemText.Text = problem ?? string.Empty;
+        NailProblemText.Visibility = VisibleIf(problem != null);
+    }
+
     // Saves the String through the nail rule. A refused nail source is shown with its reason, and nothing is saved.
     private async Task<bool> SaveWithNailRuleAsync()
     {

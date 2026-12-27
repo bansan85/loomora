@@ -417,6 +417,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
         ApplyEditableState();
         ShowProblem();
+        ShowNailProblem();
         UpdateStop();
         UpdateJob();
     }
