@@ -8,9 +8,10 @@ internal static class ImageSetRules
     // The type token of a Solid shape image (images.<id>.adjustments.type).
     private const string SolidShapesToken = "solid_shapes";
 
-    // The note of the Anchored nails tab for a Solid shape image with no set.
+    // The note of the Anchored nails tab for a Solid shape image with no set: the image is used in a String only with a set.
     internal const string MissingSetText =
-        "A Solid shape image needs an anchored nail set. Add one with the + button beside the Anchored nail set box.";
+        "A Solid shape image can be used in a String only once it has an anchored nail set. " +
+        "The + button beside the Anchored nail set box adds one.";
 
     // Whether an image of type `type` needs an anchored set.
     internal static bool NeedsSet(string type) => type == SolidShapesToken;
