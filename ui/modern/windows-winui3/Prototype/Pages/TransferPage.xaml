@@ -158,7 +158,7 @@
                     </RadioButtons>
 
                     <StackPanel Spacing="12">
-                        <RadioButtons Header="Results" SelectedIndex="0"
+                        <RadioButtons x:Name="ExportResultsGroup" Header="Results" SelectedIndex="0"
                                       AutomationProperties.Name="Results to save"
                                       AutomationProperties.AutomationId="transfer.results-to-save-group">
                             <RadioButton Content="All results" Checked="AllResults_Checked"
