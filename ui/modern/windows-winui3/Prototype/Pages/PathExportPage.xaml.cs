@@ -40,6 +40,11 @@ public sealed partial class PathExportPage : Page
     private bool _rebuilding;
     private bool _exporting;
 
+    // The export settings of the project as the page shows them. While ShowExport sets the boxes, _showingExport keeps their
+    // change events from writing back.
+    private ExportSettings _export = ExportSettings.Defaults;
+    private bool _showingExport;
+
     private static ProjectSession Session => ProjectState.Session;
 
     // The number fields of the page and their rules (FieldRules): a value out of range is flagged and not taken.
@@ -53,12 +58,14 @@ public sealed partial class PathExportPage : Page
         foreach (Button button in new[] { TextListButton, SheetButton, ExportMachineButton })
             _normalHelp[button] = AutomationProperties.GetHelpText(button);
         MachineFileRadios.SelectionChanged += (sender, e) => UpdateFeedRate();
+        SafetyMarginBox.ValueChanged += (sender, e) => SetSafetyMargin();
+        FeedRateBox.ValueChanged += (sender, e) => SetFeedRate();
         ProjectState.Changed += ProjectState_Changed;
         UpdateFeedRate();
-        RefreshExport();
+        ReloadExport();
     }
 
-    private void ProjectState_Changed(object? sender, EventArgs e) => RefreshExport();
+    private void ProjectState_Changed(object? sender, EventArgs e) => ReloadExport();
 
     private void PathBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -197,10 +204,9 @@ public sealed partial class PathExportPage : Page
         if (index < 0 || index >= MachineFiles.Length || StartableResult() is not { } choice)
             return;
         MachineFile machine = MachineFiles[index];
-        double feed = 0;
-        if (machine.Format == Native.MachineGCode && !TryFeedRate(out feed))
+        if (machine.Format == Native.MachineGCode && !TryFeedRate())
             return;
-        string options = machine.Format == Native.MachineGCode ? FeedRateOptions(feed) : "{}";
+        string options = machine.Format == Native.MachineGCode ? FeedRateOptions(_export.FeedRate) : "{}";
         await RunAsync(async () =>
         {
             string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(choice.Name) + machine.Suffix,
@@ -263,21 +269,67 @@ public sealed partial class PathExportPage : Page
         _gate.Add(FeedRateBox, FeedRateFrame, FieldRules.FeedRate.Problem);
     }
 
-    // The safety margin is a number from 0 to 100 (the option safety_margin_percent of the backend).
+    // Reads the export settings of the open project, then shows them.
+    private async void ReloadExport()
+    {
+        _export = await ExportSettings.ReadAsync(Session);
+        ShowExport();
+        RefreshExport();
+    }
+
+    // Stores one change of the export settings. A refused change keeps the stored settings and shows the reason.
+    private async void ChangeExport(Func<ExportSettings, ExportSettings> change)
+    {
+        ExportChange result = await ExportSettings.ChangeAsync(Session, _export, change);
+        if (result.Settings is { } next)
+            _export = next;
+        else
+            ShellWindow.Current?.Notify(result.Refusal ?? string.Empty);
+    }
+
+    // Sets the number boxes to the stored values. A change made while they are set is not written back.
+    private void ShowExport()
+    {
+        _showingExport = true;
+        try
+        {
+            if (SafetyMarginBox.Value != _export.SafetyMarginPercent)
+                SafetyMarginBox.Value = _export.SafetyMarginPercent;
+            if (FeedRateBox.Value != _export.FeedRate)
+                FeedRateBox.Value = _export.FeedRate;
+        }
+        finally
+        {
+            _showingExport = false;
+        }
+    }
+
+    private void SetSafetyMargin()
+    {
+        if (!_showingExport)
+            ChangeExport(settings => settings with { SafetyMarginPercent = SafetyMarginBox.Value });
+    }
+
+    private void SetFeedRate()
+    {
+        if (!_showingExport)
+            ChangeExport(settings => settings with { FeedRate = FeedRateBox.Value });
+    }
+
+    // The stored safety margin is exported. A box that shows a value out of range stops the export, as it did before.
     private bool TryMargin(out double margin)
     {
-        margin = SafetyMarginBox.Value;
-        if (FieldRules.SafetyMargin.Problem(margin) is not string problem)
+        margin = _export.SafetyMarginPercent;
+        if (FieldRules.SafetyMargin.Problem(SafetyMarginBox.Value) is not string problem)
             return true;
         Notice.Error("Export", problem + ".", "Nothing was exported.", "Change the safety margin, then export again.");
         return false;
     }
 
-    // The feed rate is above 0 and at most 100000 mm/min (the option feed_rate of the backend).
-    private bool TryFeedRate(out double feed)
+    // The stored feed rate is exported. A box that shows a value out of range stops the export, as it did before.
+    private bool TryFeedRate()
     {
-        feed = FeedRateBox.Value;
-        if (FieldRules.FeedRate.Problem(feed) is not string problem)
+        if (FieldRules.FeedRate.Problem(FeedRateBox.Value) is not string problem)
             return true;
         Notice.Error("Export", problem + ".", "Nothing was exported.", "Change the feed rate, then export again.");
         return false;
