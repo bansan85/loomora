@@ -198,7 +198,7 @@ internal static class ProjectCommands
     // nothing ran (not available, one command already running, or the picker was cancelled).
     public static async Task<ExportRun?> ExportAsync(ExportProfile profile, IReadOnlyList<uint>? resultIds)
     {
-        if (current != ProjectCommand.None)
+        if (CommandBusy(ProjectCommand.Export))
             return null;
         string? reason = ExportDisabledReason();
         if (reason != null)
@@ -445,7 +445,7 @@ internal static class ProjectCommands
     // Save as: the picker, then the save to the chosen file, which becomes the file of the project.
     public static async Task<SessionResult?> SaveAsAsync()
     {
-        if (current != ProjectCommand.None)
+        if (CommandBusy(ProjectCommand.SaveAs))
             return null;
         string? reason = SaveAsDisabledReason();
         if (reason != null)
