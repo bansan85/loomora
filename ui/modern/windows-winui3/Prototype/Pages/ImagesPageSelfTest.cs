@@ -55,6 +55,7 @@ internal static class ImagesPageSelfTest
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
         CheckSetBoxEnabled(failures);
+        CheckSetLabel(failures);
         CheckEdgeOptionsFirst(failures);
         CheckEditOffReason(failures);
     }
@@ -606,6 +607,17 @@ internal static class ImagesPageSelfTest
         Expect(failures, !ImagesPage.SetBoxEnabled(0, null) && ImagesPage.SetBoxEnabled(1, null)
                          && !ImagesPage.SetBoxEnabled(1, "Another operation is in progress.") && !ImagesPage.SetBoxEnabled(0, "x"),
                "the anchored set dropdown is enabled only with a set and with no reason to be off");
+    }
+
+    // With no set yet, the label Anchored nail set stays readable and the dropdown is off. The label is a text block of its own, so
+    // a disabled dropdown cannot dim it: the dropdown has no header of its own.
+    private static void CheckSetLabel(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredSetLabel") is Microsoft.UI.Xaml.Controls.TextBlock { Text: "Anchored nail set" },
+               "the label Anchored nail set must be a text block of its own above the dropdown");
+        Expect(failures, page.FindName("AnchoredSetBox") is Microsoft.UI.Xaml.Controls.ComboBox { Header: null, IsEnabled: false },
+               "the anchored set dropdown must have no header and be off by default, while the image has no set");
     }
 
     // The Edge options go above the Nails group for the Edge fill only.
