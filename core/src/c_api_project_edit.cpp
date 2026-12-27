@@ -67,9 +67,8 @@ void require_frame_open_to_layouts(const loomora_editor *e, uint32_t frame) {
     const std::string text = e->editor.compute_text();
     if (text.empty())
         return;
-    loomora::jobs::ItemIds items;
-    items.frames.insert(frame);
-    const loomora::jobs::NailSources sources = loomora::jobs::nail_sources(text.data(), text.size(), items);
+    const loomora::jobs::NailSources sources =
+        loomora::jobs::nail_sources(text.data(), text.size(), editor_item_ids(e));
     const std::map<uint32_t, loomora::jobs::FrameSource>::const_iterator it = sources.frames.find(frame);
     if (it != sources.frames.end() && !it->second.blocked_by.empty())
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, fixed_nails_blocked_issue(it->second, frame));

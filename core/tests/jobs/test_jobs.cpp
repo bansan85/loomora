@@ -395,6 +395,10 @@ struct Doc {
         REQUIRE(multi_project::build_small(&e, &ids) == 0);
         const std::string frame = multi_project::rect_json("Bare", 500, 500);
         REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+        // The anchored set 1 of the image, which the valid document names (ADR 0048, point 1).
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, ids.image[0], "{\"name\":\"Edge\"}", &set) == 0);
+        REQUIRE(set == 1);
     }
     ~Doc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(bare); }
@@ -1422,6 +1426,10 @@ struct StrDoc {
                                          &thumb[0], thumb.size(), &big) == 0);
         const std::string frame = multi_project::rect_json("Bare", 500, 500);
         REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+        // The anchored set 1 of the image `big`, which the Strings and the rules name (ADR 0048, point 1).
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, big, "{\"name\":\"Edge\"}", &set) == 0);
+        REQUIRE(set == 1);
     }
     ~StrDoc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(ids.frame_a); }
@@ -2195,4 +2203,36 @@ TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored 
     const std::string bare_fixed = d.make("\"Portrait\"", d.frame(), std::string(), d.image());
     d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref)),
                        "string.nail_source_conflict");
+}
+
+namespace {
+
+// The nail sources of the compute.json text `text` over the editor `e`, as the C API writes them.
+std::string nail_sources_of(const loomora_editor *e, const std::string &text) {
+    const int64_t n = loomora_jobs_nail_sources(text.c_str(), e, nullptr, 0);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_nail_sources(text.c_str(), e, reinterpret_cast<std::uint8_t *>(&out[0]), out.size()) == n);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("anchored sets: a set that names no set item is pruned with a warning, and the nail sources do not list it",
+          "[anchored]") {
+    StrDoc d;
+    // Set 1 is an item of the image, set 5 is not: its entry is left by a removal.
+    const std::string text =
+        sets_doc(d, "\"1\":" + set_text(d.image()) + ",\"5\":" + set_text(d.image()), "6", std::string());
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.pruned"));
+    CHECK(v.mentions("anchored.5: no anchored set 5, pruned"));
+    CHECK(v.json.find("\"anchored\":{\"5\":") == std::string::npos);
+    CHECK(v.json.find("\"anchored\":{\"1\":{\"image\":") != std::string::npos);
+    const std::string sources = nail_sources_of(d.e, text);
+    CHECK(sources.find("{\"id\":1,") != std::string::npos);
+    CHECK(sources.find("\"id\":5") == std::string::npos);
 }

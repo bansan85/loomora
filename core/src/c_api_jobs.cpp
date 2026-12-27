@@ -54,10 +54,12 @@ int64_t emit(const std::string &out, uint8_t *buf, size_t cap) {
     return static_cast<int64_t>(out.size());
 }
 
+} // namespace
+
 // The ids of the items the editor holds, in every kind a compute.json id may name, and what the
-// Strings need of them: the 3D frames, the layout of each frame and the size of each image (spec
-// 014).
-loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
+// Strings need of them: the 3D frames, the layout of each frame, the size of each image (spec
+// 014) and the image of each anchored set (ADR 0048). Declared in c_api_project_editor_handle.hpp.
+loomora::jobs::ItemIds editor_item_ids(const loomora_editor *e) {
     const loomora::format::model::IdLists &order = e->editor.manifest().order;
     loomora::jobs::ItemIds ids;
     ids.frames.insert(order.frames.begin(), order.frames.end());
@@ -78,8 +80,14 @@ loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
         size.height = i->second.image.height_px;
         ids.image_size[i->first] = size;
     }
+    for (std::map<std::uint32_t, loomora::format::model::AnchoredSet>::const_iterator a =
+             e->editor.anchored().begin();
+         a != e->editor.anchored().end(); ++a)
+        ids.anchored_image[a->first] = a->second.image;
     return ids;
 }
+
+namespace {
 
 // The smaller side of the bounding box of the coordinates `x` and `y` (0 when there are none).
 double smaller_side(const std::vector<double> &x, const std::vector<double> &y) {
@@ -159,7 +167,8 @@ int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t
         return LOOMORA_ERR_INVALID;
     loomora::format::Report rep;
     try {
-        const std::string out = loomora::jobs::validate(json, std::strlen(json), ids_of(e), rep);
+        const std::string out =
+            loomora::jobs::validate(json, std::strlen(json), editor_item_ids(e), rep);
         if (out.size() <= cap) {
             if (buf == nullptr)
                 return LOOMORA_ERR_INVALID;
@@ -184,8 +193,8 @@ int64_t loomora_jobs_nail_sources(const char *compute_json, const loomora_editor
     if (LOOMORA_UNLIKELY(compute_json == nullptr || e == nullptr))
         return LOOMORA_ERR_INVALID;
     try {
-        const std::string out = loomora::jobs::nail_sources_json(
-            loomora::jobs::nail_sources(compute_json, std::strlen(compute_json), ids_of(e)));
+        const std::string out = loomora::jobs::nail_sources_json(loomora::jobs::nail_sources(
+            compute_json, std::strlen(compute_json), editor_item_ids(e)));
         return emit(out, buf, cap);
     } catch (const loomora::format::FormatError &err) {
         return err.code();

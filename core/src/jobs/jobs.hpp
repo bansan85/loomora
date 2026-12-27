@@ -37,6 +37,7 @@ struct ItemIds {
     std::set<std::uint32_t> frames_3d;
     std::map<std::uint32_t, std::uint32_t> layout_frame; // layout id -> the frame it belongs to
     std::map<std::uint32_t, ImageSize> image_size;       // image id -> its size in pixels
+    std::map<std::uint32_t, std::uint32_t> anchored_image; // anchored set id -> the image it belongs to
 };
 
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members
@@ -45,8 +46,9 @@ struct ItemIds {
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added
 // at the end of their object, so the text returned is complete. The image geometry gets its
 // defaults (rotation 0, flips false), and its rotation is normalised to [0, 360). The entries of
-// `layouts` and `images` that name an id absent from `items` are removed, one warning of code
-// "jobs.pruned" for each. A String is never pruned: one that names a missing frame, layout or
+// `layouts`, `images` and `anchored` that name an id absent from `items` are removed, one warning of
+// code "jobs.pruned" for each. An anchored set that is pruned is not checked (a removed image leaves
+// its sets behind). A String is never pruned: one that names a missing frame, layout or
 // image, or that has no nail source, is kept with one warning of code "jobs.string_incomplete" for
 // the first reason found. The spools of a String that name no spool are removed from its array, one
 // warning each. Nothing else is clamped or repaired. Anything else wrong (syntax, a number that is

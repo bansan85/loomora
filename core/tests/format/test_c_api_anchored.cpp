@@ -411,3 +411,83 @@ TEST_CASE("an export keeps the sets of the images it keeps and drops the others"
           set_json(ids.image[0], kept, "Ring"));
     CHECK(entry_of(exported, set_entry(ids.image[1], dropped)) == "");
 }
+
+namespace {
+
+// The normalised compute.json text that loomora_jobs_validate gives for `json` over the editor `e`.
+// Its report is stored in `report` (to free).
+std::string validated_of(const loomora_editor *e, const std::string &json, loomora_report **report) {
+    loomora_report *size_report = nullptr;
+    const int64_t n = loomora_jobs_validate(json.c_str(), e, nullptr, 0, &size_report);
+    loomora_report_free(size_report);
+    REQUIRE(n >= 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_validate(json.c_str(), e, reinterpret_cast<uint8_t *>(&out[0]), out.size(), report) == n);
+    return out;
+}
+
+// True when one message of `report` contains `part`.
+bool reported(const loomora_report *report, const std::string &part) {
+    for (int64_t i = 0; i < loomora_report_count(report); ++i)
+        if (message_of(report, static_cast<std::size_t>(i)).find(part) != std::string::npos)
+            return true;
+    return false;
+}
+
+// The compute.json text of two photograph images `image` and `other`, with the Edge set `ring` of
+// `image` and the Edge set `band` of `other`, and next_anchored_id 3.
+std::string sets_compute(uint32_t image, uint32_t other, uint32_t ring, uint32_t band) {
+    const std::string photo = "{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+                              "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\","
+                              "\"type\":\"photograph\",\"mode\":\"gray\"}}";
+    const std::string rules = ",\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+                              "\"min_distance_mm\":5,\"nail_diameter_mm\":2,"
+                              "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}}";
+    const std::string n_image = basic_project::num(image), n_other = basic_project::num(other);
+    const std::string n_ring = basic_project::num(ring), n_band = basic_project::num(band);
+    return "{\"version\":1,\"images\":{\"" + n_image + "\":" + photo + ",\"" + n_other + "\":" + photo +
+           "},\"anchored\":{\"" + n_ring + "\":{\"image\":" + n_image + rules + ",\"" + n_band +
+           "\":{\"image\":" + n_other + rules + "},\"next_anchored_id\":3}";
+}
+
+} // namespace
+
+TEST_CASE("a removed set or image leaves its compute entries, which the validation prunes with a warning",
+          "[format][anchored][c_api]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t image = 0, other = 0, ring = 0, band = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(basic_project::add_image(e, &other) == 0);
+    REQUIRE(add_set(e, image, "Ring", &ring) == 0);
+    REQUIRE(add_set(e, other, "Band", &band) == 0);
+    REQUIRE(set_compute_text(e, sets_compute(image, other, ring, band).c_str()) == 0);
+    const std::string n_ring = basic_project::num(ring), n_band = basic_project::num(band);
+
+    // A removed set keeps its entry in compute.json: the validation prunes it, with a warning.
+    REQUIRE(loomora_editor_remove_item(e, LOOMORA_KIND_ANCHORED, ring, 0) == 0);
+    const Bytes first = save_memory(e);
+    CHECK(entry_of(first, "compute.json").find("\"anchored\":{\"" + n_ring + "\":{\"image\"") !=
+          std::string::npos);
+    loomora_report *report = nullptr;
+    const std::string checked = validated_of(e, entry_of(first, "compute.json"), &report);
+    REQUIRE(report != nullptr);
+    CHECK(loomora_report_count(report) == 1);
+    CHECK(reported(report, "anchored." + n_ring + ": no anchored set " + n_ring + ", pruned"));
+    CHECK(checked.find("\"anchored\":{\"" + n_ring + "\":") == std::string::npos);
+    CHECK(checked.find("\"anchored\":{\"" + n_band + "\":{\"image\":") != std::string::npos);
+    loomora_report_free(report);
+
+    // Removing an image removes its sets: the set `band` of `other` is pruned with the image record.
+    REQUIRE(loomora_editor_remove_item(e, LOOMORA_KIND_IMAGE, other, 1) == 0);
+    const Bytes second = save_memory(e);
+    report = nullptr;
+    const std::string gone = validated_of(e, entry_of(second, "compute.json"), &report);
+    REQUIRE(report != nullptr);
+    CHECK(reported(report, "anchored." + n_band + ": no anchored set " + n_band + ", pruned"));
+    CHECK(reported(report, "images." + basic_project::num(other) + ": no image"));
+    CHECK(gone.find("\"anchored\":{\"" + n_band + "\":") == std::string::npos);
+    CHECK(gone.find("\"anchored\":{\"") == std::string::npos); // no set is left
+    loomora_report_free(report);
+    loomora_editor_close(e);
+}

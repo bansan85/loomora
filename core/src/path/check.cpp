@@ -5,6 +5,7 @@
 #include "path/check.hpp"
 
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,11 @@ std::string read_compute(const format::ProjectReader &project, json::Document &d
             ids.image_size[images[i]] = size;
         }
     }
+    // The image of each anchored set, as editor_item_ids does for the editor (ADR 0048).
+    for (std::map<std::uint32_t, format::AnchoredRecord>::const_iterator a =
+             project.anchored().begin();
+         a != project.anchored().end(); ++a)
+        ids.anchored_image[a->first] = a->second.set.image;
     format::Report warnings;
     const std::string text = jobs::validate(raw.data(), raw.size(), ids, warnings);
     json::parse_document(text.data(), text.size(), doc, jobs::kEntryName);
