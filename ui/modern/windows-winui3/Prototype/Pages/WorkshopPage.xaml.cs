@@ -155,7 +155,7 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Opens the player on a result. Its progress record is loaded (loomora_progress_load) and the result resumes at the
-    // step saved there; no record starts at step 1. The bookmarks come from the result item. A refused record (damaged,
+    // step saved there. No record starts at step 1. The bookmarks come from the result item. A refused record (damaged,
     // foreign, or outside the result) starts at step 1 with a notice, and nothing is written: the record is replaced at
     // the first step change.
     private async Task OpenPlayerAsync(ResultRow row)
@@ -299,7 +299,7 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Saves the progress of the open result (its step) through loomora_progress_save, on a worker thread. The value is
-    // taken now; a failure is a notice, and the window keeps its step.
+    // taken now. A failure is a notice, and the window keeps its step.
     private async void SaveProgress()
     {
         ResultRow? open = _open;

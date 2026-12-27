@@ -12,7 +12,7 @@ using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Session;
 
-// The record of one result as loaded. Code 0 when a record was read (Step is its value); otherwise the backend code:
+// The record of one result as loaded. Code 0 when a record was read (Step is its value). Otherwise the backend code:
 // LOOMORA_ERR_NOT_FOUND when no record exists, LOOMORA_ERR_CORRUPT when it is refused.
 internal sealed record WorkshopProgressRecord(int Code, ulong Step)
 {

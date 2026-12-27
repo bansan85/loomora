@@ -1,5 +1,5 @@
 // The workshop bookmarks of a result: the steps the user kept, held in the project file as the member "bookmarks" of the
-// result item. Store writes the whole list through loomora_editor_set_result_bookmarks; the rest is pure. The core refuses
+// result item. Store writes the whole list through loomora_editor_set_result_bookmarks. The rest is pure. The core refuses
 // a step out of the result, a repeated step, and more than Max steps. Source: core/include/loomora_project.h.
 using System;
 using System.Collections.Generic;
@@ -32,7 +32,7 @@ internal static class WorkshopBookmarks
     }
 
     // The steps of the member "bookmarks" of a result item, in ascending order. Empty when the member is absent or is not an
-    // array; an element without an integer step is skipped.
+    // array. An element without an integer step is skipped.
     public static List<int> FromItem(JsonObject item)
     {
         var steps = new List<int>();
