@@ -409,6 +409,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
+| TextBlock `VectorFillText` | `string.vector-fill-text` | Text | The fill comes from the motif of the anchored nail set: <pattern>. |
 | Expander `PhotoPanel` | `string.algorithm-section` | Group | Algorithm |
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
 | Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |

@@ -355,6 +355,9 @@ internal static class JobsEntry
             Id(compute, "seed") ?? defaults.Seed, Flag(compute, "compare_strategies") ?? defaults.CompareStrategies);
     }
 
+    // The motif of an anchored set of the project, for the String page (null when there is none).
+    internal static JsonObject? SetMotifOf(ProjectSession session, uint? set) => SetMotif(ReadRoot(session), set);
+
     // The motif of the anchored set `set` of a compute.json object (anchored.<id>.motif). Null for no set, and for a set that places its
     // nails another way (edge, density or mesh): its String is a photograph, with no fill.
     private static JsonObject? SetMotif(JsonObject? root, uint? set) =>

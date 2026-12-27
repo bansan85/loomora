@@ -193,6 +193,10 @@
 
                         <!-- Parameters: the compute parameters of the String (the Compute path page's panel). -->
                 <StackPanel x:Name="ParamsPanel" Spacing="20" Visibility="Collapsed">
+                    <!-- A vector run: the fill is the motif of the anchored nail set, so no fill control is shown. -->
+                    <TextBlock x:Name="VectorFillText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                               AutomationProperties.Name="Fill" AutomationProperties.AutomationId="string.vector-fill-text" />
+
                     <!-- Photograph: the algorithm. Greedy is the default; the other two are chosen here. -->
                     <Expander x:Name="PhotoPanel" Header="Algorithm" IsExpanded="True" HorizontalAlignment="Stretch"
                               Visibility="Collapsed" AutomationProperties.Name="Algorithm"

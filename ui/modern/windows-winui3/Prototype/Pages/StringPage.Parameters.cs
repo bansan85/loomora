@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
@@ -35,8 +36,8 @@ public sealed partial class StringPage
     // The text of the graphics card item until the backend answers (GpuInfo.Checked).
     private const string CheckingGpu = "Checking the graphics card...";
 
-    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image is computed in the
-    // vector mode with its fill pattern. Set to false to compute such an image as a photograph again.
+    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes image whose set has a motif
+    // is computed in the vector mode with the pattern of the motif. Set to false to compute such an image as a photograph again.
     private const bool VectorDelivered = true;
 
     // The number fields of the parameters and their rules (FieldRules): a value out of range is flagged and not saved.
@@ -48,9 +49,11 @@ public sealed partial class StringPage
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
-    // A vector run draws the motif of a fixed nail set, so a String with an anchored set runs in the photographic mode: the core
-    // refuses a vector run with anchored nails (c_api_path.cpp, check_vector_run).
-    private bool VectorMode => VectorDelivered && SolidImage && _anchoredSetId == null;
+    // The motif of the anchored set of the String, null when it has none (a photograph).
+    private JsonObject? AnchoredMotif => JobsEntry.SetMotifOf(Session, _anchoredSetId);
+
+    // A String whose anchored set has a motif is a vector run of a solid-shapes image: its fill is the pattern of that motif.
+    private bool VectorMode => VectorDelivered && SolidImage && AnchoredMotif != null;
 
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
@@ -116,6 +119,28 @@ public sealed partial class StringPage
     }
 
     // ---- the parameters ----
+
+    // A vector run says where its fill comes from and which pattern it is, in one line of the page's text style.
+    private void ShowVectorFill()
+    {
+        if (VectorFillText == null)
+            return;
+        bool vector = VectorMode;
+        VectorFillText.Text = vector
+            ? "The fill comes from the motif of the anchored nail set: " + PatternName(ImagesPage.MotifPatternOf(AnchoredMotif)) + "."
+            : string.Empty;
+        VectorFillText.Visibility = Show(vector);
+    }
+
+    // The name of a motif pattern token, as the Anchored nails tab names its patterns.
+    private static string PatternName(string token) => token switch
+    {
+        "hatching" => "Hatching",
+        "triangulation" => "Triangulation",
+        "polygonal_patterns" => "Polygonal patterns",
+        "eulerian_path" => "Eulerian path",
+        _ => token,
+    };
 
     // Photographs show the algorithms; a vector run shows neither.
     private void ShowImagePanels()
@@ -366,6 +391,7 @@ public sealed partial class StringPage
     private void ShowParameterControls()
     {
         ShowImagePanels();
+        ShowVectorFill();
         UpdateAlgorithm();
         UpdateEngine();
         UpdateCompare();
