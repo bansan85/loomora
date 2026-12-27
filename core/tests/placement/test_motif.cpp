@@ -3,11 +3,11 @@
 // before that code (test first), not run yet.
 //
 // The names below are the ones these tests use, and the implementation takes them:
-//   enum class MotifPattern: kHatching, kTriangulation, kPolygonalPatterns
+//   enum class MotifPattern: kHatching, kTriangulation, kPolygonalPatterns, kEulerianPath
 //   enum class PolygonShape: kSquares, kDiamonds, kHoneycomb
 //   struct Motif with the fields pattern, hatching (angle_deg as a double, step_um), triangulation
-//     (spacing_um) and polygonal (shape, cell_size_um). Every length is an integer count of
-//     micrometres (ADR 0034).
+//     (spacing_um), polygonal (shape, cell_size_um) and eulerian (spacing_um). Every length is an
+//     integer count of micrometres (ADR 0034).
 //   enum class RefusalCode (the closed list of T013), const char *refusal_token(RefusalCode)
 //   struct Refusal with the fields code and reason (the English text of data-model.md section 3)
 //   bool parse_motif(const std::string &json, Motif &out, Refusal &refusal), the members of the
@@ -84,6 +84,13 @@ placement::Motif polygonal_motif(placement::PolygonShape shape, std::int64_t cel
     m.pattern = placement::MotifPattern::kPolygonalPatterns;
     m.polygonal.shape = shape;
     m.polygonal.cell_size_um = cell_size_um;
+    return m;
+}
+
+placement::Motif eulerian_motif(std::int64_t spacing_um) {
+    placement::Motif m = placement::Motif();
+    m.pattern = placement::MotifPattern::kEulerianPath;
+    m.eulerian.spacing_um = spacing_um;
     return m;
 }
 
@@ -311,15 +318,12 @@ TEST_CASE("test_motif_refuses_unknown_token", "[placement][motif]") {
     // spec 010 T098 (coverage), data-model.md section 2: a token outside its list is refused with the code unknown_token.
     placement::Motif m = placement::Motif();
     placement::Refusal r = placement::Refusal();
-    SECTION("a pattern outside hatching, triangulation and polygonal_patterns") {
+    SECTION("a pattern outside hatching, triangulation, polygonal_patterns and eulerian_path") {
         REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"spiral\"}", m, r));
         require_refusal(r, placement::RefusalCode::kUnknownToken,
-                        "pattern value spiral is not one of hatching, triangulation, polygonal_patterns");
+                        "pattern value spiral is not one of hatching, triangulation, "
+                        "polygonal_patterns, eulerian_path");
         REQUIRE(placement::refusal_token(r.code) == std::string("unknown_token"));
-    }
-    SECTION("the Eulerian path is not a motif pattern") {
-        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"eulerian_path\"}", m, r));
-        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
     }
     SECTION("a cell shape outside squares, diamonds and honeycomb") {
         REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{"
@@ -370,6 +374,65 @@ TEST_CASE("test_motif_absent_member_takes_default", "[placement][motif]") {
     }
 }
 
+TEST_CASE("test_eulerian_path_is_a_motif_pattern", "[placement][motif]") {
+    // The Eulerian path has one member, spacing_mm, in the range of the other lengths (1 to 100
+    // mm), with a default of 10 mm.
+    placement::Motif m = placement::Motif();
+    placement::Refusal r = placement::Refusal();
+    SECTION("a valid spacing is accepted") {
+        REQUIRE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5}}", m, r));
+        REQUIRE(m.pattern == placement::MotifPattern::kEulerianPath);
+        REQUIRE(m.eulerian.spacing_um == 5000);
+    }
+    SECTION("the bounds of the range are accepted") {
+        REQUIRE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":1}}", m, r));
+        REQUIRE(m.eulerian.spacing_um == 1000);
+        REQUIRE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":100}}", m, r));
+        REQUIRE(m.eulerian.spacing_um == 100000);
+    }
+    SECTION("an absent spacing takes the default of 10 mm") {
+        const placement::Motif d = parse_ok("{\"pattern\":\"eulerian_path\",\"eulerian_path\":{}}");
+        REQUIRE(d.pattern == placement::MotifPattern::kEulerianPath);
+        REQUIRE(d.eulerian.spacing_um == 10000);
+    }
+    SECTION("a spacing below 1 mm is refused") {
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":0.5}}", m, r));
+        require_refusal(r, placement::RefusalCode::kParameterOutOfRange,
+                        "eulerian_path.spacing_mm (0.5 mm) is outside the range 1 to 100 mm");
+    }
+    SECTION("a spacing above 100 mm is refused") {
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":100.5}}", m, r));
+        require_refusal(r, placement::RefusalCode::kParameterOutOfRange,
+                        "eulerian_path.spacing_mm (100.5 mm) is outside the range 1 to 100 mm");
+    }
+    SECTION("four decimals are refused") {
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"spacing_mm\":5.0001}}", m, r));
+        require_refusal(r, placement::RefusalCode::kTooManyDecimals,
+                        "eulerian_path.spacing_mm has more than 3 decimals");
+    }
+    SECTION("a member other than spacing_mm is refused") {
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"eulerian_path\":{\"step_mm\":5}}", m, r));
+        require_refusal(r, placement::RefusalCode::kForeignMember,
+                        "step_mm is not a member of eulerian_path");
+    }
+    SECTION("the object of another pattern is refused") {
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"triangulation\":{\"spacing_mm\":5}}", m, r));
+        require_refusal(r, placement::RefusalCode::kForeignMember,
+                        "triangulation is not a member of eulerian_path");
+    }
+    SECTION("the spool string diameter does not apply to it") {
+        REQUIRE(placement::check_string_diameter(eulerian_motif(1000), 5000, r));
+    }
+}
+
 TEST_CASE("test_motif_refuses_step_below_string_diameter", "[placement][motif]") {
     const placement::Motif m = hatching_motif(45.0, 1000);
     placement::Refusal r = placement::Refusal();
@@ -402,6 +465,12 @@ TEST_CASE("test_motif_refuses_cell_below_min_distance", "[placement][motif]") {
         require_refusal(
             r, placement::RefusalCode::kCellBelowMinDistance,
             "polygonal_patterns.cell_size_mm (2 mm) is below the layout minimum distance (3 mm)");
+    }
+    SECTION("an Eulerian spacing below the layout minimum distance") {
+        REQUIRE_FALSE(placement::check_min_distance(eulerian_motif(2000), 3000, r));
+        require_refusal(
+            r, placement::RefusalCode::kCellBelowMinDistance,
+            "eulerian_path.spacing_mm (2 mm) is below the layout minimum distance (3 mm)");
     }
     SECTION("a value equal to the layout minimum distance is accepted") {
         REQUIRE(placement::check_min_distance(hatching_motif(45.0, 3000), 3000, r));
@@ -471,6 +540,25 @@ TEST_CASE("test_motif_mismatch_names_pattern", "[placement][motif]") {
                                                    hatching_motif(45.0, 5000), r));
         require_refusal(r, placement::RefusalCode::kMotifOfOtherPattern,
                         "the layout is the motif of triangulation, not of hatching");
+    }
+}
+
+TEST_CASE("test_motif_mismatch_eulerian_spacing", "[placement][motif]") {
+    placement::Refusal r = placement::Refusal();
+    SECTION("the spacing differs") {
+        REQUIRE_FALSE(placement::check_run_matches(eulerian_motif(5000), eulerian_motif(6000), r));
+        require_refusal(r, placement::RefusalCode::kParameterMismatch,
+                        "the motif was made with spacing_mm = 5, the run asks for 6: make a new "
+                        "motif in Compute nails");
+    }
+    SECTION("the same spacing is accepted") {
+        REQUIRE(placement::check_run_matches(eulerian_motif(5000), eulerian_motif(5000), r));
+    }
+    SECTION("a hatching run on an Eulerian motif") {
+        REQUIRE_FALSE(
+            placement::check_run_matches(eulerian_motif(5000), hatching_motif(45.0, 5000), r));
+        require_refusal(r, placement::RefusalCode::kMotifOfOtherPattern,
+                        "the layout is the motif of eulerian_path, not of hatching");
     }
 }
 
@@ -592,6 +680,61 @@ TEST_CASE("test_triangulation_outline_sides_are_edges", "[placement][motif]") {
         }
     }
     REQUIRE(pairs >= 20);
+}
+
+namespace {
+
+// True when a nail of the placement lies at these micrometres.
+bool has_nail_at(const placement::MotifPlacement &p, std::int64_t x_um, std::int64_t y_um) {
+    for (std::size_t i = 0; i < p.nails.size(); ++i) {
+        if (p.nails[i].x_um == x_um && p.nails[i].y_um == y_um)
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("test_eulerian_path_places_the_outline_nails", "[placement][motif]") {
+    // The outline generator of the triangulation: every corner, and each side cut into floor(L /
+    // spacing) parts. The 50 mm square at 10 mm has 5 nails a side, 20 in all, corners included.
+    const placement::MotifPlacement p = place_ok(square_shape(50.0), eulerian_motif(10000), 2000);
+    REQUIRE(p.nails.size() == 20);
+    REQUIRE(p.dropped_lines == 0);
+    for (std::size_t i = 0; i < p.nails.size(); ++i)
+        REQUIRE(on_square_outline(p.nails[i]));
+    REQUIRE(has_nail_at(p, -25000, -25000));
+    REQUIRE(has_nail_at(p, 25000, -25000));
+    REQUIRE(has_nail_at(p, 25000, 25000));
+    REQUIRE(has_nail_at(p, -25000, 25000));
+    // One edge joins each two consecutive nails of the cycle, the last one closing it.
+    REQUIRE(p.edges.size() == 20);
+    for (int side = 0; side < 4; ++side) {
+        const std::vector<std::uint32_t> ids = side_nails(p, side);
+        for (std::size_t i = 0; i + 1 < ids.size(); ++i)
+            REQUIRE(has_edge(p, ids[i], ids[i + 1]));
+    }
+}
+
+TEST_CASE("test_eulerian_path_long_spacing_keeps_the_corners", "[placement][motif]") {
+    // A spacing above the side length cuts no side: the four corners remain, joined by the sides.
+    const placement::MotifPlacement p = place_ok(square_shape(50.0), eulerian_motif(60000), 2000);
+    REQUIRE(p.nails.size() == 4);
+    REQUIRE(p.edges.size() == 4);
+}
+
+TEST_CASE("test_eulerian_path_places_hole_outlines", "[placement][motif]") {
+    // A hole is a cycle of its own, cut the same way: its 10 mm sides give one nail each, at its
+    // corners. The square gives 20 nails and the hole 4.
+    placement::SolidShape shape = square_shape(50.0);
+    shape.holes.push_back(rectangle(-5.0, -5.0, 5.0, 5.0));
+    const placement::MotifPlacement p = place_ok(shape, eulerian_motif(10000), 2000);
+    REQUIRE(p.nails.size() == 24);
+    REQUIRE(p.edges.size() == 24);
+    REQUIRE(has_nail_at(p, -5000, -5000));
+    REQUIRE(has_nail_at(p, 5000, -5000));
+    REQUIRE(has_nail_at(p, 5000, 5000));
+    REQUIRE(has_nail_at(p, -5000, 5000));
 }
 
 TEST_CASE("test_squares_spacing_equals_cell_size", "[placement][motif]") {
