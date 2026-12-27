@@ -394,6 +394,36 @@ int32_t loomora_editor_set_title(loomora_editor *e, const char *title) {
     }
 }
 
+int32_t loomora_editor_set_export(loomora_editor *e, const char *json) {
+    if (LOOMORA_UNLIKELY(e == nullptr || json == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        loomora::format::model::ExportSettings settings;
+        loomora::format::parse_export_settings_json(text_of(json), settings);
+        e->editor.set_export(settings);
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_editor_export_json(const loomora_editor *e, uint8_t *buf, size_t cap) {
+    if (LOOMORA_UNLIKELY(e == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const std::string out =
+            loomora::format::export_settings_json(e->editor.manifest().export_settings);
+        if (out.size() <= cap) {
+            if (buf == nullptr)
+                return LOOMORA_ERR_INVALID;
+            std::memcpy(buf, out.data(), out.size());
+        }
+        return static_cast<int64_t>(out.size());
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int32_t loomora_editor_save_path(loomora_editor *e, const char *path, const char *modified_at, uint32_t options,
                                  loomora_progress_fn cb, void *user, loomora_report **report) {
     if (report != nullptr)

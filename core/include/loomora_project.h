@@ -263,6 +263,25 @@ LOOMORA_API int32_t loomora_editor_anchored_rename(loomora_editor *e, uint32_t s
                                                    const char *name);
 LOOMORA_API int32_t loomora_editor_set_title(loomora_editor *e, const char *title);
 
+/* Sets the export settings of the project (manifest.json "export"). `json` is one JSON object
+   holding the members the export pages keep, each optional: safety_margin_percent (number, 0 to
+   100), feed_rate (number, above 0, at most 100000), transfer {profile "full" or "light", results
+   "all" or "selected", checked (array of result identifiers)}, template {paper "A4" or "A3", output
+   "pdf" or "printer", printer (string, may be ""), margin_mm (number, 0 to 50), overlap_mm (number,
+   0 or more)}, nail_file {format "csv", "json", "dxf", "svg" or "gcode", feed_rate (number, above
+   0, at most 100000)}, nail_plan {paper "A4" or "A3"}. The object replaces the whole export
+   settings: a member it leaves out is removed from the project, and "{}" removes them all. Returns
+   0. LOOMORA_ERR_INVALID for a NULL argument; LOOMORA_ERR_INVALID_ITEM when the text is not a JSON
+   object, a member has the wrong type, a token is unknown, a number is out of range, a checked
+   identifier repeats or is not a result of the project. A refused call changes nothing. Read back
+   with loomora_editor_export_json and, after a save, with loomora_project_manifest. */
+LOOMORA_API int32_t loomora_editor_set_export(loomora_editor *e, const char *json);
+/* Writes the export settings as one JSON object, in the form loomora_editor_set_export takes ("{}"
+   when none). The length of the text is returned (>= 2); the bytes are written only when cap is at
+   least that length, so a call with a NULL buf and cap 0 gives the length needed.
+   LOOMORA_ERR_INVALID for a NULL editor, or a NULL buf with a sufficient cap. No NUL is written. */
+LOOMORA_API int64_t loomora_editor_export_json(const loomora_editor *e, uint8_t *buf, size_t cap);
+
 /* Validates the staged project, writes a new archive and replaces `path` atomically: after any
    failure, including LOOMORA_ERR_CANCELLED from the progress callback, the previous file is intact
    and no temporary file is left. `modified_at` is the caller's time. `options`: LOOMORA_SAVE_*.

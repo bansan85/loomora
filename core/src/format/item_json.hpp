@@ -44,6 +44,9 @@ std::string anchored_json(const model::AnchoredSet &set);
 std::string image_json(const model::Image &image);
 std::string result_json(const model::Result &result);
 std::string manifest_json(const model::Manifest &manifest);
+// The object of the present members of `settings` ("{}" when none), as the `export` member is
+// written.
+std::string export_settings_json(const model::ExportSettings &settings);
 
 // ---- reading (editor input) -------------------------------------------------------------------
 void parse_spool_json(const std::string &text, model::Spool &out);
@@ -56,6 +59,10 @@ void parse_anchored_json(const std::string &text, model::AnchoredSet &out);
 // ignored). The image is not in the JSON: the add takes it as an argument.
 std::string anchored_name_of_json(const std::string &text);
 void parse_image_json(const std::string &text, model::Image &out);
+// The object text of loomora_editor_set_export: the members of the export settings, read as
+// model::parse_export_settings reads them. Not valid JSON, not an object, a member of the wrong
+// type or an unknown token throws FormatError(LOOMORA_ERR_INVALID_ITEM) carrying the member's path.
+void parse_export_settings_json(const std::string &text, model::ExportSettings &out);
 // `nails` receives the nails of an anchored run (the "nails" array of the text); empty otherwise.
 void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails);
 

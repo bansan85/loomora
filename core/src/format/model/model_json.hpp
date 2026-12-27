@@ -29,6 +29,12 @@ namespace model {
 std::string dump_json(const json::Value &value);
 
 void parse_manifest(const json::Value &root, Manifest &out, const std::string &entry);
+// Reads the members of an export object: the `export` member of manifest.json, or the object given
+// to loomora_editor_set_export. `out` is reset first, so an absent member leaves its has_* flag
+// false. A member of the wrong type, or a token outside its set, throws
+// FormatError(LOOMORA_ERR_CORRUPT) with the schema.* code and the member's path. The ranges are
+// check_export_settings'.
+void parse_export_settings(const json::Fields &object, ExportSettings &out);
 // `texts`, when not null, receives the compact JSON of each spool object (same order as `out`).
 void parse_spools(const json::Value &root, std::vector<Spool> &out, std::vector<std::string> *texts,
                   const std::string &entry);

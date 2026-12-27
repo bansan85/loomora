@@ -386,6 +386,13 @@ void ProjectEditor::set_title(const std::string &title) {
     manifest_.title = title;
 }
 
+void ProjectEditor::set_export(const model::ExportSettings &settings) {
+    Report report;
+    model::check_export_settings(settings, manifest_.order.results, report);
+    throw_if_errors(report);
+    manifest_.export_settings = settings;
+}
+
 void ProjectEditor::set_generator(const model::Generator &generator) {
     require_utf8(generator.application + generator.version + generator.platform + generator.architecture,
                  "generator");
@@ -982,6 +989,7 @@ void ProjectEditor::remove_results(const std::vector<std::uint32_t> &ids) {
     for (std::size_t i = 0; i < ids.size(); ++i) {
         results_.erase(ids[i]);
         erase_order(manifest_.order.results, ids[i]);
+        erase_order(manifest_.export_settings.transfer.checked, ids[i]);
     }
 }
 

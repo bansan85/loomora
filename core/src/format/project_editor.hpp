@@ -201,6 +201,10 @@ class ProjectEditor {
     explicit ProjectEditor(std::shared_ptr<const ProjectReader> base);
 
     void set_title(const std::string &title);
+    // Replaces the export settings (manifest.json `export`) by `settings`: a member that `settings`
+    // does not hold is removed. Refused with LOOMORA_ERR_INVALID_ITEM when check_export_settings
+    // finds an error. The message names the member, and nothing changes.
+    void set_export(const model::ExportSettings &settings);
     // Informational fields of the manifest. The default is {"Loomora", "0.1.0", "unspecified",
     // "unspecified"}: constant on purpose (see above).
     void set_generator(const model::Generator &generator);

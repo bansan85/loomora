@@ -147,6 +147,57 @@ std::string dump_json(const Value &value) {
     return std::string(buffer.GetString(), buffer.GetSize());
 }
 
+void parse_export_settings(const Fields &object, ExportSettings &out) {
+    const std::string entry = object.entry();
+    out = ExportSettings();
+    if (object.has("safety_margin_percent")) {
+        out.has_safety_margin_percent = true;
+        out.safety_margin_percent = object.number("safety_margin_percent");
+    }
+    if (object.has("feed_rate")) {
+        out.has_feed_rate = true;
+        out.feed_rate = object.number("feed_rate");
+    }
+    if (object.has("transfer")) {
+        const Fields t = object.object("transfer");
+        out.has_transfer = true;
+        if (!parse_profile(str(t, "profile"), out.transfer.profile))
+            fail_value(entry, t.path_of("profile") + " must be full or light");
+        if (!parse_export_results(str(t, "results"), out.transfer.results))
+            fail_value(entry, t.path_of("results") + " must be all or selected");
+        const Value &a = t.array("checked");
+        const std::string path = t.path_of("checked");
+        out.transfer.checked.clear();
+        out.transfer.checked.reserve(a.Size());
+        for (rapidjson::SizeType i = 0; i < a.Size(); ++i)
+            out.transfer.checked.push_back(json::as_u32(a[i], entry, index_path(path, i)));
+    }
+    if (object.has("template")) {
+        const Fields t = object.object("template");
+        out.has_template = true;
+        if (!parse_export_paper(str(t, "paper"), out.template_settings.paper))
+            fail_value(entry, t.path_of("paper") + " must be A4 or A3");
+        if (!parse_export_output(str(t, "output"), out.template_settings.output))
+            fail_value(entry, t.path_of("output") + " must be pdf or printer");
+        out.template_settings.printer = str(t, "printer");
+        out.template_settings.margin_mm = t.number("margin_mm");
+        out.template_settings.overlap_mm = t.number("overlap_mm");
+    }
+    if (object.has("nail_file")) {
+        const Fields t = object.object("nail_file");
+        out.has_nail_file = true;
+        if (!parse_export_nail_file(str(t, "format"), out.nail_file.format))
+            fail_value(entry, t.path_of("format") + " must be csv, json, dxf, svg or gcode");
+        out.nail_file.feed_rate = t.number("feed_rate");
+    }
+    if (object.has("nail_plan")) {
+        const Fields t = object.object("nail_plan");
+        out.has_nail_plan = true;
+        if (!parse_export_paper(str(t, "paper"), out.nail_plan.paper))
+            fail_value(entry, t.path_of("paper") + " must be A4 or A3");
+    }
+}
+
 void parse_manifest(const Value &root, Manifest &m, const std::string &entry) {
     const Fields f(root, entry, "");
     {
@@ -227,6 +278,9 @@ void parse_manifest(const Value &root, Manifest &m, const std::string &entry) {
             m.entries.push_back(me);
         }
     }
+    m.export_settings = ExportSettings();
+    if (f.has("export"))
+        parse_export_settings(f.object("export"), m.export_settings);
     m.extensions_json = "{}";
     if (const Value *x = f.find("extensions")) {
         if (!x->IsObject())
