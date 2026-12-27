@@ -54,6 +54,7 @@ internal static class ImagesPageSelfTest
         CheckAnchoredNailsDefaults(failures);
         CheckFillKeepsRules(failures);
         CheckAnchoredObjectsKept(failures);
+        CheckRunCarriesChosenPattern(failures);
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
@@ -834,6 +835,22 @@ internal static class ImagesPageSelfTest
         AnchoredRules? read = JobsEntry.ReadAnchoredRules(stored);
         Expect(failures, read is { } back && back.Fill.Count == 40 && back.Fill.Motif?["hatching"]?["step_mm"]?.GetValue<double>() == 12,
                "a set read back must keep its count and the hatching object of its motif");
+    }
+
+    // A run takes the object of the chosen pattern only: the request of a motif fill holds that object, and none of the other patterns.
+    private static void CheckRunCarriesChosenPattern(List<string> failures)
+    {
+        JsonObject stored = JobsEntry.MotifObject(new MotifParams("triangulation", 45, 7, JobsEntry.SquaresShape, 10),
+                                                  JobsEntry.MotifObject(new MotifParams("hatching", 30, 12, JobsEntry.SquaresShape, 10)));
+        var fill = ComputeNailsParams.Default with
+        {
+            Placement = JobsEntry.PlacementMotif, Count = 40, Seed = "0123456789abcdef", Motif = stored,
+        };
+        JsonObject? request = JobsEntry.FillObject(fill)["motif"] as JsonObject;
+        Expect(failures, request?["pattern"]?.GetValue<string>() == "triangulation" && request["triangulation"]?["spacing_mm"]?.GetValue<double>() == 7,
+               "the run of a motif must name the chosen pattern and hold its object");
+        Expect(failures, request != null && !request.ContainsKey("hatching"),
+               "the run of a motif must hold the object of the chosen pattern only, not the objects of the other patterns");
     }
 
     private static void CheckMotifObjects(List<string> failures)

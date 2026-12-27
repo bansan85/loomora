@@ -649,6 +649,17 @@ internal static class JobsEntry
         return result;
     }
 
+    // The motif object a run takes: the chosen pattern, and the object of that pattern alone. The objects of the other patterns stay in the
+    // stored motif.
+    internal static JsonObject ChosenMotifOf(JsonObject motif)
+    {
+        string pattern = ImagesPage.MotifPatternOf(motif);
+        var chosen = new JsonObject { ["pattern"] = pattern };
+        if (motif[pattern] is JsonObject parameters)
+            chosen[pattern] = CopyObject(parameters);
+        return chosen;
+    }
+
     // A copy of a JSON object. A JSON node has one parent, so a stored object is copied before it is written elsewhere.
     internal static JsonObject CopyObject(JsonObject source) => JsonNode.Parse(source.ToJsonString()) as JsonObject ?? new JsonObject();
 
@@ -715,11 +726,7 @@ internal static class JobsEntry
                 }
                 break;
             case PlacementMotif:
-                {
-                    JsonObject motif = parameters.Motif ?? throw new InvalidOperationException("A motif fill needs its motif object.");
-                    // A copy: a JSON node has one parent, and the placement check takes the same object as well.
-                    fill["motif"] = JsonNode.Parse(motif.ToJsonString());
-                }
+                fill["motif"] = ChosenMotifOf(parameters.Motif ?? throw new InvalidOperationException("A motif fill needs its motif object."));
                 break;
         }
         return fill;
