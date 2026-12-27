@@ -1452,8 +1452,9 @@ def check_engine_refused(data):
 
 # ---- the solid vector project (string-run-vector) ---------------------------------------------
 # A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
-# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING and one
-# spool of 0.2 mm. Written by vector_project_bytes(), checked by check_vector_project().
+# white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING on the anchored
+# nail set VECTOR_ANCHORED of the image (a hatching motif), and one spool of 0.2 mm. Written by vector_project_bytes(),
+# checked by check_vector_project().
 VECTOR_TITLE = "Solid vector"
 VECTOR_SUPPORT = "Square 100"
 VECTOR_SIDE_MM = 100
@@ -1466,6 +1467,12 @@ VECTOR_NAIL_MM = 2
 VECTOR_MIN_DISTANCE_MM = 2
 VECTOR_STRING_MM = 0.2
 VECTOR_IMAGE_TYPE = "solid_shapes"
+# The hatching of the anchored set of the image, and the set (ADR 0048: its rules name their image). The step is at least
+# the minimum distance of the set and the spool diameter, which the core checks (core/src/placement/motif.cpp).
+VECTOR_HATCH = OrderedDict([("angle_deg", 45.0), ("step_mm", 5.0)])
+VECTOR_ANCHORED = OrderedDict([("placement", "motif"), ("max_nails", 300), ("seed", "a3f19c07e5b2d468"),
+                               ("min_distance_mm", VECTOR_MIN_DISTANCE_MM), ("nail_diameter_mm", VECTOR_NAIL_MM),
+                               ("motif", OrderedDict([("pattern", "hatching"), ("hatching", VECTOR_HATCH)]))])
 
 
 def vector_png(side, black):
@@ -1487,11 +1494,12 @@ def vector_png(side, black):
 
 def vector_string_record():
     """The String PATH_STRING of the solid vector project: complete, with the compute object the format requires (the
-    members of check_compute_path, core/src/jobs/jobs.cpp) and a hatching fill, so that the stored String is valid and
-    Start is enabled before any edit. The page edits the hatching in the scenario."""
-    rec = string_record(PATH_STRING, 1, 1, 1)
+    members of check_compute_path, core/src/jobs/jobs.cpp), so that the stored String is valid and Start is enabled before
+    any edit. It takes the anchored set of its image (string_record), and its hatching mirrors the motif of that set, as
+    the page writes it: the fill of a String is the pattern of its set."""
+    rec = string_record(PATH_STRING, 1, None, 1)
     rec["compute"] = OrderedDict([("mode", "vector"), ("algorithm", "greedy"), ("fill_pattern", "hatching"),
-                                  ("hatching", OrderedDict([("angle_deg", 0.0), ("step_mm", 2.0)])),
+                                  ("hatching", OrderedDict(VECTOR_HATCH)),
                                   ("max_length_m", 300.0), ("error_threshold_pct", 1), ("start_nail", None),
                                   ("line_count", 3000), ("resolution", "standard"), ("engine", "auto"),
                                   ("strategy", "sequential"), ("seed", 42), ("compare_strategies", False)])
@@ -1499,14 +1507,17 @@ def vector_string_record():
 
 
 def vector_compute():
-    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the support 1, the
-    layout 1 and the image 1, and the image type solid shapes."""
+    """The compute.json of the solid vector project: the layout settings, the String PATH_STRING on the image 1 with no
+    layout (the String takes the anchored set of the image), the image 1 of the type solid shapes, and that anchored set."""
     return OrderedDict([("version", 1), ("next_string_id", 2),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", VECTOR_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", VECTOR_NAIL_MM)]))])),
                         ("strings", OrderedDict([("1", vector_string_record())])),
                         ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
-                            [("type", VECTOR_IMAGE_TYPE)]))]))]))])
+                            [("type", VECTOR_IMAGE_TYPE)]))]))])),
+                        ("anchored", OrderedDict([(str(NAILS_ANCHORED_SET),
+                                                   OrderedDict([("image", 1)] + list(VECTOR_ANCHORED.items())))])),
+                        ("next_anchored_id", NAILS_ANCHORED_SET + 1)])
 
 
 def vector_project_bytes():
@@ -1548,7 +1559,8 @@ def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
     (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
-    square and white around it), one spool of VECTOR_STRING_MM and the String of compute.json. Returns the number of nails."""
+    square and white around it), one spool of VECTOR_STRING_MM and compute.json, which holds the String on the anchored set of
+    the image. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
