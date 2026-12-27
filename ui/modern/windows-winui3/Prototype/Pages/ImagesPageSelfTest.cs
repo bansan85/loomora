@@ -1,6 +1,6 @@
 // The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
-// the maximum number of nails, the reset of the customisation, the threshold of the image, the step of the gamma slider, the notice of a fill reset on an image
+// the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
 // fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
@@ -43,6 +43,7 @@ internal static class ImagesPageSelfTest
         CheckSetControls(failures);
         CheckThreshold(failures);
         CheckGammaSlider(failures);
+        CheckGammaRounding(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
@@ -527,6 +528,17 @@ internal static class ImagesPageSelfTest
         var page = new ImagesPage();
         Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider { StepFrequency: 0.1, SmallChange: 0.1 },
                "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
+    }
+
+    // The gamma that the Customisation stores has one decimal: a step of 0.1 can leave a binary rounding error (1.0000000000000002
+    // becomes 1), and the rounding is half away from zero.
+    private static void CheckGammaRounding(List<string> failures)
+    {
+        Expect(failures, ImagesPage.GammaOf(0.1 + 0.2) == 0.3, "a gamma of 0.1 + 0.2 must be stored as 0.3");
+        Expect(failures, ImagesPage.GammaOf(1.0000000000000002) == 1.0, "a gamma of 1.0000000000000002 must be stored as 1");
+        Expect(failures, ImagesPage.GammaOf(1.25) == 1.3, "a gamma of 1.25 must be stored as 1.3, a half rounds away from zero");
+        Expect(failures, ImagesPage.GammaOf(0.1) == 0.1 && ImagesPage.GammaOf(3) == 3,
+               "the bounds 0.1 and 3 of the gamma must be kept as they are");
     }
 
     // The default minimum distance between two anchored nails is 10 mm: the constant, the rules of a fill picked on the page, and the
