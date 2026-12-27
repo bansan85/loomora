@@ -337,7 +337,7 @@ internal static class ProjectCommands
     // The title bar button, Ctrl+N and the Home page button all run this command.
     public static async Task<bool> NewAsync()
     {
-        if (current != ProjectCommand.None)
+        if (CommandBusy(ProjectCommand.New))
             return false;
         current = ProjectCommand.New;
         try
@@ -375,7 +375,7 @@ internal static class ProjectCommands
 
     private static async Task OpenFileAsync(string? recentPath)
     {
-        if (current != ProjectCommand.None)
+        if (CommandBusy(ProjectCommand.Open))
             return;
         current = ProjectCommand.Open;
         try

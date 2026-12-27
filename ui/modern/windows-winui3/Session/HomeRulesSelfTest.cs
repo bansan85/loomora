@@ -174,14 +174,26 @@ internal static class HomeRulesSelfTest
             (ProjectCommand.Save, ProjectCommand.Export, "Save is running: wait for it to finish, then export again."),
             (ProjectCommand.SaveAs, ProjectCommand.Export, "Save as is running: wait for it to finish, then export again."),
             (ProjectCommand.Export, ProjectCommand.Export, "Export is running: wait for it to finish, then export again."),
+            (ProjectCommand.New, ProjectCommand.New, "New is running: wait for it to finish, then new again."),
+            (ProjectCommand.Open, ProjectCommand.New, "Open is running: wait for it to finish, then new again."),
+            (ProjectCommand.Save, ProjectCommand.New, "Save is running: wait for it to finish, then new again."),
+            (ProjectCommand.SaveAs, ProjectCommand.New, "Save as is running: wait for it to finish, then new again."),
+            (ProjectCommand.Export, ProjectCommand.New, "Export is running: wait for it to finish, then new again."),
+            (ProjectCommand.New, ProjectCommand.Open, "New is running: wait for it to finish, then open again."),
+            (ProjectCommand.Open, ProjectCommand.Open, "Open is running: wait for it to finish, then open again."),
+            (ProjectCommand.Save, ProjectCommand.Open, "Save is running: wait for it to finish, then open again."),
+            (ProjectCommand.SaveAs, ProjectCommand.Open, "Save as is running: wait for it to finish, then open again."),
+            (ProjectCommand.Export, ProjectCommand.Open, "Export is running: wait for it to finish, then open again."),
         };
         foreach (var (running, requested, notice) in rows)
             Expect(failures, ProjectCommands.BusyText(running, requested) == notice,
                    "busy: " + requested + " while " + running + " runs must name the running command");
-        Expect(failures, ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Save) == null
+        Expect(failures, ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.New) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Open) == null
+                         && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Save) == null
                          && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.SaveAs) == null
                          && ProjectCommands.BusyText(ProjectCommand.None, ProjectCommand.Export) == null,
-               "busy: an idle save, save as or export must give no busy notice");
+               "busy: an idle new, open, save, save as or export must give no busy notice");
     }
 
     private static void Expect(List<string> failures, bool passed, string check)
