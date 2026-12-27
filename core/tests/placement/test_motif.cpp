@@ -298,13 +298,18 @@ TEST_CASE("test_motif_refuses_foreign_member", "[placement][motif]") {
                              "spacing_mm is not a member of hatching");
         REQUIRE(placement::refusal_token(r.code) == std::string("foreign_member"));
     }
-    SECTION("the parameter object of another pattern") {
-        REQUIRE_FALSE(placement::parse_motif(
+    SECTION("the parameter object of another pattern is kept and checked") {
+        REQUIRE(placement::parse_motif(
             "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5},"
             "\"triangulation\":{\"spacing_mm\":10}}",
             m, r));
-        require_refusal_part(r, placement::RefusalCode::kForeignMember,
-                             "triangulation is not a member of hatching");
+        CHECK(m.pattern == placement::MotifPattern::kHatching);
+        CHECK(m.triangulation.spacing_um == 10000);
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5},"
+            "\"triangulation\":{\"spacing_mm\":100.5}}",
+            m, r));
+        require_refusal_part(r, placement::RefusalCode::kParameterOutOfRange, "triangulation.spacing_mm");
     }
     SECTION("an unknown member of the motif object") {
         REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"hatching\",\"colour\":\"red\","
