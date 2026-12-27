@@ -441,15 +441,23 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
         return refuse_vector(placement::RefusalCode::kNotSolidShapes, "the image is not solid shapes", msg, cap);
 
     // V5b and V5: a layout that holds a motif accepts its own pattern and parameters only. The
-    // Eulerian path has no motif, so it is always another pattern than the one of a motif layout.
-    // An anchored String runs the parameters of its set, so they are not compared with the request.
+    // Eulerian path has no parameters in the request, so the parameters are compared only for a
+    // motif run. An anchored String runs the parameters of its set, so they are not compared with
+    // the request.
     if (!checked->anchored && stored != nullptr) {
-        if (!has_run_motif)
+        if (token != motif_token(stored->pattern)) {
+            const std::string asked = checked->has_string
+                                          ? "the String " +
+                                                loomora::format::json::dec(checked->string_id) +
+                                                " fills with "
+                                          : "the request fills with ";
             return refuse_vector(placement::RefusalCode::kMotifOfOtherPattern,
-                                 std::string("the layout is the motif of ") +
-                                     motif_token(stored->pattern) + ", not of " + token,
+                                 "fill_pattern: " + asked + token + ", but the layout " +
+                                     loomora::format::json::dec(checked->layout) +
+                                     " has the motif " + motif_token(stored->pattern),
                                  msg, cap);
-        if (!placement::check_run_matches(*stored, run, refusal))
+        }
+        if (has_run_motif && !placement::check_run_matches(*stored, run, refusal))
             return refuse_vector(refusal, msg, cap);
     }
 
