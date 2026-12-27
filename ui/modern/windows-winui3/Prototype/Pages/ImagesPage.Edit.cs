@@ -308,7 +308,7 @@ public sealed partial class ImagesPage
         SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? widthProblem ?? string.Empty);
         SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacedFile == null ? string.Empty : "New image: " + _replacedFile);
-        SetTextOrCollapse(AnchoredSetNoteText, SetUsersNote(CurrentSetName(), users));
+        SetTextOrCollapse(AnchoredSetNoteText, NeedsSetNote() ?? SetUsersNote(CurrentSetName(), users));
 
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;

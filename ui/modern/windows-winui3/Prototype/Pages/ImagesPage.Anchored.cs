@@ -3,7 +3,8 @@
 // nail diameter, the minimum distance and the maximum number of nails. A set has rules only once a fill is picked. Its rules go with
 // the set when the set is removed. A set that a String uses is read only, with a note that names the Strings. Nothing is placed on
 // this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width of the image, in
-// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync).
+// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image needs a set:
+// until it has one, this tab says so (ImageSetRules).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -577,6 +578,11 @@ public sealed partial class ImagesPage
             ? "\"" + name + "\" is read only: the String " + names + " uses it."
             : "\"" + name + "\" is read only: the Strings " + names + " use it.";
     }
+
+    // The note of the Anchored nails tab for the image as the project holds it: a Solid shape image with no set needs one. Null when no
+    // note is due (ImageSetRules).
+    private string? NeedsSetNote() =>
+        _edited is { } edited ? ImageSetRules.MissingSetNote(TypeToken(edited.Current.Type), _sets.Count) : null;
 
     // The set dropdown is on when the image has a set and no reason keeps the editor off.
     internal static bool SetBoxEnabled(int setCount, string? offReason) => offReason == null && setCount > 0;
