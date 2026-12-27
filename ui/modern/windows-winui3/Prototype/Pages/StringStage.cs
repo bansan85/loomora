@@ -18,14 +18,14 @@ internal static class StringStage
     internal static async Task ShowSupportAsync(JobStage stage, ProjectSession session, FrameInfo? frame, LayoutInfo? layout,
                                                 Func<bool> current)
     {
-        stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>());
+        stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>(), frame?.Id);
         stage.SetLayoutNailingArea(null);
         if (frame == null || layout == null)
             return;
         List<LayoutNailMm>? nails = await ReadNailsAsync(session, layout.Id);
         if (!current())
             return;
-        stage.SetLayoutShapes(StageOutlineOf(frame), nails ?? new List<LayoutNailMm>());
+        stage.SetLayoutShapes(StageOutlineOf(frame), nails ?? new List<LayoutNailMm>(), frame?.Id);
         // The offset belongs to the fixed nail set: its nails are drawn at it.
         stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
     }

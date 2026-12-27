@@ -29,6 +29,9 @@ internal sealed class StageView
     private double _baseCentreX;
     private double _baseCentreY;
 
+    // The support the view shows, or null for none.
+    private uint? _supportId;
+
     private bool _panning;
     private Point _panStart;
     private double _panStartX;
@@ -94,6 +97,16 @@ internal sealed class StageView
         _panX = 0;
         _panY = 0;
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Shows the support `supportId` (null for none). Another id goes back to the default zoom with no pan. The same id keeps the
+    // zoom and the pan.
+    internal void ShowSupport(uint? supportId)
+    {
+        if (supportId == _supportId)
+            return;
+        _supportId = supportId;
+        Reset();
     }
 
     // Zooms around the anchor for a sum of wheel turns (120 for one notch): the zoom grows when the wheel is pushed away. Does

@@ -806,7 +806,7 @@ public sealed partial class SupportsPage
         if (_editing is not SupportItem support)
         {
             _drawnStage = null;
-            SupportStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>());
+            SupportStage.SetLayoutShapes(NoOutline, Array.Empty<LayoutNailMm>(), null);
             SupportStage.SetLayoutNailingArea(null);
             return;
         }
@@ -845,7 +845,7 @@ public sealed partial class SupportsPage
             SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
             SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
             SupportStage.SetSupportColour(support.Background);
-            SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails);
+            SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails, support.Id);
             SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
             SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
             SupportStage.LayoutOffsetMm = offset;

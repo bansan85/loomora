@@ -835,7 +835,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportStage.SetSupportColour(_background);
         SupportStage.SetLayoutNailingArea(null);
         SupportStage.LayoutOffsetMm = (0, 0);
-        SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>());
+        SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>(),
+                                     _editing?.Id);
     }
 
     // The message of the first field of the editor that holds a value out of range (the shape or the zone position), or null.

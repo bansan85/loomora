@@ -399,18 +399,15 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the shapes of the layout: the support outline (solid) and the nails (dots) at the current offset. The nails are in mm
-    // from the centre of the support. The shape of the layout is set by SetLayoutNailingArea.
-    public void SetLayoutShapes(SupportOutlineMm outline, IReadOnlyList<LayoutNailMm> nails)
+    // from the centre of the support. The shape of the layout is set by SetLayoutNailingArea. The support is named by its id
+    // (null for none): the same id keeps the view, another id starts at the view of the whole support.
+    public void SetLayoutShapes(SupportOutlineMm outline, IReadOnlyList<LayoutNailMm> nails, uint? supportId)
     {
         _outline = outline;
         _nails = nails;
         _mmScale = SupportSidePx / SupportSideMm(outline);
-        // Another support starts at the view of the whole support; the same support (its nails changed) keeps the view.
-        (double Width, double Height) extent = SupportExtentMm(outline);
-        bool anotherSupport = extent != _supportMm;
-        _supportMm = extent;
-        if (anotherSupport)
-            _view.Reset();
+        _supportMm = SupportExtentMm(outline);
+        _view.ShowSupport(supportId);
         RequestRender(RenderLayout);
     }
 
