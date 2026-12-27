@@ -55,6 +55,7 @@ internal static class ImagesPageSelfTest
         CheckFillKeepsRules(failures);
         CheckAnchoredObjectsKept(failures);
         CheckRunCarriesChosenPattern(failures);
+        CheckRotationAsTyped(failures);
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
@@ -835,6 +836,20 @@ internal static class ImagesPageSelfTest
         AnchoredRules? read = JobsEntry.ReadAnchoredRules(stored);
         Expect(failures, read is { } back && back.Fill.Count == 40 && back.Fill.Motif?["hatching"]?["step_mm"]?.GetValue<double>() == 12,
                "a set read back must keep its count and the hatching object of its motif");
+    }
+
+    // The rotation is kept in [-180, 180] as typed: -90, 180 and -180 stay. A left turn from 0 is -90, and a turn outside the range
+    // wraps into it.
+    private static void CheckRotationAsTyped(List<string> failures)
+    {
+        Expect(failures, ImagesPage.NormalizedDegrees(-90) == -90 && ImagesPage.NormalizedDegrees(180) == 180
+                         && ImagesPage.NormalizedDegrees(-180) == -180,
+               "a rotation in [-180, 180] must be kept as typed: -90, 180 and -180 stay");
+        double fromZero = 0;
+        Expect(failures, ImagesPage.NormalizedDegrees(fromZero - 90) == -90, "a left turn from 0 must give -90");
+        Expect(failures, ImagesPage.NormalizedDegrees(270) == -90 && ImagesPage.NormalizedDegrees(-270) == 90
+                         && ImagesPage.NormalizedDegrees(190) == -170,
+               "a turn outside [-180, 180] must wrap into the range");
     }
 
     // A run takes the object of the chosen pattern only: the request of a motif fill holds that object, and none of the other patterns.

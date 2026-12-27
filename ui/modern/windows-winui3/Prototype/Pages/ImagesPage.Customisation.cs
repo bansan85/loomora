@@ -67,19 +67,17 @@ public sealed partial class ImagesPage
 
     private async void RotateRight_Click(object sender, RoutedEventArgs e) => await Rotate(QuarterTurn);
 
-    // Turns the image by `degrees` and stores the turn. The slider shows the turn in (-180, 180].
+    // Turns the image by `degrees` and stores the turn. The slider shows the turn in [-180, 180].
     private Task Rotate(double degrees)
     {
         Quietly(() => RotationSlider.Value = NormalizedDegrees(RotationSlider.Value + degrees));
         return CustomisationCommittedAsync();
     }
 
-    // The degrees of a turn in (-180, 180], as the Rotation slider shows them.
-    private static double NormalizedDegrees(double degrees)
-    {
-        double turned = ((degrees % 360) + 360) % 360;
-        return turned > 180 ? turned - 360 : turned;
-    }
+    // The turn in [-180, 180] degrees, as the Rotation slider shows it and the core keeps it. A turn in the range is kept as typed,
+    // and another turn is wrapped into it.
+    internal static double NormalizedDegrees(double degrees) =>
+        degrees is >= -180 and <= 180 ? degrees : ((degrees + 180) % 360 + 360) % 360 - 180;
 
     // A slider follows its drag in the preview. Its value is stored on release (WireSliders).
     private void Customisation_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomisationChanged();

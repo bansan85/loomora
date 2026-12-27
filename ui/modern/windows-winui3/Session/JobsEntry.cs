@@ -57,7 +57,7 @@ internal sealed record PlacementCrop(double Left, double Top, double Width, doub
 // The placement of a String on its image (strings.<id>.placement): the zoom in percent (5 to 2000), the pan and the crop.
 internal sealed record StringPlacement(double ZoomPercent, PlacementPoint Pan, PlacementCrop Crop);
 
-// The geometry of an image (images.<id>.geometry): the turn in degrees and the two mirrors. The turn is stored in [0, 360).
+// The geometry of an image (images.<id>.geometry): the turn in degrees and the two mirrors. The turn is stored in [-180, 180], as typed.
 internal sealed record ImageGeometry(double RotationDeg, bool FlipHorizontal, bool FlipVertical);
 
 // The adjustments of an image (images.<id>.adjustments, ADR 0025), with the keys and ranges of the core. Threshold is null while
@@ -474,7 +474,7 @@ internal static class JobsEntry
     public static ImageGeometry ImageGeometryOf(ProjectSession session, uint image) =>
         ReadGeometry(Child(ImageRecordOf(session, image), "geometry"));
 
-    // Saves the geometry of an image (images.<id>.geometry). The backend normalises the turn to [0, 360).
+    // Saves the geometry of an image (images.<id>.geometry). The backend keeps the turn as typed, from -180 to 180.
     public static Task<(SessionResult Result, string? Problem)> SetImageGeometryAsync(ProjectSession session, uint image,
                                                                                     ImageGeometry geometry) =>
         UpdateAsync(session, root => ImageRecordOrNew(root, image)["geometry"] = new JsonObject
