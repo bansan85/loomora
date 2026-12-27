@@ -590,6 +590,9 @@ internal static class JobsEntry
     public static string? NetworkMode(ProjectSession session) =>
         ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
 
+    // Whether the Network page writes `chosen` as the network mode: the member is absent, or holds another mode.
+    public static bool NetworkModeNeedsWrite(string? stored, string chosen) => stored != chosen;
+
     // Saves the network mode in network.mode (only "local" is accepted, ADR 0025). The other members of network are kept.
     public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
         UpdateAsync(session, root =>

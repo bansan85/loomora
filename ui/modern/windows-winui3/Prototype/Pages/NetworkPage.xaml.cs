@@ -31,9 +31,10 @@ public sealed partial class NetworkPage : Page
             ProjectState.Changed -= ProjectState_Changed;
             ProjectState.Changed += ProjectState_Changed;
             ApplyState();
+            SaveLocalChoice();
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
-        // Attached after InitializeComponent: the initial selection (This device) does not run the handler.
+        // The initial selection (This device) raises no SelectionChanged: the mode is written when the page shows (Loaded).
         LocationRadios.SelectionChanged += LocationRadios_SelectionChanged;
         ApplyState();
     }
@@ -49,12 +50,12 @@ public sealed partial class NetworkPage : Page
         ReadOnly.Apply(LocationRadios, Session);
     }
 
-    // Saves the choice "This device" as network.mode "local" when the user changes the choice. Nothing is written into a
-    // light project, or while another operation of the session runs.
+    // Saves the choice "This device" as network.mode "local" when the page shows and the mode is absent or another one, and when the
+    // user changes the choice. Nothing is written into a light project, or while another operation of the session runs.
     private async void SaveLocalChoice()
     {
         if (_saving || !Session.HasProject || Session.IsReadOnly || Session.IsBusy ||
-            JobsEntry.NetworkMode(Session) == JobsEntry.LocalNetwork)
+            !JobsEntry.NetworkModeNeedsWrite(JobsEntry.NetworkMode(Session), JobsEntry.LocalNetwork))
             return;
         _saving = true;
         try

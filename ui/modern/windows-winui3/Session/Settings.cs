@@ -224,6 +224,7 @@ internal sealed class Settings
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
             SpoolItemsSelfTest.Run(failures);
+            NetworkModeSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
