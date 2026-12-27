@@ -1,6 +1,6 @@
 // The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
-// the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
+// the maximum number of nails, the reset of the customisation, the threshold of the image, the step of the gamma slider, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
 // fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
@@ -42,6 +42,7 @@ internal static class ImagesPageSelfTest
         CheckSetUsersNote(failures);
         CheckSetControls(failures);
         CheckThreshold(failures);
+        CheckGammaSlider(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
@@ -518,6 +519,14 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.ThresholdOf(false, 128) == null, "a disabled threshold must be off whatever the slider");
         Expect(failures, ImagesPage.ThresholdOf(false, 0) == null, "a disabled threshold must be off at 0");
         Expect(failures, ImagesPage.ThresholdOf(false, 255) == null, "a disabled threshold must be off at 255");
+    }
+
+    // The Gamma slider moves by 0.1 with the keyboard (SmallChange) and snaps to 0.1 steps (StepFrequency).
+    private static void CheckGammaSlider(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider { StepFrequency: 0.1, SmallChange: 0.1 },
+               "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
     }
 
     // The default minimum distance between two anchored nails is 10 mm: the constant, the rules of a fill picked on the page, and the
