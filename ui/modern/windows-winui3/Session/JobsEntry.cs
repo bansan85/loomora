@@ -27,6 +27,10 @@ internal sealed record HatchingParams(double AngleDeg, double StepMm);
 // The object of the polygonal_patterns fill pattern of a String's compute object: written only for "polygonal_patterns".
 internal sealed record PolygonalParams(string Shape, double CellSizeMm);
 
+// The motif of an anchored fill (spec 010, data-model section 2): its pattern and the parameters of that pattern. StepMm is the
+// hatching step, or the spacing of triangulation and Eulerian path. Shape and CellSizeMm belong to polygonal patterns.
+internal sealed record MotifParams(string Pattern, double AngleDeg, double StepMm, string Shape, double CellSizeMm);
+
 // The object of the least_squares algorithm of a String's compute object: written only for "least_squares".
 internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
 
@@ -619,14 +623,19 @@ internal static class JobsEntry
         return array;
     }
 
-    // The motif object of a fill (spec 010, data-model section 2): the pattern and its one parameter object, with the step in
-    // millimetres. Throws for a pattern the pages do not offer (a caller error).
-    internal static JsonObject MotifObject(string pattern, double stepMm) => pattern switch
+    // The motif object of a fill (spec 010, data-model section 2): the pattern, and the one object named after it with the members the
+    // core parser reads (core/src/placement/motif.cpp). Throws for a pattern the pages do not offer (a caller error).
+    internal static JsonObject MotifObject(MotifParams motif)
     {
-        "hatching" => new JsonObject { ["pattern"] = pattern, ["hatching"] = new JsonObject { ["step_mm"] = stepMm } },
-        "triangulation" => new JsonObject { ["pattern"] = pattern, ["triangulation"] = new JsonObject { ["spacing_mm"] = stepMm } },
-        _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, "The motif pattern is not hatching or triangulation."),
-    };
+        JsonObject parameters = motif.Pattern switch
+        {
+            "hatching" => new JsonObject { ["angle_deg"] = motif.AngleDeg, ["step_mm"] = motif.StepMm },
+            "triangulation" or "eulerian_path" => new JsonObject { ["spacing_mm"] = motif.StepMm },
+            "polygonal_patterns" => new JsonObject { ["shape"] = motif.Shape, ["cell_size_mm"] = motif.CellSizeMm },
+            _ => throw new ArgumentOutOfRangeException(nameof(motif), motif.Pattern, "The motif pattern is not one the pages offer."),
+        };
+        return new JsonObject { ["pattern"] = motif.Pattern, [motif.Pattern] = parameters };
+    }
 
     // The fill object of a placement (spec 011, section H): the placement, the count, the seed and the object of the placement
     // (edge, density, mesh or motif). The frame, layout, image and computed name are not part of it.

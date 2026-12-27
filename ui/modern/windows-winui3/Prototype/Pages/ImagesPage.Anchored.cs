@@ -45,11 +45,16 @@ public sealed partial class ImagesPage
     private const string DensityPoisson = "poisson_disk_sampling";
     private const string MotifHatching = "hatching";
     private const string MotifTriangulation = "triangulation";
+    private const string MotifPolygonal = "polygonal_patterns";
+    private const string MotifEulerian = "eulerian_path";
     private const double DefaultDiameterMm = 1;
     internal const double DefaultMinDistanceMm = 10;
     // The defaults of a grid spacing and of a motif step: 10 mm, so that they hold with the default minimum distance.
     internal const double DefaultGridSpacingMm = 10;
     internal const double DefaultMotifStepMm = 10;
+    // The defaults of the hatching angle and of the cell size of polygonal patterns, in degrees and millimetres (the core defaults).
+    internal const double DefaultHatchAngleDeg = 45;
+    internal const double DefaultCellSizeMm = 10;
     // The range of a motif step and of a grid spacing, in mm, as the core takes it (StepMinimumOf gives the smallest one).
     internal const double MinStepMm = 1;
     internal const double MaxStepMm = 100;
@@ -188,7 +193,8 @@ public sealed partial class ImagesPage
     // The controls of the chosen set. The width is the image's own and is not one of them.
     private Control[] AnchoredControls() => new Control[]
     {
-        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifStepBox,
+        AnchoredFillBox, EdgeDetectorBox, EdgeLowBox, EdgeHighBox, DensityRadio, DensityPercentBox, MotifRadio, MotifAngleBox,
+        MotifStepBox, PolygonShapeBox, CellSizeBox,
         GridSpacingBox, DiameterBox, MinDistanceBox, MaxNailsBox,
     };
 
@@ -315,6 +321,7 @@ public sealed partial class ImagesPage
             };
             MotifRadio.SelectedIndex = MotifPatternOf(rules?.Fill.Motif) == MotifTriangulation ? 1 : 0;
         });
+        ShowMotifFields();
         ShowStepMinimums(CurrentFill());
     }
 
@@ -322,6 +329,12 @@ public sealed partial class ImagesPage
     // distance that is not a number leaves the smallest step at MinStepMm.
     internal static double StepMinimumOf(double minDistanceMm) =>
         double.IsFinite(minDistanceMm) ? Math.Clamp(minDistanceMm, MinStepMm, MaxStepMm) : MinStepMm;
+
+    // The spacing Eulerian path takes when it is picked: the minimum distance, which is also its smallest spacing.
+    internal static double DefaultEulerianSpacingMm(double minDistanceMm) => StepMinimumOf(minDistanceMm);
+
+    // Why the hatching angle cannot be stored, or null when it can: a number from 0 to 180 degrees, as the core takes it.
+    internal static string? AngleProblem(double angleDeg) => new FieldRule("Hatching angle (degrees)", 0, 180).Problem(angleDeg);
 
     // Why a motif step or a grid spacing cannot be stored, or null when it can: a value from 1 to 100 mm, at least the minimum distance
     // (the core refuses a motif step below it). `label` names the field in the message.
@@ -334,7 +347,7 @@ public sealed partial class ImagesPage
             : null;
     }
 
-    // Sets the minimum of the motif step and of the grid spacing from the minimum distance. The box of the chosen fill is raised to
+    // Sets the minimum of the motif step, the cell size and the grid spacing from the minimum distance. The box of the chosen fill is raised to
     // that minimum when it holds less. The change is quiet, so the caller stores the value it shows.
     internal void ShowStepMinimums(string? fill)
     {
@@ -342,10 +355,11 @@ public sealed partial class ImagesPage
         Quietly(() =>
         {
             MotifStepBox.Minimum = minimum;
+            CellSizeBox.Minimum = minimum;
             GridSpacingBox.Minimum = minimum;
             NumberBox? step = fill switch
             {
-                JobsEntry.PlacementMotif => MotifStepBox,
+                JobsEntry.PlacementMotif => MotifSizeBox(),
                 JobsEntry.PlacementMesh => GridSpacingBox,
                 _ => null,
             };
@@ -408,7 +422,9 @@ public sealed partial class ImagesPage
             Seed = JobsEntry.NewSeed(),
             DensityMethod = DensityBlue,
             GridSpacingMm = DefaultGridSpacingMm,
-            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifHatching, DefaultMotifStepMm) : null,
+            Motif = fill == JobsEntry.PlacementMotif
+                ? JobsEntry.MotifObject(new MotifParams(MotifHatching, DefaultHatchAngleDeg, DefaultMotifStepMm, JobsEntry.SquaresShape, DefaultCellSizeMm))
+                : null,
         },
         DefaultMinDistanceMm,
         DefaultDiameterMm);
@@ -437,7 +453,7 @@ public sealed partial class ImagesPage
         {
             Count = (int)MaxNailsBox.Value,
             GridSpacingMm = GridSpacingBox.Value,
-            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifToken(), MotifStepBox.Value) : null,
+            Motif = fill == JobsEntry.PlacementMotif ? JobsEntry.MotifObject(MotifControls()) : null,
         };
         if (fill == JobsEntry.PlacementEdge)
             parameters = WithEdge(parameters, DetectorToken(), EdgeLowBox.Value, EdgeHighBox.Value);
@@ -447,6 +463,46 @@ public sealed partial class ImagesPage
     }
 
     private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
+
+    // The shape the list holds for polygonal patterns, Squares while none is chosen.
+    private string ShapeToken() => PolygonShapeBox.SelectedItem is ComboBoxItem { Tag: string shape } ? shape : JobsEntry.SquaresShape;
+
+    // The motif the controls hold: the chosen pattern with its parameters. The parameters of the other patterns are not used.
+    private MotifParams MotifControls() => new(MotifToken(), MotifAngleBox.Value, MotifStepBox.Value, ShapeToken(), CellSizeBox.Value);
+
+    // The controls of the chosen motif pattern: the angle of hatching, the step or spacing of hatching, triangulation and Eulerian
+    // path, and the shape and the cell size of polygonal patterns.
+    internal void ShowMotifFields()
+    {
+        string pattern = MotifToken();
+        MotifAngleBox.Visibility = VisibleIf(pattern == MotifHatching);
+        MotifStepBox.Visibility = VisibleIf(pattern != MotifPolygonal);
+        PolygonShapeBox.Visibility = VisibleIf(pattern == MotifPolygonal);
+        CellSizeBox.Visibility = VisibleIf(pattern == MotifPolygonal);
+    }
+
+    // The number boxes of the chosen motif pattern that the motif holds.
+    private double[] MotifNumbers() => MotifToken() switch
+    {
+        MotifHatching => new[] { MotifAngleBox.Value, MotifStepBox.Value },
+        MotifPolygonal => new[] { CellSizeBox.Value },
+        _ => new[] { MotifStepBox.Value },
+    };
+
+    // Why the motif cannot be stored, or null when it can: the hatching angle, then the size of the chosen pattern, which is at least
+    // the minimum distance (the core refuses a smaller one).
+    private string? MotifProblem()
+    {
+        string pattern = MotifToken();
+        if (pattern == MotifHatching && AngleProblem(MotifAngleBox.Value) is { } angleProblem)
+            return angleProblem;
+        return pattern == MotifPolygonal
+            ? StepProblem("Cell size (mm)", CellSizeBox.Value, MinDistanceBox.Value)
+            : StepProblem("Motif step (mm)", MotifStepBox.Value, MinDistanceBox.Value);
+    }
+
+    // The size box of the chosen motif pattern: the cell size of polygonal patterns, the step or spacing of the others.
+    private NumberBox MotifSizeBox() => MotifToken() == MotifPolygonal ? CellSizeBox : MotifStepBox;
 
     private string DetectorToken() => EdgeDetectorBox.SelectedItem is ComboBoxItem { Tag: string detector } ? detector : DetectorCanny;
 
@@ -488,7 +544,7 @@ public sealed partial class ImagesPage
     {
         JobsEntry.PlacementEdge => new[] { EdgeLowBox.Value, EdgeHighBox.Value },
         JobsEntry.PlacementDensity => new[] { DensityPercentBox.Value },
-        JobsEntry.PlacementMotif => new[] { MotifStepBox.Value },
+        JobsEntry.PlacementMotif => MotifNumbers(),
         JobsEntry.PlacementMesh => new[] { GridSpacingBox.Value },
         _ => Array.Empty<double>(),
     };
@@ -514,7 +570,7 @@ public sealed partial class ImagesPage
         {
             JobsEntry.PlacementEdge => EdgeThresholdsProblem(EdgeLowBox.Value, EdgeHighBox.Value),
             JobsEntry.PlacementDensity => PercentProblem(DensityPercentBox.Value),
-            JobsEntry.PlacementMotif => StepProblem("Motif step (mm)", MotifStepBox.Value, MinDistanceBox.Value),
+            JobsEntry.PlacementMotif => MotifProblem(),
             JobsEntry.PlacementMesh => StepProblem("Grid spacing (mm)", GridSpacingBox.Value, MinDistanceBox.Value),
             _ => null,
         };
@@ -824,6 +880,17 @@ public sealed partial class ImagesPage
     private async void Anchored_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => await AnchoredChangedAsync();
 
     private async void Anchored_SelectionChanged(object sender, SelectionChangedEventArgs e) => await AnchoredChangedAsync();
+
+    // A motif pattern is picked: Eulerian path takes its default spacing, and the controls of the pattern show.
+    private async void MotifRadio_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_quiet || _edited == null)
+            return;
+        if (MotifToken() == MotifEulerian)
+            Quietly(() => MotifStepBox.Value = DefaultEulerianSpacingMm(MinDistanceBox.Value));
+        ShowMotifFields();
+        await AnchoredChangedAsync();
+    }
 
     // An option or a number changed: the minimums of the steps follow the minimum distance, then the rules are stored when they are valid.
     private async Task AnchoredChangedAsync()

@@ -411,20 +411,46 @@
                                         </StackPanel>
 
                                         <StackPanel x:Name="MotifOptions" Spacing="4" Visibility="Collapsed">
-                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="Anchored_SelectionChanged"
+                                            <RadioButtons x:Name="MotifRadio" Header="Motif pattern" SelectionChanged="MotifRadio_SelectionChanged"
                                                           AutomationProperties.Name="Motif pattern"
                                                           AutomationProperties.AutomationId="images.anchored-motif-radio">
                                                 <RadioButton Content="Hatching" Tag="hatching" AutomationProperties.Name="Hatching"
                                                              AutomationProperties.AutomationId="images.anchored-motif-hatching-radio" />
                                                 <RadioButton Content="Triangulation" Tag="triangulation" AutomationProperties.Name="Triangulation"
                                                              AutomationProperties.AutomationId="images.anchored-motif-triangulation-radio" />
+                                                <RadioButton Content="Polygonal patterns" Tag="polygonal_patterns"
+                                                             AutomationProperties.Name="Polygonal patterns"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-polygonal-patterns-radio" />
+                                                <RadioButton Content="Eulerian path" Tag="eulerian_path"
+                                                             AutomationProperties.Name="Eulerian path"
+                                                             AutomationProperties.AutomationId="images.anchored-motif-eulerian-path-radio" />
                                             </RadioButtons>
+                                            <NumberBox x:Name="MotifAngleBox" Header="Hatching angle (degrees)" Width="160" Value="45" SmallChange="1"
+                                                       Minimum="0" Maximum="180" LargeChange="10" Visibility="Collapsed"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Hatching angle"
+                                                       AutomationProperties.HelpText="From 0 to 180 degrees."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-angle-number" />
                                             <NumberBox x:Name="MotifStepBox" Header="Motif step (mm)" Width="160" Value="10" SmallChange="0.5"
                                                        Minimum="1" Maximum="100"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
                                                        AutomationProperties.Name="Motif step in millimetres"
                                                        AutomationProperties.HelpText="From the minimum distance to 100 mm."
                                                        AutomationProperties.AutomationId="images.anchored-motif-step-number" />
+                                            <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" Width="160" SelectedIndex="0"
+                                                      Visibility="Collapsed" SelectionChanged="Anchored_SelectionChanged"
+                                                      AutomationProperties.Name="Polygon shape"
+                                                      AutomationProperties.AutomationId="images.anchored-motif-shape-combo">
+                                                <ComboBoxItem Content="Squares" Tag="squares" />
+                                                <ComboBoxItem Content="Diamonds" Tag="diamonds" />
+                                                <ComboBoxItem Content="Honeycomb" Tag="honeycomb" />
+                                            </ComboBox>
+                                            <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Width="160" Value="10" SmallChange="0.5"
+                                                       Minimum="1" Maximum="100" Visibility="Collapsed"
+                                                       SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                       AutomationProperties.Name="Cell size in millimetres"
+                                                       AutomationProperties.HelpText="From the minimum distance to 100 mm."
+                                                       AutomationProperties.AutomationId="images.anchored-motif-cell-size-number" />
                                         </StackPanel>
 
                                         <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Width="160" Value="10" SmallChange="0.5"
