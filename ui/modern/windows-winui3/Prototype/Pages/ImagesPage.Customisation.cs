@@ -110,7 +110,7 @@ public sealed partial class ImagesPage
         {
             Brightness = BrightnessSlider.Value,
             Contrast = ContrastSlider.Value,
-            Gamma = GammaSlider.Value,
+            Gamma = GammaOf(GammaSlider.Value),
             Blur = BlurSlider.Value,
             Threshold = ThresholdOf(ThresholdCheck.IsChecked == true, ThresholdSlider.Value),
             Grayscale = GrayscaleCheck.IsChecked == true,
@@ -133,6 +133,10 @@ public sealed partial class ImagesPage
     // The threshold while its check is on: the slider value rounded to a whole number (Math.Round rounds a half to the even
     // neighbour), null (off) otherwise.
     internal static int? ThresholdOf(bool enabled, double slider) => enabled ? (int)Math.Round(slider) : null;
+
+    // The gamma stored from the slider, rounded to one decimal: a step of 0.1 can leave a binary rounding error, such as
+    // 1.0000000000000002. Math.Round rounds a half away from zero.
+    internal static double GammaOf(double slider) => Math.Round(slider, 1, MidpointRounding.AwayFromZero);
 
     // The values of Reset all edits: the rotation, the mirrors, the tones and the filters return to their defaults. The
     // other values are kept as they are.
