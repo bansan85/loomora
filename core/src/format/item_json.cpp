@@ -438,6 +438,16 @@ std::string result_json(const model::Result &r) {
     w.field_uint("left_out_strings", r.left_out_strings);
     if (r.has_stop_reason)
         w.field_uint("stop_reason", r.stop_reason);
+    if (!r.bookmarks.empty()) {
+        w.key("bookmarks");
+        w.begin_array();
+        for (std::size_t i = 0; i < r.bookmarks.size(); ++i) {
+            w.begin_object();
+            w.field_uint("step", r.bookmarks[i].step);
+            w.end_object();
+        }
+        w.end_array();
+    }
     w.end_object();
     return out;
 }
@@ -713,6 +723,12 @@ void parse_result_json(const std::string &text, model::Result &out, model::NailT
             r.levels = f.boolean("levels");
         model::read_result_run_members(f, r);
         out = r;
+    });
+}
+
+void parse_bookmarks_json(const std::string &text, std::vector<model::Bookmark> &out) {
+    as_item(text, "bookmarks", [&](const json::Document &doc) {
+        model::parse_bookmarks(doc, "bookmarks", "bookmarks", out);
     });
 }
 

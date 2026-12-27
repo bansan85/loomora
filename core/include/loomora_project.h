@@ -282,6 +282,17 @@ LOOMORA_API int32_t loomora_editor_set_export(loomora_editor *e, const char *jso
    LOOMORA_ERR_INVALID for a NULL editor, or a NULL buf with a sufficient cap. No NUL is written. */
 LOOMORA_API int64_t loomora_editor_export_json(const loomora_editor *e, uint8_t *buf, size_t cap);
 
+/* Replaces the workshop bookmarks of result `result` by the steps of `json`, a JSON array with one
+   object per bookmark: {"step": n}, n the 1-based step kept (from 1 to the steps of the result), at
+   most 256 bookmarks and no step twice. "[]" removes them all. The result, its sequence and its
+   nails do not change. Read back with loomora_project_item_json (the member bookmarks of the
+   result). Returns 0. LOOMORA_ERR_INVALID for a NULL argument; LOOMORA_ERR_NOT_FOUND for an unknown
+   result; LOOMORA_ERR_INVALID_ITEM when the text is not a JSON array of objects with an integer
+   step, or a bookmark is out of range, repeated, or there are more than 256. A refused call changes
+   nothing. */
+LOOMORA_API int32_t loomora_editor_set_result_bookmarks(loomora_editor *e, uint32_t result,
+                                                        const char *json);
+
 /* Validates the staged project, writes a new archive and replaces `path` atomically: after any
    failure, including LOOMORA_ERR_CANCELLED from the progress callback, the previous file is intact
    and no temporary file is left. `modified_at` is the caller's time. `options`: LOOMORA_SAVE_*.

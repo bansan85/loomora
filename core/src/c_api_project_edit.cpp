@@ -407,6 +407,19 @@ int32_t loomora_editor_set_export(loomora_editor *e, const char *json) {
     }
 }
 
+int32_t loomora_editor_set_result_bookmarks(loomora_editor *e, uint32_t result, const char *json) {
+    if (LOOMORA_UNLIKELY(e == nullptr || json == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        std::vector<loomora::format::model::Bookmark> bookmarks;
+        loomora::format::parse_bookmarks_json(text_of(json), bookmarks);
+        e->editor.set_result_bookmarks(result, bookmarks);
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int64_t loomora_editor_export_json(const loomora_editor *e, uint8_t *buf, size_t cap) {
     if (LOOMORA_UNLIKELY(e == nullptr))
         return LOOMORA_ERR_INVALID;

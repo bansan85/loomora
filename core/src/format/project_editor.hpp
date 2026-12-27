@@ -289,6 +289,11 @@ class ProjectEditor {
     void image_set_width_cm(std::uint32_t image, double width_cm);
     // The thumbnail of an image or a result.
     void replace_thumbnail(int kind, std::uint32_t id, const ByteSpan &png);
+    // Replaces the workshop bookmarks of result `id` by `bookmarks`. The result, its sequence and
+    // its nails stay. NOT_FOUND for an unknown result; LOOMORA_ERR_INVALID_ITEM when check_result
+    // refuses the bookmarks (more than kMaxBookmarks, a step outside 1 to the steps of the result,
+    // a step given twice). A refused call changes nothing.
+    void set_result_bookmarks(std::uint32_t id, const std::vector<model::Bookmark> &bookmarks);
     void remove_item(int kind, std::uint32_t id, bool confirm);
     // `ids` must be a permutation of the identifiers of the kind (INVALID_ITEM otherwise).
     void set_order(int kind, const std::vector<std::uint32_t> &ids);

@@ -63,6 +63,10 @@ void parse_image_json(const std::string &text, model::Image &out);
 // model::parse_export_settings reads them. Not valid JSON, not an object, a member of the wrong
 // type or an unknown token throws FormatError(LOOMORA_ERR_INVALID_ITEM) carrying the member's path.
 void parse_export_settings_json(const std::string &text, model::ExportSettings &out);
+// The array text of loomora_editor_set_result_bookmarks: one object with `step` per bookmark. Not
+// valid JSON, not an array, or an element of the wrong type throws
+// FormatError(LOOMORA_ERR_INVALID_ITEM) carrying the path.
+void parse_bookmarks_json(const std::string &text, std::vector<model::Bookmark> &out);
 // `nails` receives the nails of an anchored run (the "nails" array of the text); empty otherwise.
 void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails);
 

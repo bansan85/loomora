@@ -48,6 +48,12 @@ void parse_layout(const json::Value &root, Layout &out, const std::string &entry
 void parse_image(const json::Value &root, Image &out, const std::string &entry);
 void parse_result(const json::Value &root, Result &out, const std::string &entry);
 
+// Reads a `bookmarks` array into `out`: each element an object with the integer `step`. A value
+// that is not an array or not an object throws FormatError(LOOMORA_ERR_CORRUPT) with the schema.*
+// code and the path (`path` names the array). The count and the steps are check_result's.
+void parse_bookmarks(const json::Value &list, const std::string &entry, const std::string &path,
+                     std::vector<Bookmark> &out);
+
 // Reads the optional `motif` member of the layout object `layout` (spec 010, contracts/motif-layout.md
 // section 1). The object comes from a file or from the application, so it is untrusted: it is read
 // by placement::parse_motif and by no other parser. A member that is absent leaves `out.has_motif`

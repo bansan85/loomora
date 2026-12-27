@@ -435,6 +435,19 @@ void parse_image(const Value &root, Image &im, const std::string &entry) {
     parse_entry_ref(f, "thumbnail", im.thumbnail);
 }
 
+void parse_bookmarks(const Value &list, const std::string &entry, const std::string &path,
+                     std::vector<Bookmark> &out) {
+    array_of(list, entry, path);
+    out.clear();
+    out.reserve(list.Size());
+    for (rapidjson::SizeType i = 0; i < list.Size(); ++i) {
+        const Fields g(list[i], entry, index_path(path, i));
+        Bookmark bookmark;
+        bookmark.step = g.u64("step");
+        out.push_back(bookmark);
+    }
+}
+
 void parse_result(const Value &root, Result &r, const std::string &entry) {
     const Fields f(root, entry, "");
     r.id = f.u32("id");
@@ -485,6 +498,9 @@ void parse_result(const Value &root, Result &r, const std::string &entry) {
     r.has_settings = f.has("settings");
     if (r.has_settings)
         parse_entry_ref(f, "settings", r.settings);
+    r.bookmarks.clear();
+    if (f.has("bookmarks"))
+        parse_bookmarks(f.get("bookmarks"), entry, f.path_of("bookmarks"), r.bookmarks);
     // The String snapshot is kept as it is, compact: the model does not read its members.
     r.string_json.clear();
     if (f.has("string")) {
