@@ -133,7 +133,7 @@
                                               AutomationProperties.Name="Support"
                                               AutomationProperties.AutomationId="string.support-combo" />
                                     <TextBlock Text="Fixed nail set" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <ComboBox x:Name="FixedSetBox" PlaceholderText="No fixed nail set" HorizontalAlignment="Stretch"
+                                    <ComboBox x:Name="FixedSetBox" HorizontalAlignment="Stretch"
                                               SelectionChanged="FixedSetBox_SelectionChanged"
                                               AutomationProperties.Name="Fixed nail set"
                                               AutomationProperties.AutomationId="string.fixed-set-combo" />

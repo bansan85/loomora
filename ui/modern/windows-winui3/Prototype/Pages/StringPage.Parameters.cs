@@ -530,14 +530,16 @@ public sealed partial class StringPage
             }
             else
             {
-                ApplyEditing(control, help, NailSetReason(control));
+                // The fixed nail set dropdown gives its placeholder reason as help text too, so assistive tools read it.
+                string normalHelp = control == FixedSetBox ? (FixedSetReason() ?? help) : help;
+                ApplyEditing(control, normalHelp, NailSetReason(control));
             }
         }
     }
 
     // The reason a nail source dropdown is disabled, null for the other controls and for a dropdown that can be chosen.
     private string? NailSetReason(Control control) =>
-        control == FixedSetBox ? FixedSetReason() : control == AnchoredSetBox ? AnchoredSetReason() : null;
+        control == FixedSetBox ? FixedSetDisabledReason() : control == AnchoredSetBox ? AnchoredSetReason() : null;
 
     // The reason the String cannot run, from the page's own range check, then the first refusal of loomora_path_validate for the
     // stored String, verbatim (spec 006 D-UI2). The core checks the saved String only: an unsaved edit is checked when Start saves

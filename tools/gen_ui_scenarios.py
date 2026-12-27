@@ -2091,8 +2091,8 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "US3 AS2: Portrait circle takes the support Square 50 with its fixed nail set Nailing area 2, and Shapes on circle takes "
             "Circle 200 with the image Shapes, which has anchored nails",
-            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because Circle 200 "
-            "has no fixed nail set",
+            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because the image "
+            "Shapes has anchored nails and a String takes one nail source",
             "FR-026: on Shapes on circle, Start (string.start-button) is enabled on the Run sub-tab",
             "expect_file same-bytes: no String is saved by these steps",
         ],
@@ -2985,7 +2985,7 @@ COVERAGE_SCENARIOS = (
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
-            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty "
+            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is enabled and empty "
             "after the support change, and the set is chosen again after the change back to Square 50",
             "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step "
             "that reads one entry, so they are not checked here (open point, T014)",
@@ -2994,7 +2994,7 @@ COVERAGE_SCENARIOS = (
         string_open_steps(NAILS_PATH, "Portrait circle") + [
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect_disabled": "string.fixed-set-combo"},
+            {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},

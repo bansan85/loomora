@@ -1,7 +1,8 @@
 // The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
-// disabled, the fixed nail set chosen when the support changes, the anchored sets of an image and the choice of a nail
-// source, the support and the image a new String starts with, the anchored count text, the orientation of the String stage
-// and the stored pan of the image. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
+// disabled, the fixed nail set chosen when the support changes, the enabled state and the placeholder reason of the fixed
+// nail set dropdown, the anchored sets of an image and the choice of a nail source, the support and the image a new String
+// starts with, the anchored count text, the orientation of the String stage and the stored pan of the image. Called by
+// Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +27,8 @@ internal static class StringPageSelfTest
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
         CheckFixedSetAfterSupportChange(failures);
+        CheckFixedSetBoxEnabled(failures);
+        CheckFixedSetReason(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckNailChoice(failures);
         CheckAnchoredSetAfterImageChange(failures);
@@ -141,6 +144,30 @@ internal static class StringPageSelfTest
             "a support with exactly one fixed nail set must select it");
         Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7, 9 }) == null,
             "a support with several fixed nail sets must leave the choice empty, so the user picks one");
+    }
+
+    // The fixed nail set dropdown stays enabled with no fixed nail set. The core refuses a String with a fixed set and an
+    // anchored set, so the dropdown is off only while the image has anchored nails.
+    private static void CheckFixedSetBoxEnabled(List<string> failures)
+    {
+        Expect(failures, StringPage.FixedSetBoxEnabled(imageAnchored: false),
+            "the fixed nail set dropdown must stay enabled with no fixed nail set");
+        Expect(failures, !StringPage.FixedSetBoxEnabled(imageAnchored: true),
+            "the fixed nail set dropdown must be disabled with an image that has anchored nails");
+    }
+
+    // The placeholder of the fixed nail set dropdown gives its reason: the support has no set, or the image has anchored nails.
+    // A dropdown that lists the sets of a support has no reason while the image has no anchored nails.
+    private static void CheckFixedSetReason(List<string> failures)
+    {
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: false) == StringPage.NoFixedSetReason,
+            "the placeholder of the fixed nail set dropdown must give the reason when the support has no fixed nail set");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: false) == null,
+            "the fixed nail set dropdown must give no reason when the support has sets and the image has no anchored nails");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: true) == StringPage.ImageAnchoredReason,
+            "the placeholder of the fixed nail set dropdown must give the reason of the anchored nails of the image");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: true) == StringPage.NoFixedSetReason,
+            "an image with anchored nails and a support with no fixed nail set must give the reason of the support");
     }
 
     // A new String starts with the support or the image of the project when the project has exactly one of them.
