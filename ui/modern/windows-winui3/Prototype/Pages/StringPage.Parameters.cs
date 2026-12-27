@@ -46,6 +46,10 @@ public sealed partial class StringPage
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
+    // The maximum length (m) and the line count the person typed on a new String. Null for a field the person never typed.
+    private double? _typedMaxLengthM;
+    private double? _typedLines;
+
     // True when the image of the String is a solid-shapes image, which computes in the vector mode.
     private bool SolidImage => _imageId is uint image && JobsEntry.ImageType(Session, image) == SolidShapesType;
 
@@ -295,7 +299,17 @@ public sealed partial class StringPage
     // The layer slider runs from 0 to the number of lines.
     private void LinesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
+        if (!_loading)
+            _typedLines = LinesBox.Value;
         UpdateLayer();
+        ParameterChanged();
+    }
+
+    // The maximum length the person types is kept when the core defaults change (ShowCoreDefaults).
+    private void MaxLengthBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_loading)
+            _typedMaxLengthM = MaxLengthBox.Value;
         ParameterChanged();
     }
 
@@ -407,16 +421,21 @@ public sealed partial class StringPage
     }
 
     // A new String takes the lines and the maximum length the core gives for it (JobsEntry.StringDefaultsOf). The core gives none
-    // while the String has no spool, support or nail source: the fields then stay empty, and Start is refused.
+    // while the String has no spool, support or nail source: the fields then stay empty, and Start is refused. A value the person
+    // typed stays (FieldAfterDefaults).
     private void ShowCoreDefaults()
     {
         (double? maxLength, int? lines) = JobsEntry.StringDefaultsOf(Session, CurrentString());
         Quietly(() =>
         {
-            MaxLengthBox.Value = maxLength is double length ? length : double.NaN;
-            LinesBox.Value = lines is int count ? count : double.NaN;
+            MaxLengthBox.Value = FieldAfterDefaults(_typedMaxLengthM, maxLength);
+            LinesBox.Value = FieldAfterDefaults(_typedLines, lines);
         });
     }
+
+    // The value a new String's field shows once the core defaults are read: the typed value stays, a field the person never typed
+    // (null) takes the core default, and a field with no core default is empty (NaN).
+    internal static double FieldAfterDefaults(double? typed, double? coreDefault) => typed ?? coreDefault ?? double.NaN;
 
     // A saved String that holds no line count or no maximum length shows the core's default for each of them, as a new String does.
     // Without an editor (a light project) the default is empty, as it is for a String with no spool.

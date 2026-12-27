@@ -1,6 +1,7 @@
 // The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
-// anchored count text, the orientation of the String stage and the stored pan of the image. Called by Settings.SelfTest.
+// anchored count text, the orientation of the String stage, the stored pan of the image and the typed limits of a new String.
+// Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,21 @@ internal static class StringPageSelfTest
         CheckPanUp(failures);
         CheckFillControlRemoved(failures);
         CheckStartNailNeedsFixedSet(failures);
+        CheckTypedLimitsKept(failures);
+    }
+
+    // A new String keeps the maximum length and the line count the person typed when its support, image or spool changes. A field the
+    // person never typed takes the core default, and a field with no core default, or one the person cleared, stays empty.
+    private static void CheckTypedLimitsKept(List<string> failures)
+    {
+        Expect(failures, StringPage.FieldAfterDefaults(5, 10) == 5,
+            "a typed maximum length or line count must be kept when the core defaults change");
+        Expect(failures, StringPage.FieldAfterDefaults(null, 10) == 10,
+            "a maximum length or line count the person never typed must take the core default");
+        Expect(failures, double.IsNaN(StringPage.FieldAfterDefaults(null, null)),
+            "a field the person never typed with no core default must stay empty");
+        Expect(failures, double.IsNaN(StringPage.FieldAfterDefaults(double.NaN, 10)),
+            "a field the person cleared must stay empty instead of taking the core default");
     }
 
     // A start nail is kept for a fixed nail set only: an anchored set has none, and a fixed set keeps the typed one.

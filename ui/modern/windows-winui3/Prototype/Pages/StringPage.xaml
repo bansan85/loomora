@@ -320,7 +320,7 @@
                             <Border x:Name="MaxLengthFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                 <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
-                                       ValueChanged="SavedNumber_ValueChanged"
+                                       ValueChanged="MaxLengthBox_ValueChanged"
                                        AutomationProperties.Name="Maximum string length (m)"
                                        AutomationProperties.HelpText="Weaving stops when this length of string is used."
                                        AutomationProperties.AutomationId="string.maximum-string-length-number" />

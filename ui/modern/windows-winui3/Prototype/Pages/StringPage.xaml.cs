@@ -259,6 +259,8 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         _canvas = null;
         _tab = Tab.Data;
         _spools = Array.Empty<uint>();
+        _typedMaxLengthM = null;
+        _typedLines = null;
         Quietly(() => NameBox.Text = DefaultStringName(_strings.Select(stored => stored.Name)));
         ShowStringValues(ComputePathParams.Default, DefaultResultName);
         ShowCoreDefaults();
