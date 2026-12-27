@@ -274,21 +274,30 @@ PointUm point_at_arc(const std::vector<Point> &polygon, const std::vector<double
     return out;
 }
 
-// The fill positions of one closed loop of the outline fill (FR-007a, research R9): wanted nails spread along the loop, on
-// the part inside the layout and at the minimum distance from the nails already placed (the singular points and the fill of
-// the loops before). The loop is sampled along its length. A loop with no obstacle takes its nails by equal arc length
-// (place_on_contour). Otherwise each run of free samples, a free arc between two obstacles, takes its share of the nails by
-// length (allocate_by_length), at most the nails it holds at the minimum distance, and its nails sit at equal arc length
-// from its first free sample to its last. The caller checks each position before it keeps it. dropped_outside is set when a
-// sample lies outside the layout; cancelled when the run is cancelled.
+// The fill positions of one contour of the outline fill (FR-007a, research R9), a closed loop or an
+// open chain (`open`): wanted nails spread along it, on the part inside the layout and at the
+// minimum distance from the nails already placed (the singular points and the fill of the contours
+// before). The contour is sampled along its length. A contour with no obstacle takes its nails by
+// equal arc length (place_on_contour, or place_on_open_chain for an open chain). Otherwise each run
+// of free samples, a free arc between two obstacles, takes its share of the nails by length
+// (allocate_by_length), at most the nails it holds at the minimum distance, and its nails sit at
+// equal arc length from its first free sample to its last. A run that reaches an end of an open
+// chain keeps half a step between that end and its nearest nail (FR-002b). The caller checks each
+// position before it keeps it. dropped_outside is set when a sample lies outside the layout,
+// refused_distance when fewer positions than wanted are given and the minimum distance, to a nail
+// or to the support edge, blocks a sample; cancelled when the run is cancelled.
 std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, double half_pixel_mm,
-                                    const std::vector<Point> &polygon, std::uint32_t wanted, std::int64_t min_um,
-                                    bool &dropped_outside, bool &cancelled) {
+                                    const std::vector<Point> &polygon, bool open,
+                                    std::uint32_t wanted, std::int64_t min_um,
+                                    bool &dropped_outside, bool &refused_distance,
+                                    bool &cancelled) {
     std::vector<PointUm> positions;
     const std::size_t m = polygon.size();
+    if (m < (open ? 2u : 3u) || wanted == 0)
+        return positions;
     const std::vector<double> arc = arc_table(polygon);
-    const std::int64_t total_um = round_to_um(arc[m]);
-    if (m < 3 || wanted == 0 || total_um < 1)
+    const std::int64_t total_um = round_to_um(arc[open ? m - 1 : m]);
+    if (total_um < 1)
         return positions;
 
     // The sample step: an eighth of the minimum distance, coarser only when the loop would need too many samples.
@@ -298,6 +307,7 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
     const std::size_t count = static_cast<std::size_t>((total_um + step_um - 1) / step_um);
     std::vector<bool> is_free(count, false);
     bool any_blocked = false;
+    bool near_nail_or_edge = false;
     for (std::size_t k = 0; k < count; ++k) {
         if (!ctx.attempt()) {
             cancelled = true;
@@ -307,32 +317,39 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
             point_at_arc(polygon, arc, static_cast<double>(static_cast<std::int64_t>(k) * step_um) / 1000.0);
         if (layout_kind(geometry, half_pixel_mm, p.x, p.y) == 0)
             dropped_outside = true;
-        else
+        else {
             is_free[k] = ctx.accepts(p.x, p.y);
+            near_nail_or_edge = near_nail_or_edge || !is_free[k];
+        }
         if (!is_free[k])
             any_blocked = true;
     }
     if (!any_blocked)
-        return place_on_contour(polygon, wanted);
+        return open ? place_on_open_chain(polygon, wanted, min_um)
+                    : place_on_contour(polygon, wanted);
 
-    // The free arcs: the runs of free samples, as arc positions in micrometres. The walk starts at a blocked sample, so a
-    // run never wraps around it; the positions of a run that crosses the start of the loop go past the length.
+    // The free arcs: the runs of free samples, as arc positions in micrometres. The walk of a loop
+    // starts at a blocked sample, so a run never wraps around it; the positions of a run that
+    // crosses the start of the loop go past the length. The walk of an open chain goes from its
+    // first end to its last one. The walk of both closes the last run.
     struct FreeArc {
         std::int64_t start_um;
         std::int64_t end_um;
+        std::int64_t start_margin; // 1 when the run starts at an end of an open chain, else 0
+        std::int64_t end_margin;   // the same for its end
         std::int64_t capacity;
         std::int64_t share;
     };
-    std::size_t first_blocked = 0;
-    while (first_blocked < count && is_free[first_blocked])
-        ++first_blocked;
+    std::size_t origin = 0;
+    while (!open && origin < count && is_free[origin])
+        ++origin;
     std::vector<FreeArc> arcs;
     bool in_run = false;
     std::int64_t run_start = 0;
-    for (std::size_t j = 1; j <= count; ++j) {
-        const std::size_t k = (first_blocked + j) % count;
-        const std::int64_t position = static_cast<std::int64_t>(first_blocked + j) * step_um;
-        if (is_free[k]) {
+    for (std::size_t j = 0; j <= count; ++j) {
+        const std::size_t k = origin + j;
+        const std::int64_t position = static_cast<std::int64_t>(k) * step_um;
+        if (open ? j < count && is_free[k] : is_free[k % count]) {
             if (!in_run) {
                 in_run = true;
                 run_start = position;
@@ -341,8 +358,13 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
             in_run = false;
             FreeArc run = FreeArc();
             run.start_um = run_start;
-            run.end_um = position - step_um;
-            run.capacity = (run.end_um - run.start_um) / min_um + 1; // the nails at min_um apart that the run holds
+            run.start_margin = open && run_start == 0 ? 1 : 0;
+            run.end_margin = open && j == count ? 1 : 0;
+            run.end_um = run.end_margin != 0 ? total_um : position - step_um;
+            // The nails at min_um apart that the run holds: a margin takes half a step.
+            run.capacity = (2 * (run.end_um - run.start_um) +
+                            (2 - run.start_margin - run.end_margin) * min_um) /
+                           (2 * min_um);
             run.share = 0;
             arcs.push_back(run);
         }
@@ -374,15 +396,20 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
             break;
     }
 
-    // Each free arc spreads its share at equal arc length from its first free sample to its last one.
+    // Each free arc spreads its share at equal arc length from its first free sample to its last
+    // one, the lengths counted in half steps so that a margin takes one.
     for (std::size_t i = 0; i < arcs.size(); ++i) {
         const FreeArc &run = arcs[i];
         const std::int64_t length = run.end_um - run.start_um;
+        const std::int64_t half_steps = 2 * (run.share - 1) + run.start_margin + run.end_margin;
         for (std::int64_t t = 0; t < run.share; ++t) {
-            const std::int64_t offset = run.share == 1 ? length / 2 : length * t / (run.share - 1);
+            const std::int64_t offset =
+                half_steps == 0 ? length / 2 : length * (2 * t + run.start_margin) / half_steps;
             positions.push_back(point_at_arc(polygon, arc, static_cast<double>(run.start_um + offset) / 1000.0));
         }
     }
+    if (positions.size() < wanted && near_nail_or_edge)
+        refused_distance = true;
     return positions;
 }
 
@@ -497,7 +524,7 @@ Reason place_singular(Context &ctx) {
 
     // The outline fill (FR-007a, research R9): the missing nails are shared between the loops of
     // the fill by length. A closed loop spreads its share between the nails already placed
-    // (fill_positions), and an open chain takes its share on its arc (place_on_open_chain). A pass
+    // (fill_positions), and so does an open chain, on its arc only. A pass
     // that leaves nails missing is followed by another, which fills the gaps.
     std::uint32_t outline_count = 0;
     const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
@@ -538,12 +565,9 @@ Reason place_singular(Context &ctx) {
             if (shares[i] == 0)
                 continue;
             bool cancelled = false;
-            std::vector<PointUm> positions;
-            if (is_open[i])
-                positions = place_on_open_chain(contours[i], shares[i], min_um);
-            else
-                positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
-                                           min_um, dropped_outside, cancelled);
+            const std::vector<PointUm> positions =
+                fill_positions(ctx, support, half_pixel_mm, contours[i], is_open[i], shares[i],
+                               min_um, dropped_outside, refused_spacing, cancelled);
             if (cancelled)
                 return kNone;
             for (std::size_t k = 0; k < positions.size(); ++k) {
