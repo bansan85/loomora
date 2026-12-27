@@ -39,9 +39,12 @@ public sealed partial class ImagesPage
     // The number of the last preview request: an answer that a newer request overtook is dropped.
     private int _previewTicket;
 
-    // The image the stage shows (CustomisationPreview) and the id of the image it is of. Null while the stage is empty.
+    // The image the stage shows (PreviewStage) and the id of the image it is of. Null while the stage is empty.
     // Read and written on the UI thread only.
     private uint? _stageImageId;
+
+    // The pixel size of the image as customised, which frames it on the stage (ShowStageFrame). Null while the stage is empty.
+    private (int Width, int Height)? _stagePixels;
 
     // The controls of the Customisation tab. The threshold slider follows its check, so it is set apart.
     private Control[] CustomisationControls() => new Control[]
@@ -206,11 +209,23 @@ public sealed partial class ImagesPage
         RefreshAnchoredPreview();
     }
 
-    // The one place that sets the stage image, with the id of the image it is of. (null, null empties the stage.)
-    private void SetStageImage(uint? id, Microsoft.UI.Xaml.Media.ImageSource? source)
+    // The one place that sets the stage image, with the id of the image it is of and its pixel size. (null, null, null) empties the stage.
+    private void SetStageImage(uint? id, Microsoft.UI.Xaml.Media.ImageSource? source, (int Width, int Height)? pixels)
     {
         _stageImageId = id;
-        CustomisationPreview.Source = source;
+        _stagePixels = pixels;
+        PreviewStage.SetPicture(source);
+        ShowStageFrame();
+    }
+
+    // Frames the image on the stage at the width in cm, with the height that follows the pixel ratio of the image as customised. With no
+    // image, the stage has no frame.
+    private void ShowStageFrame()
+    {
+        (double widthMm, double heightMm) = _stagePixels is { } pixels
+            ? PreviewFrameMm(WidthCmBox.Value, pixels.Width, pixels.Height)
+            : (0.0, 0.0);
+        PreviewStage.SetFrame(widthMm, heightMm);
     }
 
     private async Task UpdatePreviewAsync()
@@ -220,7 +235,7 @@ public sealed partial class ImagesPage
         int ticket = ++_previewTicket;
         // An image of another id leaves the stage now, not when the new one is decoded.
         if (_stageImageId != edited.Facts.Id)
-            SetStageImage(null, null);
+            SetStageImage(null, null, null);
         ImageGeometry geometry = _geometry;
         ImageAdjustments adjustments = _adjustments;
         try
@@ -231,7 +246,7 @@ public sealed partial class ImagesPage
             // The picture is decoded before it replaces the one on the stage, which keeps the previous picture until then.
             var picture = await PngSource.DecodeAsync(png);
             if (ticket == _previewTicket && IsEditing(edited))
-                SetStageImage(edited.Facts.Id, picture);
+                SetStageImage(edited.Facts.Id, picture, (shown.Width, shown.Height));
         }
         catch (ImageException ex)
         {

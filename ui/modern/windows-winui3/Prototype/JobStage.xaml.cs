@@ -175,7 +175,7 @@ public sealed partial class JobStage : UserControl
     private readonly StageView _view = new StageView();
 
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
-    private const double SupportSidePx = 280;
+    internal const double SupportSidePx = 280;
 
     // The size of a support whose outline has no extent, in mm.
     private const double DefaultSupportMm = 200;

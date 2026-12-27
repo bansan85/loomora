@@ -82,14 +82,14 @@ internal static class ImagesPageSelfTest
     private static void CheckStageImageOnList(List<string> failures)
     {
         var page = new ImagesPage();
-        if (page.FindName("CustomisationPreview") is not Microsoft.UI.Xaml.Controls.Image stage)
+        if (page.FindName("PreviewStage") is not ImageStage stage)
         {
-            failures.Add("images page, the stage image must exist on the page");
+            failures.Add("images page, the stage must exist on the page");
             return;
         }
-        stage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        stage.SetPicture(new Microsoft.UI.Xaml.Media.Imaging.BitmapImage());
         page.ShowList();
-        Expect(failures, stage.Source == null,
+        Expect(failures, !stage.HasPicture,
                "the stage must hold no image once the list is shown, so that an earlier image never shows while another one is opened");
     }
 
@@ -123,7 +123,7 @@ internal static class ImagesPageSelfTest
 
     // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
     // (no solid). The image sent to the placement keeps at most 4096 px a side (nearest sampling). The box of the image is its width
-    // in mm and the height of the image as customised. The box is fitted on the stage with the same scale in both directions.
+    // in mm and the height of the image as customised. The stage draws the box at the base scale of the support stage.
     private static void CheckAnchoredPreview(List<string> failures)
     {
         Expect(failures, ImagesPage.LumaOf(255, 0, 0, 255) == 76, "a pure red opaque pixel must have the luminance 76");
@@ -142,10 +142,21 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.PreviewFrameMm(10, 200, 400) == (100, 200),
                "a 10 cm image of 200 by 400 px must frame a box of 100 by 200 mm");
 
-        Expect(failures, ImagesPage.StageFit(100, 50, 200, 200) == (2, 0, 50),
-               "a 100 by 50 mm box on a 200 by 200 stage must scale 2 px per mm and centre vertically");
-        Expect(failures, ImagesPage.StageFit(50, 100, 200, 200) == (2, 50, 0),
-               "a 50 by 100 mm box on a 200 by 200 stage must scale 2 px per mm and centre horizontally");
+        Expect(failures, ImageStage.BaseScale(100, 50) == 2.8,
+               "a 100 by 50 mm frame must show its longer side at 280 px, so 2.8 px per mm, as the support stage does");
+        Expect(failures, ImageStage.BaseScale(50, 100) == 2.8,
+               "a 50 by 100 mm frame must give the same base scale, whatever its direction");
+        Expect(failures, ImageStage.BaseScale(200, 100) == 1.4,
+               "a 200 by 100 mm frame must show its longer side at 280 px, so 1.4 px per mm");
+        Expect(failures, ImageStage.BaseScale(0, 0) == 2.8,
+               "without a frame the base scale must use the default side of 100 mm");
+
+        Expect(failures, ImageStage.DotRadiusMm(4, 2) == 2,
+               "a nail of 4 mm at 2 px per mm must keep its real radius of 2 mm");
+        Expect(failures, ImageStage.DotRadiusMm(0.2, 10) == 0.1,
+               "a nail of 0.2 mm at 10 px per mm must keep its real radius of 0.1 mm");
+        Expect(failures, ImageStage.DotRadiusMm(0.2, 1) == 0.5,
+               "a nail under a pixel on the stage must keep a radius of 0.5 px, which is 0.5 mm at 1 px per mm");
 
         var pixels = new byte[] { 255, 0, 0, 255, 0, 0, 0, 0 };
         PlacementGray pair = ImagesPage.PlacementGrayOf(new RgbaImage(pixels, 2, 1), 4096);
@@ -162,7 +173,7 @@ internal static class ImagesPageSelfTest
     // of the Supports stage: the one constant DrawingStyle.NailColor, which JobStage gives its nails too.
     private static void CheckNailColour(List<string> failures)
     {
-        Expect(failures, SameColour(ImagesPage.NailDotsPath(new Microsoft.UI.Xaml.Media.GeometryGroup()).Fill, DrawingStyle.NailColor),
+        Expect(failures, SameColour(new ImageStage().NailFill, DrawingStyle.NailColor),
                "the anchored preview dots must take the nail colour of the Supports stage");
         var fillIcon = new Microsoft.UI.Xaml.Controls.Canvas();
         PlacementIcons.Fill(fillIcon, 0);

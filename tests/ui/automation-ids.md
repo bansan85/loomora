@@ -166,7 +166,10 @@ Three groups, collapsed by default. Each control updates the preview while it is
 | Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
 | CheckBox | `images.threshold-check` | CheckBox | Threshold |
 | CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
-| Image | `images.customisation-preview` | Image | The image as customised, on a copy of at most 512 pixels |
+| Image | `images.customisation-preview` | Image | The image as customised, in its frame at the width in centimetres (the box of the stage), on a copy of at most 512 pixels |
+| Button `ZoomOutButton` (in the stage) | `images.zoom-out-button` | Button | Zoom out, on every sub-tab (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `images.zoom-in-button` | Button | Zoom in, on every sub-tab (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `images.reset-view-button` | Button | Reset view (default zoom, no pan), on every sub-tab |
 | Button | `images.reset-edits-button` | Button | Reset all edits, outside the groups |
 
 ### Anchored nails sub-tab (`images.tab-anchored`)

@@ -2,7 +2,8 @@
 <Page
     x:Class="Loomora.WinUI.Prototype.Pages.ImagesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
         <DataTemplate x:Key="ImageItemTemplate">
@@ -127,18 +128,12 @@
 
                     <!-- The left column: the stage, and under it the width of the image on the Anchored nails sub-tab. -->
                     <StackPanel Spacing="16" VerticalAlignment="Top">
-                        <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
+                        <!-- The stage: the image as customised in its frame, on every sub-tab, with the anchored nails over it and the zoom and
+                             the millimetre rulers of the support stage. It keeps a light stage in both themes. -->
                         <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
                                 VerticalAlignment="Top">
                             <Grid RowDefinitions="*,Auto">
-                                <Image x:Name="CustomisationPreview" Stretch="Uniform"
-                                       AutomationProperties.Name="Preview of the customised image"
-                                       AutomationProperties.AutomationId="images.customisation-preview" />
-                                <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
-                                <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
-                                        SizeChanged="AnchoredPreviewCanvas_SizeChanged"
-                                        AutomationProperties.Name="Anchored nails preview"
-                                        AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                                <local:ImageStage x:Name="PreviewStage" />
                                 <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
                                 <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"

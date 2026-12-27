@@ -867,6 +867,7 @@ public sealed partial class ImagesPage
         if (_quiet || _edited == null)
             return;
         _ = ShowHeightAsync();
+        ShowStageFrame();
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreWidthAsync);
