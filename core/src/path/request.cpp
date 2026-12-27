@@ -255,7 +255,13 @@ void check_vector(const json::Fields &root, Request &r) {
                 refuse_vector(placement::RefusalCode::kForeignMember,
                               std::string(kPatternObjects[i]) + " is not a member of " + fill);
 
-        // The object of the pattern, eulerian_path included, is checked by the rules of the motif (parse_motif).
+        // The compute schema declares no object for eulerian_path, so its member is refused here.
+        if (eulerian && root.has("eulerian_path"))
+            refuse_vector(
+                placement::RefusalCode::kForeignMember,
+                "eulerian_path is not a member of the request: eulerian_path has no object");
+
+        // The object of the pattern is checked by the rules of the motif (parse_motif).
         const json::Value *object = root.find(fill.c_str());
         placement::Motif motif;
         placement::Refusal refusal;
