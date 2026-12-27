@@ -28,7 +28,6 @@ public sealed partial class PositioningPage : Page
 
     private const string BusyReason = "Another operation is in progress.";
     private const string NoPrinterChosen = "Choose a printer in the Printer list first.";
-    private const string NoFeedRate = "The feed rate is not a number. Enter the speed in millimetres per minute, for example 1000.";
     private const string RegistrationMarksHelp =
         "Registration marks are always printed in this version: each tile has them at its corners.";
     private const string LocalPrinterHelp = "Prints the nail template on the printer chosen below.";
@@ -57,6 +56,11 @@ public sealed partial class PositioningPage : Page
     private bool _busy;
     private bool _applying;
 
+    // The export settings of the project as the page shows them (read by ReloadExport, changed by ChangeExport). While
+    // ShowExport sets the controls, _showingExport keeps their change events from writing back.
+    private ExportSettings _export = ExportSettings.Defaults;
+    private bool _showingExport;
+
     // The number fields of the page and their rules (FieldRules): a value out of range is flagged and not taken.
     private readonly FieldGate _gate = new FieldGate();
 
@@ -73,8 +77,6 @@ public sealed partial class PositioningPage : Page
         Unavailable.Apply(ExportMarkerSheetButton, "positioning.ar");
         Unavailable.Apply(StartPlacementButton, "positioning.ar");
         PrinterBox.ItemsSource = _printers;
-        if (_printers.Count > 0)
-            PrinterBox.SelectedIndex = 0;
         RegistrationMarksCheck.IsChecked = true;
         RegistrationMarksCheck.IsEnabled = false;
         AutomationProperties.SetHelpText(RegistrationMarksCheck, RegistrationMarksHelp);
@@ -82,12 +84,32 @@ public sealed partial class PositioningPage : Page
         {
             UpdateOutput();
             ApplyState();
+            SetTemplate(template => template with
+            {
+                Output = OutputRadios.SelectedIndex == LocalPrinterIndex ? ExportOutput.Printer : ExportOutput.Pdf,
+            });
         };
-        NailFileRadios.SelectionChanged += (sender, e) => UpdateNailFile();
-        ProjectState.Changed += (sender, e) => ApplyState();
-        UpdateOutput();
-        UpdateNailFile();
-        ApplyState();
+        NailFileRadios.SelectionChanged += (sender, e) =>
+        {
+            UpdateNailFile();
+            int index = NailFileRadios.SelectedIndex;
+            if (index >= 0 && index < NailFormats.Length)
+                SetNailFile(nailFile => nailFile with { Format = NailFormats[index] });
+        };
+        TilingBox.SelectionChanged += (sender, e) =>
+            SetTemplate(template => template with { Paper = TilingBox.SelectedIndex == A3Index ? ExportPaper.A3 : ExportPaper.A4 });
+        PrinterBox.SelectionChanged += (sender, e) =>
+            SetTemplate(template => template with { Printer = PrinterBox.SelectedItem as string ?? string.Empty });
+        MarginBox.ValueChanged += (sender, e) => SetTemplate(template => template with { MarginMm = MarginBox.Value });
+        OverlapBox.TextChanged += (sender, e) => SetTemplate(template => template with { OverlapMm = ParseNumber(OverlapBox.Text) });
+        NailFeedBox.TextChanged += (sender, e) => SetNailFile(nailFile => nailFile with { FeedRate = ParseNumber(NailFeedBox.Text) });
+        PlanPaperBox.SelectionChanged += (sender, e) => SetPlanPaper();
+        ProjectState.Changed += (sender, e) =>
+        {
+            ApplyState();
+            ReloadExport();
+        };
+        ReloadExport();
         ShowOnly(OverviewPanel);
     }
 
@@ -131,6 +153,75 @@ public sealed partial class PositioningPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
+
+    // Reads the export settings of the open project, then shows them.
+    private async void ReloadExport()
+    {
+        _export = await ExportSettings.ReadAsync(Session);
+        ShowExport();
+    }
+
+    // Stores one change of the export settings. A refused change keeps the stored settings and shows the reason.
+    private async void ChangeExport(Func<ExportSettings, ExportSettings> change)
+    {
+        ExportChange result = await ExportSettings.ChangeAsync(Session, _export, change);
+        if (result.Settings is { } next)
+            _export = next;
+        else
+            Notify(result.Refusal ?? string.Empty);
+    }
+
+    private void SetTemplate(Func<ExportTemplate, ExportTemplate> change)
+    {
+        if (!_showingExport)
+            ChangeExport(settings => settings with { Template = change(settings.Template) });
+    }
+
+    private void SetNailFile(Func<ExportNailFile, ExportNailFile> change)
+    {
+        if (!_showingExport)
+            ChangeExport(settings => settings with { NailFile = change(settings.NailFile) });
+    }
+
+    // Sets the controls from the stored settings. A text box keeps what the person typed when it reads as the same number.
+    private void ShowExport()
+    {
+        _showingExport = true;
+        try
+        {
+            ExportTemplate template = _export.Template;
+            TilingBox.SelectedIndex = template.Paper == ExportPaper.A3 ? A3Index : 0;
+            OutputRadios.SelectedIndex = template.Output == ExportOutput.Printer ? LocalPrinterIndex : 0;
+            ShowPrinter(template.Printer);
+            if (MarginBox.Value != template.MarginMm)
+                MarginBox.Value = template.MarginMm;
+            if (ParseNumber(OverlapBox.Text) != template.OverlapMm)
+                OverlapBox.Text = Invariant(template.OverlapMm);
+            NailFileRadios.SelectedIndex = Math.Max(0, Array.IndexOf(NailFormats, _export.NailFile.Format));
+            if (ParseNumber(NailFeedBox.Text) != _export.NailFile.FeedRate)
+                NailFeedBox.Text = Invariant(_export.NailFile.FeedRate);
+            PlanPaperBox.SelectedIndex = _export.NailPlanPaper == ExportPaper.A3 ? PlanA3Index : 0;
+        }
+        finally
+        {
+            _showingExport = false;
+        }
+        UpdateOutput();
+        UpdateNailFile();
+        ApplyState();
+    }
+
+    // The stored printer when the system still lists it; the first printer otherwise (an empty printer is no choice yet).
+    private void ShowPrinter(string printer)
+    {
+        int index = _printers.ToList().IndexOf(printer);
+        if (index >= 0)
+            PrinterBox.SelectedIndex = index;
+        else if (_printers.Count > 0)
+            PrinterBox.SelectedIndex = 0;
+    }
+
+    private static string Invariant(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     // The states of the controls. Print is disabled with its reason when no PDF program is installed (the PDF file
     // choice and Export PDF stay) or when the system lists no printer. Export PDF, the nail files and the nail plan are
@@ -325,19 +416,13 @@ public sealed partial class PositioningPage : Page
     {
         NailSource? source = _source;
         string? reason = NailExports.Reason(Session, source);
-        int index = NailFileRadios.SelectedIndex;
-        if (reason != null || source == null || index < 0 || index >= NailFormats.Length)
+        if (reason != null || source == null)
         {
             Notify("Export nail file is not available. " + reason);
             return;
         }
-        NailFileFormat format = NailFormats[index];
-        double feed = format == NailFileFormat.GCode ? ParseNumber(NailFeedBox.Text) : 0;
-        if (double.IsNaN(feed))
-        {
-            Notify(NoFeedRate);
-            return;
-        }
+        NailFileFormat format = _export.NailFile.Format;
+        double feed = format == NailFileFormat.GCode ? _export.NailFile.FeedRate : 0;
         (string typeName, string extension) = FileTypeOf(format);
         string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(Session.Title) + "-nails",
                                                        typeName, extension);
@@ -364,10 +449,9 @@ public sealed partial class PositioningPage : Page
         }
     }
 
-    // The template settings the page chooses: the paper of the tiles, the overlap (the text as typed) and the print
-    // margin (the value of the number box, passed as it is: the backend refuses a value out of range).
+    // The template settings of the export settings: the paper of the tiles, the overlap and the print margin.
     private TemplateSettings TemplateSettingsOf() =>
-        new TemplateSettings(TilingBox.SelectedIndex == A3Index, ParseNumber(OverlapBox.Text), MarginBox.Value);
+        new TemplateSettings(_export.Template.Paper == ExportPaper.A3, _export.Template.OverlapMm, _export.Template.MarginMm);
 
     // A number as typed (invariant culture); NaN when it is not one, which the backend then refuses.
     private static double ParseNumber(string text) =>
