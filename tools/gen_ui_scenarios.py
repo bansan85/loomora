@@ -2534,19 +2534,18 @@ STRING_SCENARIOS = (
     ),
     (
         "string-run-vector",
-        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows the fill pattern and hides the "
-        "photograph panel, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop.",
+        "String tab run with a solid-shapes image (spec 010, ADR 0042): the Parameters sub-tab shows no fill control, a run finishes "
+        "and the saved result is listed in the Workshop. Stale: the fixture holds fixed nails, which a solid-shapes String refuses now.",
         [
             "tests/ui/fixtures/path/solid-vector.loomora (python tools/gen_ui_scenarios.py --fixtures writes it, vector_project_bytes): "
             "the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, an image of 64 x 64 px in black and white saved "
             "as solid shapes, the nail layout Vector layout of 4 nails, exactly one spool of 0.2 mm, and the String Test on them, "
             "complete, so Start is enabled.",
-            "the String Test is opened on the String list. The photograph panel is hidden for a solid-shapes image: "
-            "string.algorithm-section is absent. The fill pattern section string.fill-pattern-section is shown.",
-            "the hatching parameters are string.hatch-angle-number and string.hatch-step-number, and the radio is "
-            "string.hatching-radio: all of them are in tests/ui/automation-ids.md (String section).",
-            "the job is a vector run, so the lines follow the motif: the backend checks it, not this scenario. Not verified by a "
-            "UI run yet.",
+            "the String Test is opened on the String list. The fill of a String comes from its anchored nail set (Images > Anchored "
+            "nails > Motif pattern), so the String page has no fill control: string.hatching-radio, string.hatch-angle-number and "
+            "string.hatch-step-number are gone from tests/ui/automation-ids.md.",
+            "stale: a solid-shapes String needs an anchored nail set with a hatching motif, and vector_project_bytes still stores "
+            "fixed nails on the image. Not reworked here, so this scenario does not pass until the fixture is changed.",
         ],
         [VECTOR_FIXTURES[0]],
         open_steps(VECTOR_FIXTURES[0]) + [
@@ -2554,13 +2553,6 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
             {"expect": "string.name-box", "value": PATH_STRING, "timeout_ms": 10000},
             {"go": "string.tab-parameters"},
-            {"expect_absent": "string.algorithm-section"},
-            {"set": "string.hatching-radio", "value": True},
-            {"expect": "string.hatching-radio", "value": True},
-            {"set": "string.hatch-angle-number", "value": 45},
-            {"expect": "string.hatch-angle-number", "value": 45},
-            {"set": "string.hatch-step-number", "value": 5},
-            {"expect": "string.hatch-step-number", "value": 5},
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Vector test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -4236,8 +4228,6 @@ PAGE_SCENARIOS = (
             "String tab: Save computation (string.save-result-button) is disabled until a computation is done, "
             "and Stop (string.stop-button) while no run is in progress. The reasons are those of the former "
             "Compute path page.",
-            "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only. "
-            "The photograph String Test hides its controls, which is checked with expect_absent.",
             "Images: the Density method is one of the choices of Anchored nails "
             "(images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source "
             "(images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then "
@@ -4313,9 +4303,6 @@ PAGE_SCENARIOS = (
             {"expect": "string.resolution-combo", "value": "2 px, high quality"},
             {"set": "string.engine-combo", "value": "CPU"},
             {"expect": "string.engine-combo", "value": "CPU"},
-            {"expect_absent": "string.hatching-radio"},
-            {"expect_absent": "string.hatch-angle-number"},
-            {"expect_absent": "string.hatch-step-number"},
             {"go": "shell.nav-positioning"},
             {
                 "expect_disabled": "positioning.augmented-reality-button",

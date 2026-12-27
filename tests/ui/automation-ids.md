@@ -409,18 +409,6 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
-| Expander `FillPanel` | `string.fill-pattern-section` | Group | Fill pattern |
-| RadioButtons `FillPatternRadios` | `string.fill-pattern-group` | Group | Fill pattern |
-| RadioButton "Hatching" | `string.hatching-radio` | RadioButton | Hatching |
-| RadioButton "Triangulation" | `string.triangulation-radio` | RadioButton | Triangulation |
-| RadioButton "Polygonal patterns" | `string.polygonal-patterns-radio` | RadioButton | Polygonal patterns |
-| RadioButton "Eulerian path" | `string.eulerian-path-radio` | RadioButton | Eulerian path |
-| NumberBox `HatchAngleBox` | `string.hatch-angle-number` | Spinner/Edit | Hatching angle |
-| NumberBox `HatchStepBox` | `string.hatch-step-number` | Spinner/Edit | Hatching step |
-| ComboBox `PolygonShapeBox` | `string.polygon-shape-combo` | ComboBox | Polygon shape |
-| NumberBox `CellSizeBox` | `string.cell-size-number` | Spinner/Edit | Cell size (mm) |
-| TextBlock `TriangulationHint` | `string.triangulation-hint-text` | Text | Fills the shapes with triangles. No extra parameter. |
-| TextBlock `EulerianHint` | `string.eulerian-hint-text` | Text | One continuous line through the whole shape. No extra parameter. |
 | Expander `PhotoPanel` | `string.algorithm-section` | Group | Algorithm |
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
 | Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |

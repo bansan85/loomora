@@ -18,7 +18,6 @@
     "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point (nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync opens the file without asking. An answer step failed with no dialog",
     "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the image type have no control in contracts/ui.md, so they are not checked here (open point, T014). Image type is set on Images > Source.",
     "String tab: Save computation (string.save-result-button) is disabled until a computation is done, and Stop (string.stop-button) while no run is in progress. The reasons are those of the former Compute path page.",
-    "String tab: the fill pattern section (string.fill-pattern-section) is shown for solid shapes only. The photograph String Test hides its controls, which is checked with expect_absent.",
     "Images: the Density method is one of the choices of Anchored nails (images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source (images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then Anchored nails (images.tab-anchored) is opened: Density is chosen, its options group (images.anchored-options-section) is opened, its Poisson method is chosen, and the rules and the Photograph type are kept after a save and a restart. The fixed nail sets have Outline and Interior only."
   ],
   "files": [
@@ -76,9 +75,6 @@
     {"expect": "string.resolution-combo", "value": "2 px, high quality"},
     {"set": "string.engine-combo", "value": "CPU"},
     {"expect": "string.engine-combo", "value": "CPU"},
-    {"expect_absent": "string.hatching-radio"},
-    {"expect_absent": "string.hatch-angle-number"},
-    {"expect_absent": "string.hatch-step-number"},
     {"go": "shell.nav-positioning"},
     {"expect_disabled": "positioning.augmented-reality-button", "reason": "Augmented reality placement is not available in this version."},
     {"expect_disabled": "positioning.ar-back-button", "reason": "Augmented reality placement is not available in this version."},

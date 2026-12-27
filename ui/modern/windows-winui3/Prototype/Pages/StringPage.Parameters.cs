@@ -21,11 +21,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class StringPage
 {
     // The tokens of the closed lists of the compute object (ADR 0025 and 0026), in the order of the XAML items.
-    private static readonly string[] FillPatterns = { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" };
     private static readonly string[] Algorithms = { JobsEntry.Greedy, JobsEntry.LeastSquares, JobsEntry.Metaheuristic };
     private static readonly string[] Resolutions = { JobsEntry.StandardResolution, "high_quality", "low_memory" };
     private static readonly string[] Engines = { JobsEntry.AutoEngine, "cpu", "gpu" };
-    private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
     // The name of the result of a String that holds none.
@@ -57,8 +55,8 @@ public sealed partial class StringPage
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox, FillPatternRadios, HatchAngleBox,
-        HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
+        ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox,
+        AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
     };
@@ -100,12 +98,7 @@ public sealed partial class StringPage
     {
         // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
         // remapped, and the next save writes them back unchanged.
-        FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
-        HatchAngleBox.Value = p.Hatching.AngleDeg;
-        HatchStepBox.Value = p.Hatching.StepMm;
-        PolygonShapeBox.SelectedIndex = Math.Max(0, Array.IndexOf(PolygonShapes, p.Polygonal.Shape));
-        CellSizeBox.Value = p.Polygonal.CellSizeMm;
         LambdaBox.Value = p.LeastSquares.RegularisationLambda;
         NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
@@ -124,35 +117,14 @@ public sealed partial class StringPage
 
     // ---- the parameters ----
 
-    private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateFillPattern();
-        ParameterChanged();
-    }
-
-    // Solid shapes show the fill patterns; photographs show the algorithms.
+    // Photographs show the algorithms; a vector run shows neither.
     private void ShowImagePanels()
     {
-        if (FillPanel == null || PhotoPanel == null || AlgorithmParamsPanel == null)
+        if (PhotoPanel == null || AlgorithmParamsPanel == null)
             return;
         bool solid = VectorMode;
-        FillPanel.Visibility = Show(solid);
         PhotoPanel.Visibility = Show(!solid);
         AlgorithmParamsPanel.Visibility = Show(!solid);
-    }
-
-    // Each fill pattern shows its own parameters: hatching the angle and step, polygonal patterns the shape and
-    // the cell size. Triangulation and Eulerian path have no parameter, only a hint.
-    private void UpdateFillPattern()
-    {
-        if (FillPatternRadios == null || HatchPanel == null || PolygonPanel == null
-            || TriangulationHint == null || EulerianHint == null)
-            return;
-        int pattern = FillPatternRadios.SelectedIndex;
-        HatchPanel.Visibility = Show(pattern == 0);
-        TriangulationHint.Visibility = Show(pattern == 1);
-        PolygonPanel.Visibility = Show(pattern == 2);
-        EulerianHint.Visibility = Show(pattern == 3);
     }
 
     // The parameters of the chosen algorithm. Greedy has none beyond the seed.
@@ -336,12 +308,6 @@ public sealed partial class StringPage
     // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
     private void RegisterFields()
     {
-        _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
-                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
-        _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,
-                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
-        _gate.Add(CellSizeBox, CellSizeFrame, FieldRules.CellSize("Cell size (mm)").Problem,
-                  () => FillPatternChosen() == JobsEntry.PolygonalPattern);
         _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => AlgorithmChosen() == JobsEntry.LeastSquares);
         _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem,
                   () => AlgorithmChosen() == JobsEntry.Metaheuristic);
@@ -386,11 +352,6 @@ public sealed partial class StringPage
         ProblemText.Visibility = VisibleIf(problem.Length > 0);
     }
 
-    // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
-    private string FillPatternChosen() => VectorMode
-        ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
-        : JobsEntry.NoFillPattern;
-
     private string AlgorithmChosen() => Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)];
 
     // Shows the stored parameters of a String (or the defaults of a new one), without any change event.
@@ -405,7 +366,6 @@ public sealed partial class StringPage
     private void ShowParameterControls()
     {
         ShowImagePanels();
-        UpdateFillPattern();
         UpdateAlgorithm();
         UpdateEngine();
         UpdateCompare();
@@ -454,15 +414,13 @@ public sealed partial class StringPage
     private ComputePathParams PageParameters() => new ComputePathParams(
         VectorMode ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
         AlgorithmChosen(),
-        FillPatternChosen(),
+        JobsEntry.NoFillPattern,
         DoubleOf(MaxLengthBox.Value), DoubleOf(ErrorThresholdBox.Value),
         double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
         IntOf(LinesBox.Value),
         Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
         Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
-        new HatchingParams(DoubleOf(HatchAngleBox.Value), DoubleOf(HatchStepBox.Value)),
-        new PolygonalParams(
-            PolygonShapes[Math.Clamp(PolygonShapeBox.SelectedIndex, 0, PolygonShapes.Length - 1)], DoubleOf(CellSizeBox.Value)),
+        ComputePathParams.Default.Hatching, ComputePathParams.Default.Polygonal,
         new LeastSquaresParams(DoubleOf(LambdaBox.Value), NonNegativeCheck.IsChecked == true),
         new MetaheuristicParams(
             Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
