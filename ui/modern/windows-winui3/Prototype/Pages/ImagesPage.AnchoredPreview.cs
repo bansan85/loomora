@@ -117,7 +117,7 @@ public sealed partial class ImagesPage
     // request cancelled shows nothing.
     private async Task ShowAnchoredPreviewAsync()
     {
-        if (_edited is not { } edited || _tab != Tab.Anchored || CurrentFill() is not { } fill || fill == NoAnchoredFill
+        if (_edited is not { } edited || _tab != Tab.Anchored || CurrentFill() == null
             || _rules is not { } basis)
         {
             _anchoredShown = null;
@@ -184,12 +184,14 @@ public sealed partial class ImagesPage
 
     // The request of a preview: the fill of the rules, with the image as its gray and the box of the image. The layout is the rules'
     // own: the minimum distance, the nail diameter and the maximum number of nails, with no offset (the box starts at its origin).
+    // The box is a frame, not a support: support_edge_rule is false, so the minimum distance applies between nails only.
     private static PlacementRequest PreviewRequest(AnchoredRules rules, uint image, string? type, PlacementGray gray, double widthMm,
                                                    double heightMm)
     {
         ComputeNailsParams parameters = rules.Fill with { Image = image, Frame = 0, Layout = 0 };
         var layout = new LayoutParams(rules.MinDistanceMm, rules.NailDiameterMm, Stored: true, MaxNails: parameters.Count);
-        string json = JobsEntry.PlacementJson(parameters, layout, hasImage: true, layoutOffset: (0.0, 0.0), imageType: type);
+        string json = JobsEntry.PlacementJson(parameters, layout, hasImage: true, layoutOffset: (0.0, 0.0), imageType: type,
+                                              supportEdgeRule: false);
         double halfWidth = widthMm / 2;
         double halfHeight = heightMm / 2;
         double[] outline = { -halfWidth, -halfHeight, halfWidth, -halfHeight, halfWidth, halfHeight, -halfWidth, halfHeight };

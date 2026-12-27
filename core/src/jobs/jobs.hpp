@@ -37,25 +37,28 @@ struct ItemIds {
     std::set<std::uint32_t> frames_3d;
     std::map<std::uint32_t, std::uint32_t> layout_frame; // layout id -> the frame it belongs to
     std::map<std::uint32_t, ImageSize> image_size;       // image id -> its size in pixels
+    std::map<std::uint32_t, std::uint32_t> anchored_image; // anchored set id -> the image it belongs to
 };
 
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members
 // in their input order, unknown members kept, except the members of the closed objects (the
-// placement and the geometry of a String, the anchored rules of an image, and the parameter objects
+// placement and the geometry of a String, an anchored set, and the parameter objects
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added
 // at the end of their object, so the text returned is complete. The image geometry gets its
 // defaults (rotation 0, flips false), and its rotation is normalised to [0, 360). The entries of
-// `layouts` and `images` that name an id absent from `items` are removed, one warning of code
-// "jobs.pruned" for each. A String is never pruned: one that names a missing frame, layout or
+// `layouts`, `images` and `anchored` that name an id absent from `items` are removed, one warning of
+// code "jobs.pruned" for each. An anchored set that is pruned is not checked (a removed image leaves
+// its sets behind). A String is never pruned: one that names a missing frame, layout or
 // image, or that has no nail source, is kept with one warning of code "jobs.string_incomplete" for
 // the first reason found. The spools of a String that name no spool are removed from its array, one
 // warning each. Nothing else is clamped or repaired. Anything else wrong (syntax, a number that is
 // not finite, a type, a range, a token outside its closed list, a missing member of a present
 // object, a reference of a String to an item of another kind, a duplicate name (code
-// "string.duplicate_name"), a frame with fixed nails and an image with anchored rules (code
-// "string.nail_source_conflict"), a fill the image type does not allow (code
-// "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), or
-// a start nail on an anchored String) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue
+// "string.duplicate_name"), a layout and an anchored set in one String, or a fixed frame with an
+// anchored set (code "string.nail_source_conflict"), a fill the image type does not allow (code
+// "jobs.fill_not_allowed"), a nails member of an anchored fill (code "jobs.nails_not_allowed"), an
+// anchored set whose image is not in the project, an anchored member of an image, or a start nail
+// on an anchored String) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue
 // (code "jobs.*" or "string.*", entry kEntryName) has a message that starts with the field name,
 // such as "strings.1.compute.resolution". A number that is not finite is refused by the JSON reader
 // before any field is read: its message names no field.
@@ -86,17 +89,24 @@ struct StringRef {
 };
 
 // The nail source of a frame: whether it has fixed nails, and the Strings that block a new layout
-// on it. Those Strings use the frame with an image that has anchored rules.
+// on it. Those Strings use the frame with an anchored set (ADR 0048, point 7).
 struct FrameSource {
     bool fixed;
     std::vector<StringRef> blocked_by;
 };
 
-// The nail source of an image: whether it has anchored rules, and the Strings that block new rules
-// on it. Those Strings use the image on a frame with fixed nails.
+// An anchored set of an image: its id, and the Strings that use it (ADR 0048, point 7).
+struct AnchoredSetSource {
+    std::uint32_t id;
+    std::vector<StringRef> blocked_by;
+};
+
+// The nail source of an image: whether it has anchored sets, the Strings that use one of its sets
+// (`blocked_by`), and each of its sets in ascending id order (`sets`).
 struct ImageSource {
     bool anchored;
     std::vector<StringRef> blocked_by;
+    std::vector<AnchoredSetSource> sets;
 };
 
 // The nail sources of every frame and image of the project (data-model.md, Nail source).
@@ -119,8 +129,17 @@ std::string without_strings(const char *json, std::size_t len, const std::set<st
 // well-formed JSON object.
 NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items);
 
-// The compact JSON text of `sources` (the output of loomora_jobs_nail_sources).
+// The compact JSON text of `sources` (the output of loomora_jobs_nail_sources): "frames" maps each
+// frame id to {"fixed", "blocked_by"}, and "images" maps each image id to {"anchored",
+// "blocked_by", "sets"}, where "sets" is the array of {"id", "blocked_by"} of its anchored sets. A
+// "blocked_by" lists {"string", "name"} of each String.
 std::string nail_sources_json(const NailSources &sources);
+
+// The rules of the anchored set that the String `string_id` of the text `json` uses: the members of
+// anchored.<set> without "image", as compact JSON text. Empty when the String uses no set, or the
+// set is not in the text (ADR 0048, point 8). Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM)
+// when the text is not a well-formed JSON object.
+std::string anchored_rules_of_string(const char *json, std::size_t len, std::uint32_t string_id);
 
 // The sizes, in mm, that the default lines and length of a String need (contracts/c-api.md
 // section 7.1). The caller reads them from the project: a spool gives its available length when it
@@ -138,10 +157,10 @@ struct StringSizes {
 std::string string_defaults(const char *json, std::size_t len, const StringSizes &sizes);
 
 // The compute.json text `json` with the type of the image `image` set to `type` (contracts/c-api.md
-// section 7.2). When the anchored placement is not allowed for the new type, it becomes edge with
-// the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings`. Throws
-// format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not a JSON object or `type` is
-// not an image type.
+// section 7.2). The placement of each anchored set of the image that the new type does not allow
+// becomes edge with the Edge defaults, and the warning "jobs.fill_reset" is added to `warnings` for
+// each set, with its id. Throws format::FormatError (LOOMORA_ERR_INVALID_ITEM) when the text is not
+// a JSON object or `type` is not an image type.
 std::string set_image_type(const char *json, std::size_t len, std::uint32_t image, const char *type,
                            format::Report &warnings);
 

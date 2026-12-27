@@ -1389,12 +1389,16 @@ bool run_motif(const MotifRequest &request, const SolidShape &image,
     }
     if (!place_motif(image, run.motif, min_distance_um, run.placement, refusal))
         return false;
-    // The corners are compared with the kept nails only, so a dropped nail blocks no corner.
-    run.dropped_min_distance = drop_nails_on_edge(request.outline, min_distance_um, run.placement);
+    // The corners are compared with the kept nails only, so a dropped nail blocks no corner. With
+    // the support edge rule off, neither the nails nor the corners are dropped for the outline.
+    if (request.support_edge_rule)
+        run.dropped_min_distance =
+            drop_nails_on_edge(request.outline, min_distance_um, run.placement);
     std::vector<CornerPoint> clear_corners;
     for (std::size_t c = 0; c < corners.size(); ++c) {
         const PointUm corner = {corners[c].x_um, corners[c].y_um};
-        if (clear_of_outer_contour(request.outline, min_distance_um, corner))
+        if (!request.support_edge_rule ||
+            clear_of_outer_contour(request.outline, min_distance_um, corner))
             clear_corners.push_back(corners[c]);
         else
             ++run.dropped_min_distance;

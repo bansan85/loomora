@@ -366,6 +366,15 @@ bool read_motif_request(const char *params_json, lp::MotifRequest &request) {
             refuse("image_type", "must be one of solid_shapes, photograph");
         request.photograph = token == "photograph";
     }
+
+    // The support edge rule: an optional boolean, true when absent
+    // (MotifRequest::support_edge_rule).
+    const Value::ConstMemberIterator support_edge = doc.FindMember("support_edge_rule");
+    if (support_edge != doc.MemberEnd()) {
+        if (!support_edge->value.IsBool())
+            refuse("support_edge_rule", "must be true or false");
+        request.support_edge_rule = support_edge->value.GetBool();
+    }
     return true;
 }
 
@@ -600,8 +609,9 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
 // image as a whole: the solid shapes of the gray raster, traced as the vector run does, when the
 // input has one, and the one outline of the input (the holes as exclusions) otherwise. The corners
 // of the traced outlines get one corner nail each (boundary on an outer ring, exclusion_boundary on
-// a hole). The outline of the input is the support edge: a nail closer than min_distance_mm to it
-// is dropped and counted in dropped_min_distance. Throws the refusal of a member of the geometry
+// a hole). The outline of the input is the support edge: a nail or a corner closer than
+// min_distance_mm to it is dropped and counted in dropped_min_distance, unless support_edge_rule is
+// false (then nothing is dropped for the outline). Throws the refusal of a member of the geometry
 // (the rules of loomora_placement_run).
 int32_t answer_motif(lp::MotifRequest request, const loomora_placement_input &in,
                      loomora_progress_fn progress, void *user, loomora_placement **out) {

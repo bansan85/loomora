@@ -80,20 +80,20 @@ std::string image_json() {
            "}";
 }
 
-// compute.json of the project: the String "Anchored bench" on the support and the image, with the
-// anchored rules of the image: the image type `type`, and the fill `fill` with its object
-// `fill_object`, 10,000 nails at most.
+// compute.json of the project: the String "Anchored bench" on the support and the image, which uses
+// the anchored set 1 of the image. The set holds the image type `type`'s fill `fill` with its
+// object `fill_object`, 10,000 nails at most.
 std::string compute_text(const path_reference::Ids &ids, const std::string &type,
                          const std::string &fill, const std::string &fill_object) {
     const std::string image = path_reference::uint_text(ids.image);
-    return "{\"version\":1,\"next_string_id\":2,\"strings\":{\"1\":{\"name\":\"Anchored "
-           "bench\",\"frame\":" +
+    return "{\"version\":1,\"next_string_id\":2,\"next_anchored_id\":2,\"strings\":{\"1\":{"
+           "\"name\":\"Anchored bench\",\"frame\":" +
            path_reference::uint_text(ids.frame) + ",\"image\":" + image +
            ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},"
            "\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1}},"
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
-           "],"
+           "],\"anchored\":1,"
            "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
            "\"line_count\":3000,\"max_"
            "length_m\":300,"
@@ -101,6 +101,15 @@ std::string compute_text(const path_reference::Ids &ids, const std::string &type
            "\"standard\","
            "\"engine\":\"auto\",\"strategy\":\"sequential\",\"start_nail\":null,"
            "\"result_name\":\"Anchored bench\"}}},"
+           "\"anchored\":{\"1\":{\"image\":" +
+           image + ",\"placement\":\"" + fill +
+           "\",\"max_nails\":" + path_reference::uint_text(kMaxNails) +
+           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":" +
+           path_reference::uint_text(kMinDistanceMm) +
+           ","
+           "\"nail_diameter_mm\":2," +
+           fill_object +
+           "}},"
            "\"images\":{\"" +
            image +
            "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
@@ -108,14 +117,7 @@ std::string compute_text(const path_reference::Ids &ids, const std::string &type
            "\"type\":\"" +
            type +
            "\",\"mode\":\"color\"},"
-           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false},"
-           "\"anchored\":{\"placement\":\"" +
-           fill + "\",\"max_nails\":" + path_reference::uint_text(kMaxNails) +
-           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":" +
-           path_reference::uint_text(kMinDistanceMm) +
-           ","
-           "\"nail_diameter_mm\":2," +
-           fill_object + "}}}}";
+           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false}}}}";
 }
 
 // Builds the project of a case into `path`, saves it and opens it read-only into *project. Returns
@@ -128,15 +130,19 @@ bool build_project(const std::string &path, const std::string &type, const std::
                               &editor) != 0)
         return false;
     path_reference::Ids ids;
+    std::uint32_t set = 0;
     const std::string frame = path_reference::frame_json(kSupportMm);
     path_reference::Bytes source = path_reference::make_gradient_png(kSide, kSide);
     path_reference::Bytes thumb = path_reference::make_gradient_png(kThumbSide, kThumbSide);
+    // The anchored set 1 of the image, which compute_text names (ADR 0048 point 1).
     const bool added =
         loomora_editor_add_frame(editor, frame.c_str(), &ids.frame) == 0 &&
         loomora_editor_add_image(editor, image_json().c_str(), &source[0], source.size(),
                                  &source[0], source.size(), &thumb[0], thumb.size(),
                                  &ids.image) == 0 &&
-        loomora_editor_add_spool(editor, path_reference::spool_json().c_str(), &ids.spool) == 0;
+        loomora_editor_add_spool(editor, path_reference::spool_json().c_str(), &ids.spool) == 0 &&
+        loomora_editor_add_anchored(editor, ids.image, "{\"name\":\"Bench set\"}", &set) == 0 &&
+        set == 1;
     const bool built = added && path_reference::set_compute_text(
                                     editor, compute_text(ids, type, fill, fill_object)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;

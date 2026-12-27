@@ -81,40 +81,104 @@ int32_t add_anchored_items(loomora_editor *e, path_reference::Ids *ids) {
     return loomora_editor_add_spool(e, path_reference::spool_json().c_str(), &ids->spool);
 }
 
+// Adds a second image of the support size to the editor, its id in *id.
+int32_t add_other_image(loomora_editor *e, uint32_t *id) {
+    const std::string json =
+        "{\"name\":\"Other\",\"color_mode\":\"color\",\"shape\":\"square\","
+        "\"width_px\":" +
+        path_reference::uint_text(path_reference::kImageSide) +
+        ",\"height_px\":" + path_reference::uint_text(path_reference::kImageSide) + "}";
+    path_reference::Bytes image =
+        path_reference::make_gradient_png(path_reference::kImageSide, path_reference::kImageSide);
+    path_reference::Bytes thumb =
+        path_reference::make_gradient_png(path_reference::kThumbSide, path_reference::kThumbSide);
+    return loomora_editor_add_image(e, json.c_str(), &image[0], image.size(), &image[0],
+                                    image.size(), &thumb[0], thumb.size(), id);
+}
+
+// Adds the anchored set items 1 .. count of the image `image` (ADR 0048 point 1): the sets that the
+// rules of compute.json name. Set ids are allocated in order, so set k is the k-th item.
+int32_t add_anchored_sets(loomora_editor *e, uint32_t image, unsigned count) {
+    for (unsigned i = 1; i <= count; ++i) {
+        const std::string json = "{\"name\":\"Set " + path_reference::uint_text(i) + "\"}";
+        uint32_t set = 0;
+        const int32_t rc = loomora_editor_add_anchored(e, image, json.c_str(), &set);
+        if (rc != 0)
+            return rc;
+        REQUIRE(set == i);
+    }
+    return 0;
+}
+
+// An anchored set (anchored.<set> of compute.json) of the image `image`: the Edge rules,
+// `max_nails` nails and `min_distance_mm` between them.
+std::string edge_set_json(uint32_t image, unsigned max_nails, unsigned min_distance_mm) {
+    return "{\"image\":" + path_reference::uint_text(image) +
+           ",\"placement\":\"edge\",\"max_nails\":" + path_reference::uint_text(max_nails) +
+           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":" +
+           path_reference::uint_text(min_distance_mm) +
+           ",\"nail_diameter_mm\":2,\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,"
+           "\"high_threshold\":150}}";
+}
+
 // compute.json of the anchored project: the String "Anchored" on the support and the image, with no
-// fixed nail set, the image of type solid shapes, and its anchored rules: Edge, `max_nails` nails,
-// `min_distance_mm` between them.
-std::string anchored_compute(const path_reference::Ids &ids, unsigned max_nails,
-                             unsigned min_distance_mm) {
+// fixed nail set and the anchored set `set_id`, the image of type solid shapes, the anchored sets
+// `sets` (the members of the object anchored) and next_anchored_id `next_set`.
+std::string compute_with_sets(const path_reference::Ids &ids, unsigned set_id,
+                              const std::string &sets, unsigned next_set) {
     const std::string image = path_reference::uint_text(ids.image);
-    return "{\"version\":1,\"next_string_id\":2,\"strings\":{\"1\":{\"name\":\"Anchored\","
+    return "{\"version\":1,\"next_string_id\":2,\"next_anchored_id\":" +
+           path_reference::uint_text(next_set) +
+           ",\"strings\":{\"1\":{\"name\":\"Anchored\","
            "\"frame\":" +
            path_reference::uint_text(ids.frame) + ",\"image\":" + image +
            ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},"
            "\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1}},"
            "\"spools\":[" +
            path_reference::uint_text(ids.spool) +
-           "],"
-           "\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+           "],\"anchored\":" + path_reference::uint_text(set_id) +
+           ",\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
            "\"line_count\":10,\"max_"
            "length_m\":300,"
            "\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":"
            "\"standard\","
            "\"engine\":\"auto\",\"strategy\":\"sequential\",\"start_nail\":null,\"result_name\":"
            "\"Anchored path\"}}},"
+           "\"anchored\":{" +
+           sets +
+           "},"
            "\"images\":{\"" +
            image +
            "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
            "\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
            "\"type\":\"solid_shapes\","
            "\"mode\":\"color\"},\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_"
-           "vertical\":false},"
-           "\"anchored\":{\"placement\":\"edge\",\"max_nails\":" +
-           path_reference::uint_text(max_nails) +
-           ",\"seed\":\"0123456789abcdef\",\"min_distance_mm\":" +
-           path_reference::uint_text(min_distance_mm) +
-           ",\"nail_diameter_mm\":2,\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_"
-           "threshold\":150}}}}}";
+           "vertical\":false}}}}";
+}
+
+// compute.json of the anchored project with the one anchored set 1: Edge rules, `max_nails` nails
+// and `min_distance_mm` between them. The String uses set 1.
+std::string anchored_compute(const path_reference::Ids &ids, unsigned max_nails,
+                             unsigned min_distance_mm) {
+    return compute_with_sets(ids, 1,
+                             "\"1\":" + edge_set_json(ids.image, max_nails, min_distance_mm), 2);
+}
+
+// compute.json with two anchored sets of the image: set 1 with 200 nails and set 2 with `max_nails`
+// nails. The String uses set 2.
+std::string two_sets_compute(const path_reference::Ids &ids, unsigned max_nails,
+                             unsigned min_distance_mm) {
+    const std::string sets = "\"1\":" + edge_set_json(ids.image, 200, min_distance_mm) +
+                             ",\"2\":" + edge_set_json(ids.image, max_nails, min_distance_mm);
+    return compute_with_sets(ids, 2, sets, 3);
+}
+
+// compute.json whose String names the anchored set 7, which the project does not hold (only set 1
+// exists).
+std::string missing_set_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                unsigned min_distance_mm) {
+    return compute_with_sets(ids, 7,
+                             "\"1\":" + edge_set_json(ids.image, max_nails, min_distance_mm), 2);
 }
 
 // Replaces the first `from` of `text` by `to`. The text must hold `from`.
@@ -150,17 +214,18 @@ std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
 // The compute text of an anchored project, built from its items (anchored_compute or one of its fills).
 using ComputeText = std::string (*)(const path_reference::Ids &, unsigned, unsigned);
 
-// Builds the anchored project with the compute text `compute`, saves it to `path` and opens it read-only into
-// *project. *ids holds its items.
-bool open_anchored_with(const std::string &path, ComputeText compute, unsigned max_nails,
-                        unsigned min_distance_mm, path_reference::Ids *ids,
+// Builds the anchored project with the compute text `compute` and `set_count` anchored set items on
+// its image, saves it to `path` and opens it read-only into *project. *ids holds its items.
+bool open_anchored_with(const std::string &path, ComputeText compute, unsigned set_count,
+                        unsigned max_nails, unsigned min_distance_mm, path_reference::Ids *ids,
                         loomora_project **project) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (loomora_editor_create(path_reference::project_random(), kName, path_reference::kCreatedAt,
                               &editor) != 0)
         return false;
-    const bool added = add_anchored_items(editor, ids) == 0;
+    const bool added = add_anchored_items(editor, ids) == 0 &&
+                       add_anchored_sets(editor, ids->image, set_count) == 0;
     const bool built = added && path_reference::set_compute_text(
                                     editor, compute(*ids, max_nails, min_distance_mm)) == 0;
     const bool saved = built && path_reference::save_project(editor, path.c_str()) == 0;
@@ -177,8 +242,8 @@ bool open_anchored_with(const std::string &path, ComputeText compute, unsigned m
 // and opens it read-only into *project. *ids holds its items.
 bool open_anchored(const std::string &path, unsigned max_nails, unsigned min_distance_mm,
                    path_reference::Ids *ids, loomora_project **project, bool motif = false) {
-    return open_anchored_with(path, motif ? motif_compute : anchored_compute, max_nails, min_distance_mm, ids,
-                              project);
+    return open_anchored_with(path, motif ? motif_compute : anchored_compute, 1, max_nails,
+                              min_distance_mm, ids, project);
 }
 
 // Creates a job of the String 1 on `target`, a square of kTargetSide pixels, with 1 GiB available.
@@ -511,6 +576,62 @@ TEST_CASE("anchored String: the result holds the String with its anchored rules 
     loomora_project_close(project);
 }
 
+TEST_CASE("anchored String: the second of two anchored sets of its image places with its own rules",
+          "[anchored]") {
+    fstest::ScratchDir dir("anchored-second-set");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("second-set.loomora"), two_sets_compute, 2, 40, 2, &ids,
+                               &project));
+    const std::vector<std::uint8_t> target = disk_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    // Set 2 caps the run at 40 nails. Set 1 would allow 200 on this disk.
+    CHECK(result_nails(job).size() == 40u);
+    rapidjson::Document doc;
+    doc.Parse(result_text(job).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    REQUIRE(doc["string"].HasMember("anchored"));
+    CHECK(doc["string"]["anchored"]["max_nails"].GetUint() == 40u);
+    CHECK_FALSE(doc["string"]["anchored"].HasMember("image"));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("anchored String: a set that belongs to another image is refused", "[anchored]") {
+    // The editor refuses a String whose set belongs to another image, so no job can name such a set.
+    loomora_editor *editor = nullptr;
+    REQUIRE(loomora_editor_create(path_reference::project_random(), kName,
+                                  path_reference::kCreatedAt, &editor) == 0);
+    path_reference::Ids ids;
+    REQUIRE(add_anchored_items(editor, &ids) == 0);
+    uint32_t other = 0;
+    REQUIRE(add_other_image(editor, &other) == 0);
+    REQUIRE(add_anchored_sets(editor, other, 1) == 0);
+    const std::string compute =
+        compute_with_sets(ids, 1, "\"1\":" + edge_set_json(other, 120, 2), 2);
+    CHECK(path_reference::set_compute_text(editor, compute) == LOOMORA_ERR_INVALID_ITEM);
+    loomora_editor_close(editor);
+}
+
+TEST_CASE("anchored String: a set that the project lacks is refused by the job", "[anchored]") {
+    fstest::ScratchDir dir("anchored-missing-set");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored_with(dir.file("missing-set.loomora"), missing_set_compute, 1, 120, 2,
+                               &ids, &project));
+    const std::string request = "{\"string\":1}";
+    char msg[256] = {0};
+    CHECK(loomora_path_validate(project, request.c_str(), kAvailableBytes, msg, sizeof msg) ==
+          LOOMORA_ERR_INVALID_ITEM);
+    CHECK(std::string(msg) == "anchored: no anchored set 7 in the project");
+    loomora_project_close(project);
+}
+
 TEST_CASE("anchored String: a transparent border counts as white, no nail on the border",
           "[anchored]") {
     fstest::ScratchDir dir("anchored-transparent");
@@ -544,7 +665,8 @@ TEST_CASE("anchored String: a density fill places no nail on a transparent borde
     fstest::ScratchDir dir("anchored-density-transparent");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored_with(dir.file("density.loomora"), density_compute, 50, 2, &ids, &project));
+    REQUIRE(
+        open_anchored_with(dir.file("density.loomora"), density_compute, 1, 50, 2, &ids, &project));
     const std::vector<std::uint8_t> target = transparent_border_rgba();
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, target, &job) == 0);

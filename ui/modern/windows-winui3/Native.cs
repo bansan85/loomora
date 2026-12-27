@@ -134,6 +134,7 @@ internal static unsafe partial class Native
     internal const int KindImage = 3;  // LOOMORA_KIND_IMAGE
     internal const int KindSpool = 4;  // LOOMORA_KIND_SPOOL
     internal const int KindResult = 5; // LOOMORA_KIND_RESULT
+    internal const int KindAnchored = 7; // LOOMORA_KIND_ANCHORED (ADR 0048)
     internal const int KindString = 6; // LOOMORA_KIND_STRING (spec 014): only in dependents and reports
 
     internal const int OpRemove = 1; // LOOMORA_OP_REMOVE
@@ -307,6 +308,15 @@ internal static unsafe partial class Native
     internal static partial int EditorAddLayout(nint editor, uint frame,
                                                 [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
                                                 LoomoraNail* nails, nuint count, out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_anchored")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddAnchored(nint editor, uint image, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                                  out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_anchored_rename")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAnchoredRename(nint editor, uint set, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [LibraryImport(Library, EntryPoint = "loomora_editor_layout_set_label")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]

@@ -586,7 +586,7 @@
     }
   },
   "blocked": {
-    "jobs": "every field of compute.json except layouts.*.outline (typed by the Fixed nails check box): the other layouts members, images and their adjustments, strings and their compute members, network.mode: no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
+    "jobs": "every field of compute.json except layouts.*.outline (typed by the Fixed nails check box): the other layouts members, anchored sets, images and their adjustments, strings and their compute members, network.mode: no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
     "compute-nails": "Compute nails: the pages are not built (T083, T086, T087)",
     "compute-path": "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)",
     "network": "Network: its only project field is network.mode of compute.json; the remote controls are disabled (scenario disabled-features)"
@@ -1084,6 +1084,18 @@
       "class": "derived",
       "detail": "the 256 px thumbnail the application writes (check image-upright)"
     },
+    "anchored.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "anchored.name": {
+      "class": "blocked",
+      "detail": "anchored nail sets (ADR 0048): the Images page edits one set per image; no scenario types the sets yet"
+    },
+    "anchored.image": {
+      "class": "blocked",
+      "detail": "anchored nail sets (ADR 0048): the Images page edits one set per image; no scenario types the sets yet"
+    },
     "spool.id": {
       "class": "derived",
       "detail": "allocated by the editor"
@@ -1572,75 +1584,87 @@
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored": {
+    "jobs.anchored": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.placement": {
+    "jobs.anchored.*": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.max_nails": {
+    "jobs.anchored.*.image": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.seed": {
+    "jobs.anchored.*.placement": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.min_distance_mm": {
+    "jobs.anchored.*.max_nails": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.nail_diameter_mm": {
+    "jobs.anchored.*.seed": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.edge": {
+    "jobs.anchored.*.min_distance_mm": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.edge.detector": {
+    "jobs.anchored.*.nail_diameter_mm": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.edge.low_threshold": {
+    "jobs.anchored.*.edge": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.edge.high_threshold": {
+    "jobs.anchored.*.edge.detector": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.edge.black_white_threshold": {
+    "jobs.anchored.*.edge.low_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.density": {
+    "jobs.anchored.*.edge.high_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.density.method": {
+    "jobs.anchored.*.edge.black_white_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.density.percent": {
+    "jobs.anchored.*.density": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.mesh": {
+    "jobs.anchored.*.density.method": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.mesh.method": {
+    "jobs.anchored.*.density.percent": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.mesh.grid_spacing_mm": {
+    "jobs.anchored.*.mesh": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.images.*.anchored.motif": {
+    "jobs.anchored.*.mesh.method": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.anchored.*.mesh.grid_spacing_mm": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.anchored.*.motif": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.next_anchored_id": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
@@ -1665,6 +1689,10 @@
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.strings.*.layout": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.strings.*.anchored": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },

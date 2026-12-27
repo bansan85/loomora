@@ -171,7 +171,8 @@ Params parse_params(const char *json, std::size_t len) {
     }
     object_at(doc, "params_json");
 
-    // Value-initialised: every member that a placement does not use is zero.
+    // Value-initialised: every member that a placement does not use is zero, except
+    // support_edge_rule (true).
     Params p = Params();
 
     p.frame = id_in(required(doc, "", "frame"), "frame");
@@ -273,6 +274,15 @@ Params parse_params(const char *json, std::size_t len) {
         if (p.outline && (p.placement != kMesh || contours_on(p)))
             refuse("params.value", "outline",
                    "is only for the interior fill (mesh without contours)");
+    }
+
+    // The support edge rule (params.hpp): an optional boolean, true when absent. False takes the
+    // outline of the support out of the minimum distance rule, as the preview of an image does (it
+    // has no support).
+    if (const Value *rule = optional(doc, "support_edge_rule")) {
+        if (!rule->IsBool())
+            refuse("params.type", "support_edge_rule", "must be true or false");
+        p.support_edge_rule = rule->GetBool();
     }
 
     p.count = static_cast<std::uint32_t>(

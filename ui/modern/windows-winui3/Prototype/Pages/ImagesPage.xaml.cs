@@ -230,7 +230,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
 
     private async void ImportImage_Click(object sender, RoutedEventArgs e) => await AddImageAsync();
 
-    // The + button: picks an image and adds it. The editor of the new image opens on Source, with No anchored nails shown.
+    // The + button: picks an image and adds it. The editor of the new image opens on Source, with no fill chosen.
     private async Task AddImageAsync()
     {
         if (ImportBlocked() != null)

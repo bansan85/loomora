@@ -63,8 +63,8 @@ TEST_CASE("string defaults: an anchored String takes the support outline, which 
     const std::string frame = multi_project::rect_json("Bare", 500, 500);
     REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
     const std::string text = "{\"name\":\"B\",\"frame\":" + std::to_string(bare) +
-                             ",\"image\":" + std::to_string(ids.image[0]) + ",\"spools\":[" +
-                             std::to_string(ids.spool[0]) + "]}";
+                             ",\"anchored\":1,\"image\":" + std::to_string(ids.image[0]) +
+                             ",\"spools\":[" + std::to_string(ids.spool[0]) + "]}";
     const std::string out = defaults_of(e, text);
     CHECK(out.find("\"max_length_m\":null") == std::string::npos);
     CHECK(out.find("\"line_count\":null") == std::string::npos);

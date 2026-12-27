@@ -20,9 +20,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
     private const double DefaultSize = 200;
     private string _shapeHeader = "Shape";
 
-    // Exponent m: its spin step is the SmallChange of the field (0.1), redone in decimal (see SpinStep).
-    private readonly SpinStep _exponentStep = new SpinStep(0.1m, 1);
-
     // True while SetSpec fills the fields: the change is then raised once, at the end.
     private bool _loading;
     private bool _showSize = true;
@@ -37,6 +34,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         InitializeComponent();
         RegisterFields();
         RegisterCommits();
+        // The exponent takes decimal spin steps of 0.1 (SpinStep).
+        SpinStep.Attach(ExponentBox, 0.1m, Exponent_ValueChanged);
         ApplyShapeHeader();
         Refresh();
     }
@@ -189,7 +188,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
         CornerBox.Value = d.CornerPercent;
-        _exponentStep.Set(d.Exponent);
         ExponentBox.Value = d.Exponent;
         _loading = false;
         Refresh();
@@ -254,7 +252,6 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     private void Exponent_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        _exponentStep.Changed(sender);
         Refresh();
     }
 

@@ -47,16 +47,16 @@
                         </Grid.ColumnDefinitions>
                         <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                             <Grid>
-                                <Image x:Name="StringIntroImage" Stretch="Uniform"
+                                <Image x:Name="StringIntroPlainImage" Stretch="Uniform" Opacity="1" IsHitTestVisible="False"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                                <Image x:Name="StringIntroImage" Stretch="Uniform" Opacity="1"
                                        AutomationProperties.Name="String running between the nails of the layer above the plate."
                                        AutomationProperties.AutomationId="string.intro-image" />
-                                <Image x:Name="StringIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
-                                       AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The string links the nails." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A String takes one support or fixed nail set, or one image with anchored nails, and one spool. Compute path then works out the path of the string between the nails."
+                            <TextBlock Text="A String takes one fixed nail set of its support, or one anchored nail set of its image, and one spool. Compute path then works out the path of the string between the nails."
                                        Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to create your first String." Style="{StaticResource Hint}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -133,10 +133,17 @@
                                               AutomationProperties.Name="Support"
                                               AutomationProperties.AutomationId="string.support-combo" />
                                     <TextBlock Text="Fixed nail set" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <ComboBox x:Name="FixedSetBox" PlaceholderText="No fixed nail set" HorizontalAlignment="Stretch"
+                                    <ComboBox x:Name="FixedSetBox" HorizontalAlignment="Stretch"
                                               SelectionChanged="FixedSetBox_SelectionChanged"
                                               AutomationProperties.Name="Fixed nail set"
                                               AutomationProperties.AutomationId="string.fixed-set-combo" />
+                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails" Visibility="Collapsed"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="AnchoredSetBox" PlaceholderText="No anchored nail set" HorizontalAlignment="Stretch"
+                                              Visibility="Collapsed"
+                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                              AutomationProperties.Name="Anchored nail set"
+                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
                                     <TextBlock Text="Image" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ComboBox x:Name="ImageBox" PlaceholderText="No image" HorizontalAlignment="Stretch"
                                               SelectionChanged="ImageBox_SelectionChanged"
@@ -173,7 +180,6 @@
                                     <Border x:Name="OpacityFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left" Visibility="Collapsed">
                                         <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" SmallChange="0.05"
                                                    SpinButtonPlacementMode="Compact" Width="160"
-                                                   ValueChanged="Opacity_ValueChanged"
                                                    ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
                                                    AutomationProperties.Name="Opacity"
                                                    AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool chosen."
@@ -340,7 +346,7 @@
                             <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
                                 <Border x:Name="LambdaFrame" Style="{StaticResource FieldFrame}">
                                     <NumberBox x:Name="LambdaBox" Header="Regularisation λ" Value="0.1" SmallChange="0.01"
-                                           SpinButtonPlacementMode="Compact" ValueChanged="Lambda_ValueChanged"
+                                           SpinButtonPlacementMode="Compact"
                                            AutomationProperties.Name="Regularisation lambda"
                                            AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation."
                                            AutomationProperties.AutomationId="string.regularisation-lambda-number" />
@@ -409,7 +415,6 @@
                             <Border x:Name="ErrorThresholdFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                 <NumberBox x:Name="ErrorThresholdBox" Header="Error threshold (%)" Value="1" SmallChange="0.1"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
-                                       ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Error threshold (%)"
                                        AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)."
                                        AutomationProperties.AutomationId="string.error-threshold-number" />

@@ -49,6 +49,9 @@ public sealed partial class SupportsPage
     internal static string NailCountRange => string.Format(CultureInfo.InvariantCulture, "{0} to {1:N0}, default {2}",
         NailCountMin, NailCountMax, NailCountDefault);
 
+    // The maximum number of nails is a whole number in its range: a decimal is refused (FixedProblem), and its spin step is 1.
+    internal static readonly FieldRule NailCountRule = new FieldRule("Maximum number of nails", NailCountMin, NailCountMax, Whole: true);
+
     private const string ShapeRectangle = "rectangle";
     private const string ShapeCsv = "free";
     private const string CsvLabel = "CSV coordinates";
@@ -151,6 +154,11 @@ public sealed partial class SupportsPage
         AutomationProperties.SetHelpText(FixedCountBox, NailCountRange);
         FixedMinDistanceBox.Header = FixedMinDistanceLabel;
         AutomationProperties.SetName(FixedMinDistanceBox, FixedMinDistanceName);
+        // The decimal boxes take their spin steps of 0.1 (SpinStep). Their changes reach FixedNumber_ValueChanged once per value.
+        SpinStep.Attach(FixedOffsetXBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedOffsetYBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedDiameterBox, 0.1m, FixedNumber_ValueChanged);
+        SpinStep.Attach(FixedMinDistanceBox, 0.1m, FixedNumber_ValueChanged);
         _fixedBlocks = new Accordion(FixedLayoutBlock, FixedSizeBlock, FixedNailsBlock);
         // Enter and the loss of focus of the text box of the dropdown store the name typed in it: that box exists once the dropdown is loaded.
         FixedSetBox.Loaded += (_, _) => HookSetNameBox();
@@ -400,10 +408,10 @@ public sealed partial class SupportsPage
         FixedNoteText.Visibility = Show(usedSet);
         FixedReason.Text = problem ?? string.Empty;
         FixedReason.Visibility = Show(problem != null);
-        // The dropdown is enabled while it lists a set: a stored one, or the new set being made. + starts a new set from a stored one or
-        // from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the main
-        // action of the rail, in the accent colour.
-        FixedSetBox.IsEnabled = FixedSetBox.Items.Count > 0 && !_working;
+        // The dropdown lists the stored sets and the new set being made, and it is empty with no set. + starts a new set from a stored
+        // one or from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the
+        // main action of the rail, in the accent colour.
+        FixedSetBox.IsEnabled = FixedSetBoxEnabled(_working);
         FixedSetBox.IsEditable = SetNameEditable(_setOpen, light);
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
         FixedRemoveSetButton.IsEnabled = stored && !light && !_working;
@@ -435,8 +443,8 @@ public sealed partial class SupportsPage
     }
 
     // The reason a run of the set cannot start, or null when it can: a light project, a support that Strings block, a nailing area out
-    // of range, a number that is not filled in, or a grid spacing that breaks its rule. A blank name is not a reason: it falls back to
-    // the description (NameOfDraft).
+    // of range, a number that is not filled in, a maximum number of nails that is not a whole number, or a grid spacing that breaks its
+    // rule. A blank name is not a reason: it falls back to the description (NameOfDraft).
     private string? FixedProblem()
     {
         if (ReadOnly.Reason(Session) is string readOnly)
@@ -447,6 +455,8 @@ public sealed partial class SupportsPage
             return shapeProblem;
         if (!NumbersFilled())
             return NumbersNeeded;
+        if (NailCountRule.Problem(FixedCountBox.Value) is string countProblem)
+            return countProblem;
         return GridSpacingReason(_fill, _method, FixedGridSpacingBox.Value, FixedMinDistanceBox.Value);
     }
 
@@ -534,6 +544,9 @@ public sealed partial class SupportsPage
 
     // A view option under the stage (Show fixed nail area, Show nails): the stage is drawn again. The set and its fields do not change.
     private void ViewOptionBox_Click(object sender, RoutedEventArgs e) => _ = ShowFixedStageAsync();
+
+    // Enlarge nails: the stage draws each nail at least 5 px across. The set and its fields do not change.
+    private void EnlargeNailsBox_Click(object sender, RoutedEventArgs e) => SupportStage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
 
     // The name in the dropdown is stored when the dropdown loses focus or Enter is pressed (CommitFixedName).
     private void FixedSetBox_LostFocus(object sender, RoutedEventArgs e) => CommitFixedName();
@@ -671,7 +684,7 @@ public sealed partial class SupportsPage
     {
         if (run.Superseded)
             return false;
-        FixedSetDraft current = draft.Id is int id && draft.Name != DescriptionOf(draft.Shape, draft.OffsetXmm, draft.OffsetYmm)
+        FixedSetDraft current = draft.Id is int id && draft.Name != draft.Shape.Description
             ? draft with { Name = Fixed.FixedSetsOf(draft.FrameId).FirstOrDefault(set => set.Id == id)?.Name ?? draft.Name }
             : draft;
         SaveResult saved;
@@ -954,26 +967,6 @@ public sealed partial class SupportsPage
         };
     }
 
-    // The description of a nailing area, the default name of a set: its kind, its size and its offset in mm, as "Circle 70 mm at X -55 Y 0"
-    // or "Rectangle 200 x 150 mm at X 0 Y 0". A circle or a square has one size. Plain ASCII.
-    internal static string DescriptionOf(ShapeSpec area, double offsetXmm, double offsetYmm)
-    {
-        string size = Math.Abs(area.WidthMm - area.HeightMm) < 1e-9
-            ? NumberText(area.WidthMm) + " mm"
-            : NumberText(area.WidthMm) + " x " + NumberText(area.HeightMm) + " mm";
-        return area.Shape + " " + size + " at X " + NumberText(offsetXmm) + " Y " + NumberText(offsetYmm);
-    }
-
-    // A number with at most one decimal, in the invariant culture. A value that rounds to zero reads 0, not -0. A value that is not a
-    // number (an empty box) reads ?.
-    private static string NumberText(double value)
-    {
-        if (!double.IsFinite(value))
-            return "?";
-        double rounded = Math.Round(value, 1);
-        return rounded == 0 ? "0" : rounded.ToString("0.#", CultureInfo.InvariantCulture);
-    }
-
     // The name the dropdown shows after a change of the shape: the description follows the shape while the dropdown shows the description
     // it had (shownDescription). A typed name, or a stored name (shownDescription null), is kept.
     internal static string NameAfterShapeChange(string shown, string? shownDescription, string description) =>
@@ -986,8 +979,11 @@ public sealed partial class SupportsPage
     // The name is typed in the dropdown of the sets while a set is shown, on a project that is not light (a light project is read only).
     internal static bool SetNameEditable(bool setShown, bool lightProject) => setShown && !lightProject;
 
-    // The description of the nailing area as its fields give it now.
-    private string DescriptionNow() => DescriptionOf(FixedAreaShape.Spec, Number(FixedOffsetXBox), Number(FixedOffsetYBox));
+    // The dropdown of the fixed nail sets is off only while an operation is pending, with or without a set.
+    internal static bool FixedSetBoxEnabled(bool working) => !working;
+
+    // The description of the nailing area as its fields give it now: the name of the shape and its size, as ShapeSpec.Description gives it.
+    private string DescriptionNow() => FixedAreaShape.Spec.Description;
 
     // Shows the description as the name of the new set, and remembers it: the name follows the shape while the dropdown still shows it.
     private void ShowDescriptionName()
@@ -996,7 +992,7 @@ public sealed partial class SupportsPage
         FixedSetBox.Text = _shownDescription;
     }
 
-    // A change of the shape or the offset moves the name to the new description, while the dropdown shows the description. A typed name
+    // A change of the shape moves the name to the new description, while the dropdown shows the description. A typed name
     // or a stored name is kept, and the description stops following the shape.
     private void FollowShapeName()
     {

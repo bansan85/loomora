@@ -9,6 +9,7 @@
 // 0033 (the anchored rules of an image, the threshold rule for both detectors, the minimum distance). Then the
 // cases of spec 014 (Strings in compute.json, image geometry, the anchored rules and the nail sources), then the
 // cases of spec 010 (the pairing member of the compute, and a layout motif seen by a vector request, T009).
+// Then the cases of ADR 0048 (the anchored sets of an image, and the set a String names).
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -383,9 +384,9 @@ const char kCountSeed[] = ",\"max_nails\":200,\"seed\":\"0123456789abcdef\"";
 // The motif object of a motif fill (spec 011, data-model.md): a member of its own, beside edge.
 const char kMotifObject[] = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
 
-// The valid document: an anchored String over the bare frame (no layout) and the image 1 (a photograph), with the
-// Edge rules of the tests (spec 014, data-model.md). Its compute holds the members of a String's compute
-// (contracts/compute-json.md section 1.1).
+// The valid document: an anchored String over the bare frame (no layout) and the image 1 (a
+// photograph), which names the Edge set 1 of the image (ADR 0048, point 6). Its compute holds the
+// members of a String's compute (contracts/compute-json.md section 1.1).
 struct Doc {
     multi_project::Ids ids;
     loomora_editor *e;
@@ -394,27 +395,45 @@ struct Doc {
         REQUIRE(multi_project::build_small(&e, &ids) == 0);
         const std::string frame = multi_project::rect_json("Bare", 500, 500);
         REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+        // The anchored set 1 of the image, which the valid document names (ADR 0048, point 1).
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, ids.image[0], "{\"name\":\"Edge\"}", &set) == 0);
+        REQUIRE(set == 1);
     }
     ~Doc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(bare); }
     std::string layout() const { return std::to_string(ids.layout_a1); }
     std::string image() const { return std::to_string(ids.image[0]); }
     std::string spool(int i) const { return std::to_string(ids.spool[i]); }
+    // The anchored set 1 of the image: the last member of compute.json (ADR 0048, point 3), with
+    // its member image first.
+    std::string anchored_member() const {
+        return ",\"anchored\":{\"1\":{\"image\":" + image() +
+               ",\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+               "\"min_distance_mm\":5,\"nail_diameter_mm\":2" +
+               std::string(kEdge) + "}},\"next_anchored_id\":2";
+    }
     std::string valid() const {
         return "{\"version\":1,\"network\":{\"mode\":\"local\"},\"layouts\":{\"" + layout() +
                "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2}},\"images\":{\"" + image() +
-               "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
-               "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
-               "\"mode\":\"gray\"},\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false},"
-               "\"anchored\":{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
-               "\"min_distance_mm\":5,\"nail_diameter_mm\":2" + std::string(kEdge) + "}}},"
-               "\"next_string_id\":2,\"strings\":{\"1\":{\"name\":\"Portrait\",\"frame\":" + frame() +
-               ",\"image\":" + image() + ",\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
-               "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},\"spools\":[" + spool(0) + "," +
-               spool(1) + "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
-               "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
-               "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
-               "\"strategy\":\"sequential\",\"result_name\":\"Run 1\"" + std::string(kSeedCompare) + "}}}}";
+               "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,"
+               "\"threshold\":128,\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\","
+               "\"type\":\"photograph\",\"mode\":\"gray\"},"
+               "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false}}},"
+               "\"next_string_id\":2,\"strings\":{\"1\":{\"name\":\"Portrait\","
+               "\"frame\":" +
+               frame() + ",\"anchored\":1,\"image\":" + image() +
+               ",\"placement\":{\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+               "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":2.5,\"height\":2.5}},"
+               "\"spools\":[" +
+               spool(0) + "," + spool(1) +
+               "],\"compute\":{"
+               "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\","
+               "\"max_length_m\":500,\"error_threshold_pct\":5,\"start_nail\":null,"
+               "\"line_count\":3000,\"string_diameter_mm\":0.5,\"contrast\":0,"
+               "\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
+               "\"result_name\":\"Run 1\"" +
+               std::string(kSeedCompare) + "}}}" + anchored_member() + "}";
     }
     // `placed` on a solid shape: the grid and the motif need one (ADR 0044).
     std::string solid_placed(const char *placement, const std::string &objects) const {
@@ -429,14 +448,11 @@ struct Doc {
         return replaced(with("\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""), kEdge,
                         objects);
     }
-    // valid() as a String on the fixed nail set of frame_a. Its image keeps no anchored rules: a String never has
-    // both (contracts/compute-json.md section 1.2).
+    // valid() as a String on the fixed nail set of frame_a. It names no anchored set and the image
+    // keeps none: a String has one nail source (contracts/compute-json.md section 1.2).
     std::string fixed() const {
-        const std::string text = valid();
-        const std::size_t at = text.find(",\"anchored\":{");
-        // The rules end with the "}}}" that closes the anchored object, the image and the images object.
-        const std::size_t close = text.find("}}},\"next_string_id\"", at);
-        const std::string unanchored = text.substr(0, at) + text.substr(close + 1);
+        const std::string unanchored =
+            replaced(replaced(valid(), anchored_member(), ""), "\"anchored\":1,", "");
         return replaced(unanchored, "\"frame\":" + frame() + ",\"image\":",
                         "\"frame\":" + std::to_string(ids.frame_a) + ",\"layout\":" + layout() + ",\"image\":");
     }
@@ -522,7 +538,7 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
     // The frame and the image of the String are required.
     d.refuse(replaced(d.valid(), "\"frame\":" + d.frame() + ",", ""), "strings.1.frame");
     d.refuse(replaced(d.valid(), "\"image\":" + d.image() + ",\"placement\"", "\"placement\""), "strings.1.image");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "images.1.anchored.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "anchored.1.placement");
     const char *const members[] = {"\"mode\":\"photo\",",
                                    "\"algorithm\":\"greedy\",",
                                    "\"fill_pattern\":\"none\",",
@@ -659,10 +675,10 @@ TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
         d.refuse(swap("null"), rows[r].field);
     }
     // placement: the closed list of anchored placements; outline is a fixed nail fill and is refused.
-    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "images.1.anchored.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "images.1.anchored.placement");
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "images.1.anchored.placement");
+    d.refuse(d.placed("outline", ""), "anchored.1.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "anchored.1.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "anchored.1.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "anchored.1.placement");
 }
 
 TEST_CASE("jobs_validate: a number out of its range is refused and never repaired", "[jobs]") {
@@ -732,55 +748,70 @@ TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]"
     Doc d;
     const std::string edge = kEdge, density = kDensity, mesh = kMesh;
     // Each placement takes exactly its own object.
-    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
+    d.refuse(d.placed("outline", ""), "anchored.1.placement");
     d.accept(d.placed("edge", edge));
     d.accept(d.placed("density", density));
     d.accept(d.solid_placed("mesh", mesh));
     // A missing object, or an object for another placement, is refused.
-    d.refuse(d.placed("edge", ""), "images.1.anchored.edge");
-    d.refuse(d.placed("density", ""), "images.1.anchored.density");
-    d.refuse(d.solid_placed("mesh", ""), "images.1.anchored.mesh");
+    d.refuse(d.placed("edge", ""), "anchored.1.edge");
+    d.refuse(d.placed("density", ""), "anchored.1.density");
+    d.refuse(d.solid_placed("mesh", ""), "anchored.1.mesh");
     // outline is not an anchored placement, so the placement is refused before the objects.
-    d.refuse(d.placed("outline", edge), "images.1.anchored.placement");
-    d.refuse(d.placed("outline", density), "images.1.anchored.placement");
-    d.refuse(d.placed("outline", mesh), "images.1.anchored.placement");
-    d.refuse(d.placed("edge", edge + density), "images.1.anchored.density");
-    d.refuse(d.placed("density", density + mesh), "images.1.anchored.mesh");
-    d.refuse(d.solid_placed("mesh", edge + mesh), "images.1.anchored.edge");
-    d.refuse(d.with(edge, ",\"edge\":5"), "images.1.anchored.edge");
+    d.refuse(d.placed("outline", edge), "anchored.1.placement");
+    d.refuse(d.placed("outline", density), "anchored.1.placement");
+    d.refuse(d.placed("outline", mesh), "anchored.1.placement");
+    d.refuse(d.placed("edge", edge + density), "anchored.1.density");
+    d.refuse(d.placed("density", density + mesh), "anchored.1.mesh");
+    d.refuse(d.solid_placed("mesh", edge + mesh), "anchored.1.edge");
+    d.refuse(d.with(edge, ",\"edge\":5"), "anchored.1.edge");
     // edge members.
-    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "images.1.anchored.edge.detector");
+    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""),
+             "anchored.1.edge.detector");
     d.accept(d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\""));
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "images.1.anchored.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "images.1.anchored.edge.low_threshold");
-    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "images.1.anchored.edge.low_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "images.1.anchored.edge.high_threshold");
-    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "images.1.anchored.edge.high_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"),
+             "anchored.1.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"),
+             "anchored.1.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"),
+             "anchored.1.edge.low_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"),
+             "anchored.1.edge.high_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"),
+             "anchored.1.edge.high_threshold");
     d.accept(d.with("\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
     d.accept(d.with("\"low_threshold\":50", "\"low_threshold\":0"));
-    d.refuse(d.with("\"low_threshold\":50,", ""), "images.1.anchored.edge.low_threshold");
-    d.refuse(d.with("\"detector\":\"canny\",", ""), "images.1.anchored.edge.detector");
-    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "images.1.anchored.edge.extra");
+    d.refuse(d.with("\"low_threshold\":50,", ""), "anchored.1.edge.low_threshold");
+    d.refuse(d.with("\"detector\":\"canny\",", ""), "anchored.1.edge.detector");
+    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"),
+             "anchored.1.edge.extra");
     // density members.
     const char *const methods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling"};
     for (int i = 0; i < 3; ++i)
         d.accept(d.placed("density", replaced(density, "blue_noise", methods[i])));
-    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "images.1.anchored.density.method");
+    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")),
+             "anchored.1.density.method");
     d.accept(d.placed("density", replaced(density, "40", "0")));
     d.accept(d.placed("density", replaced(density, "40", "100")));
-    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "images.1.anchored.density.percent");
-    d.refuse(d.placed("density", replaced(density, "40", "-1")), "images.1.anchored.density.percent");
-    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "images.1.anchored.density.percent");
-    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "images.1.anchored.density.levels");
+    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "anchored.1.density.percent");
+    d.refuse(d.placed("density", replaced(density, "40", "-1")), "anchored.1.density.percent");
+    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")),
+             "anchored.1.density.percent");
+    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")),
+             "anchored.1.density.levels");
     // mesh members.
     d.accept(d.solid_placed("mesh", replaced(mesh, "adaptive_grid", "delaunay_triangulation")));
-    d.refuse(d.solid_placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "images.1.anchored.mesh.method");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "adaptive_grid", "quad")),
+             "anchored.1.mesh.method");
     d.accept(d.solid_placed("mesh", replaced(mesh, "10", "1")));
     d.accept(d.solid_placed("mesh", replaced(mesh, "10", "100")));
-    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "0.99")), "images.1.anchored.mesh.grid_spacing_mm");
-    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "100.1")), "images.1.anchored.mesh.grid_spacing_mm");
-    d.refuse(d.solid_placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "images.1.anchored.mesh.grid_spacing_mm");
-    d.refuse(d.solid_placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "images.1.anchored.mesh.subdivisions");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "0.99")),
+             "anchored.1.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "10", "100.1")),
+             "anchored.1.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")),
+             "anchored.1.mesh.grid_spacing_mm");
+    d.refuse(d.solid_placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")),
+             "anchored.1.mesh.subdivisions");
 }
 
 TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[jobs]") {
@@ -923,7 +954,8 @@ TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
         CHECK(v.json == texts[i]);
     }
     // The anchored object is closed: an unknown member is refused.
-    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"edge\",\"hint\":false"), "images.1.anchored.hint");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"edge\",\"hint\":false"),
+             "anchored.1.hint");
     // They survive the whole path: validate, store, save, reopen.
     const Validated v = validate(d.e, texts[0]);
     REQUIRE(set_compute(d.e, v.json.c_str()) == 0);
@@ -967,12 +999,16 @@ TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, f
                               "\"black_white_threshold\":0}"));
     d.accept(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
                               "\"black_white_threshold\":255}"));
-    d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
-                              "\"black_white_threshold\":256}"),
-             "images.1.anchored.edge.black_white_threshold");
-    d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
-                              "\"black_white_threshold\":-1}"),
-             "images.1.anchored.edge.black_white_threshold");
+    d.refuse(
+        d.placed("edge",
+                 ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                 "\"black_white_threshold\":256}"),
+        "anchored.1.edge.black_white_threshold");
+    d.refuse(
+        d.placed("edge",
+                 ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                 "\"black_white_threshold\":-1}"),
+        "anchored.1.edge.black_white_threshold");
     // An absent member is not added: the placement then uses the automatic threshold of the image.
     const Validated absent = validate(d.e, d.valid());
     REQUIRE(absent.status >= 0);
@@ -1236,9 +1272,10 @@ TEST_CASE("jobs_validate: fill count is an integer from 5 to 100000, required", 
     const char *const bad[] = {"4", "0", "-1", "100001", "200.5", "1e2", "\"200\"", "null", "true"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("count " << bad[i]);
-        d.refuse(d.with("\"max_nails\":200", std::string("\"max_nails\":") + bad[i]), "images.1.anchored.max_nails");
+        d.refuse(d.with("\"max_nails\":200", std::string("\"max_nails\":") + bad[i]),
+                 "anchored.1.max_nails");
     }
-    d.refuse(d.with("\"max_nails\":200,", ""), "images.1.anchored.max_nails");
+    d.refuse(d.with("\"max_nails\":200,", ""), "anchored.1.max_nails");
 }
 
 TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, required", "[jobs]") {
@@ -1250,11 +1287,12 @@ TEST_CASE("jobs_validate: fill seed is a string of 16 lowercase hex digits, requ
                                "",                 " 0123456789abcde", "0x123456789abcdef"};
     for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         INFO("seed " << bad[i]);
-        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "images.1.anchored.seed");
+        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "anchored.1.seed");
     }
-    d.refuse(d.with(from, "\"seed\":1234567890123456"), "images.1.anchored.seed"); // a number, not a string
-    d.refuse(d.with(from, "\"seed\":null"), "images.1.anchored.seed");
-    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "images.1.anchored.seed");
+    d.refuse(d.with(from, "\"seed\":1234567890123456"),
+             "anchored.1.seed"); // a number, not a string
+    d.refuse(d.with(from, "\"seed\":null"), "anchored.1.seed");
+    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "anchored.1.seed");
 }
 
 TEST_CASE("jobs_validate: the image of a String is required, whatever its nail source", "[jobs]") {
@@ -1268,7 +1306,8 @@ TEST_CASE("jobs_validate: high_threshold below low_threshold is refused for sobe
     Doc d;
     const std::string sobel = d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\"");
     d.accept(sobel);
-    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "images.1.anchored.edge.high_threshold");
+    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"),
+             "anchored.1.edge.high_threshold");
     d.accept(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
 }
 
@@ -1315,11 +1354,12 @@ TEST_CASE("jobs_validate: a layout keeps an optional nailing area and number of 
              "layouts." + d.layout() + ".shape.width_mm");
 }
 
-// ---- Strings (spec 014; data-model.md String, Image, Anchored rules; contracts/compute-json.md section 1) -------
-// A String is an object of compute.json keyed by its decimal id, next_string_id beside them. The image of the
-// Strings is 64 x 64 px (`big`): the 16 px minimum of a crop is checked against the source image. A fixed String
-// names the layout of its frame; an anchored String names the bare frame (no layout) and the anchored rules of its
-// image (data-model.md, Nail source).
+// ---- Strings (spec 014; data-model.md String, Image, Anchored rules; contracts/compute-json.md
+// section 1) ------- A String is an object of compute.json keyed by its decimal id, next_string_id
+// beside them. The image of the Strings is 64 x 64 px (`big`): the 16 px minimum of a crop is
+// checked against the source image. A fixed String names the layout of its frame; an anchored
+// String names the bare frame (no layout) and one anchored set of its image (ADR 0048,
+// data-model.md, Nail source).
 
 namespace {
 
@@ -1386,6 +1426,10 @@ struct StrDoc {
                                          &thumb[0], thumb.size(), &big) == 0);
         const std::string frame = multi_project::rect_json("Bare", 500, 500);
         REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &bare) == 0);
+        // The anchored set 1 of the image `big`, which the Strings and the rules name (ADR 0048, point 1).
+        std::uint32_t set = 0;
+        REQUIRE(loomora_editor_add_anchored(e, big, "{\"name\":\"Edge\"}", &set) == 0);
+        REQUIRE(set == 1);
     }
     ~StrDoc() { loomora_editor_close(e); }
     std::string frame() const { return std::to_string(ids.frame_a); }
@@ -1403,10 +1447,16 @@ struct StrDoc {
     }
     // The fixed String: the layout of frame_a, over the image `big` (no anchored rules).
     std::string fixed() const { return make("\"Portrait\"", frame(), layout(), image()); }
-    // The anchored String: the bare frame, over the image `big`.
+    // The String over the bare frame and the image `big`, naming no nail source: a test adds the
+    // member anchored.
     std::string anchored() const { return make("\"Portrait\"", bare_frame(), std::string(), image()); }
-    // The image record of `big` without anchored rules, and with them.
+    // anchored() naming the set `set` of the image (ADR 0048, point 6).
+    std::string anchored_on(const std::string &set) const {
+        return replaced(anchored(), "\"image\":", "\"anchored\":" + set + ",\"image\":");
+    }
+    // The image record of `big` without anchored rules (ADR 0048, point 5).
     std::string plain_images() const { return "\"" + image() + "\":{" + kImageAdjustments + "," + kImageGeometry + "}"; }
+    // The image record of `big` with the old anchored member: the validator refuses it.
     std::string anchored_images() const {
         return "\"" + image() + "\":{" + kImageAdjustments + "," + kImageGeometry + "," + kAnchored + "}";
     }
@@ -1439,6 +1489,30 @@ struct StrDoc {
         CHECK(v.errors == 0);
     }
 };
+
+// One anchored set of the image `image` (ADR 0048, point 3): the Edge rules, with the member image
+// first.
+std::string set_text(const std::string &image) {
+    return "{\"image\":" + image +
+           ",\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
+           "\"min_distance_mm\":5,\"nail_diameter_mm\":2" +
+           std::string(kEdge) + "}";
+}
+
+// compute.json with the image record of `d` (a photograph), the anchored sets `sets` (the members
+// between the braces, empty: none), next_anchored_id `next` (empty: none) and the Strings `strings`
+// (the members between the braces, empty: none). next_string_id is 2 then.
+std::string sets_doc(const StrDoc &d, const std::string &sets, const std::string &next,
+                     const std::string &strings) {
+    std::string out = "{\"version\":1,\"images\":{" + d.plain_images() + "}";
+    if (!sets.empty())
+        out += ",\"anchored\":{" + sets + "}";
+    if (!next.empty())
+        out += ",\"next_anchored_id\":" + next;
+    if (!strings.empty())
+        out += ",\"next_string_id\":2,\"strings\":{" + strings + "}";
+    return out + "}";
+}
 
 } // namespace
 
@@ -1562,10 +1636,10 @@ TEST_CASE("strings: closed objects refuse unknown members, a String keeps its ow
     d.refuse_at(replaced(base, "\"placement\":{", "\"placement\":{\"sharpen\":1,"), "strings.1.placement.sharpen");
     d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "images." + d.image() + ".geometry.sharpen");
     // The image adjustments stay open (ADR 0025), so the closed anchored rules are checked instead.
-    const std::string anchored_base =
-        StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images());
-    d.refuse_at(replaced(anchored_base, "\"anchored\":{", "\"anchored\":{\"sharpen\":1,"),
-                "images." + d.image() + ".anchored.sharpen");
+    const std::string sets =
+        sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1"));
+    d.refuse_at(replaced(sets, "\"1\":{\"image\":", "\"1\":{\"sharpen\":1,\"image\":"),
+                "anchored.1.sharpen");
     // The name is required.
     d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "strings.1.name");
 }
@@ -1713,17 +1787,22 @@ TEST_CASE("strings: spools is an array of spool ids with at least one id", "[str
     d.refuse_at(replaced(base, spools, "\"spools\":5"), "strings.1.spools");
 }
 
-TEST_CASE("strings: a frame with fixed nails and an image with anchored rules are refused together", "[string]") {
+TEST_CASE("strings: a frame with fixed nails and an image with anchored sets are refused together",
+          "[string]") {
     StrDoc d;
-    // The String on frame_a (layout_a1) over the image with anchored rules: string.nail_source_conflict.
-    d.refuse_with_code(StrDoc::doc("\"1\":" + d.fixed(), "2", d.anchored_images()), "string.nail_source_conflict");
-    // The same image on the bare frame holds anchored nails: accepted.
-    d.accept(StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images()));
+    const std::string set = "\"1\":" + set_text(d.image());
+    // The String on frame_a (layout_a1) that names set 1 of its image: string.nail_source_conflict.
+    const std::string fixed_on_set = replaced(d.fixed(), "\"image\":", "\"anchored\":1,\"image\":");
+    d.refuse_with_code(sets_doc(d, set, "2", "\"1\":" + fixed_on_set),
+                       "string.nail_source_conflict");
+    // The same image on the bare frame names the set: accepted.
+    d.accept(sets_doc(d, set, "2", "\"1\":" + d.anchored_on("1")));
 }
 
 TEST_CASE("strings: an anchored String takes no start nail", "[string]") {
     StrDoc d;
-    const std::string text = StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images());
+    const std::string text =
+        sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1"));
     d.accept(text);
     d.refuse_at(replaced(text, "\"start_nail\":null", "\"start_nail\":3"), "strings.1.compute.start_nail");
 }
@@ -1747,7 +1826,9 @@ TEST_CASE("strings: removing a layout that a String names needs the confirmation
 
 TEST_CASE("strings: a layout cannot be added to a frame that an anchored String uses", "[string]") {
     StrDoc d;
-    REQUIRE(set_compute(d.e, StrDoc::doc("\"1\":" + d.anchored(), "2", d.anchored_images()).c_str()) == 0);
+    const std::string text =
+        sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored_on("1"));
+    REQUIRE(set_compute(d.e, text.c_str()) == 0);
     const std::size_t before = Opened(save_memory(d.e)).ids(LOOMORA_KIND_LAYOUT).size();
     const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 100.0);
     std::uint32_t layout = 0;
@@ -1760,8 +1841,10 @@ TEST_CASE("strings: a layout cannot be added to a frame that an anchored String 
 TEST_CASE("jobs_validate: an anchored mesh has no contours member (ADR 0044)", "[anchored]") {
     Doc d;
     // The mesh always follows the contours: the object holds no contours member, whatever its value.
-    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":false}")), "images.1.anchored.mesh.contours");
-    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")), "images.1.anchored.mesh.contours");
+    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":false}")),
+             "anchored.1.mesh.contours");
+    d.refuse(d.solid_placed("mesh", replaced(kMesh, "}", ",\"contours\":true}")),
+             "anchored.1.mesh.contours");
     // A grid is a fill of solid shapes only: refused on the photograph of the valid document.
     refuse_code(d, d.placed("mesh", kMesh), "jobs.fill_not_allowed");
     d.accept(d.solid_placed("mesh", kMesh));
@@ -1898,7 +1981,7 @@ TEST_CASE("fill: every placement the image type allows is accepted in its image"
     d.accept(d.solid_placed("mesh", kMesh));
     d.accept(d.solid_placed("motif", kMotifObject));
     // The outline is a fixed nail fill, not an anchored placement: refused on both.
-    d.refuse(d.placed("outline", ""), "images.1.anchored.placement");
+    d.refuse(d.placed("outline", ""), "anchored.1.placement");
 }
 
 TEST_CASE("fill: a nails member is refused on every fill (jobs.nails_not_allowed)", "[anchored]") {
@@ -1931,10 +2014,10 @@ TEST_CASE("fill: the motif placement needs its motif object (spec 011, data-mode
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
     // The motif object is required by the placement and refused for any other placement.
     d.accept(placed_on(solid, "motif", kMotifObject));
-    d.refuse(placed_on(solid, "motif", ""), "images.1.anchored.motif");
-    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "images.1.anchored.motif");
-    d.refuse(placed_on(solid, "outline", kMotifObject), "images.1.anchored.placement");
-    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "motif", ""), "anchored.1.motif");
+    d.refuse(placed_on(solid, "motif", ",\"motif\":5"), "anchored.1.motif");
+    d.refuse(placed_on(solid, "outline", kMotifObject), "anchored.1.placement");
+    d.refuse(placed_on(solid, "edge", kMotifObject + std::string(kEdge)), "anchored.1.motif");
 }
 
 TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)", "[anchored]") {
@@ -1947,19 +2030,17 @@ TEST_CASE("fill: a motif object is checked by the spec 010 parser (jobs.value)",
     const std::string step_1 = ",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":1}}";
     refuse_code(d, placed_on(solid, "motif", step_0), "jobs.value");
     refuse_code(d, placed_on(solid, "motif", step_101), "jobs.value");
-    d.refuse(placed_on(solid, "motif", step_101), "images.1.anchored.motif");
+    d.refuse(placed_on(solid, "motif", step_101), "anchored.1.motif");
     d.accept(placed_on(solid, "motif", step_1));
     d.accept(placed_on(solid, "motif", step_100));
 }
 
-TEST_CASE("fill: a String whose image loses its anchored rules is kept incomplete (ADR 0035)", "[anchored]") {
+TEST_CASE("fill: a String whose named set is removed is kept incomplete (ADR 0035, ADR 0048)",
+          "[anchored]") {
     Doc d;
-    // The anchored rules of the image are removed: the String has no nail source, and is kept with one warning.
-    const std::string rules =
-        std::string(",\"anchored\":{\"placement\":\"edge\",\"max_nails\":200,\"seed\":\"0123456789abcdef\","
-                    "\"min_distance_mm\":5,\"nail_diameter_mm\":2") +
-        kEdge + "}";
-    const Validated v = validate(d.e, replaced(d.valid(), rules, ""));
+    // The set that the String names is removed: the String has no nail source, and is kept with one
+    // warning.
+    const Validated v = validate(d.e, replaced(d.valid(), d.anchored_member(), ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
     CHECK(v.warnings == 1);
@@ -1977,4 +2058,181 @@ TEST_CASE("fill: a String on a missing image is kept incomplete and its rules ar
     CHECK(v.errors == 0);
     CHECK(v.warnings == 1);
     CHECK(v.mentions("jobs.string_incomplete"));
+}
+
+// ---- ADR 0048: the anchored sets, their image and the set a String names -----------------
+
+TEST_CASE("anchored sets: a set with a known image is accepted and kept as written", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    const Validated v = validate(d.e, sets_doc(d, "\"1\":" + rules, "2", ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json.find("\"anchored\":{\"1\":" + rules + "}") != std::string::npos);
+}
+
+TEST_CASE("anchored sets: the image of a set is an image of the project", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":4000"), "2", ""),
+        "anchored.1.image");
+    d.refuse_at(sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image() + ",", ""), "2", ""),
+                "anchored.1.image");
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":0"), "2", ""),
+        "anchored.1.image");
+    d.refuse_at(
+        sets_doc(d, "\"1\":" + replaced(rules, "\"image\":" + d.image(), "\"image\":\"1\""), "2", ""),
+        "anchored.1.image");
+}
+
+TEST_CASE("anchored sets: an id key is a canonical decimal id", "[anchored]") {
+    StrDoc d;
+    const std::string rules = set_text(d.image());
+    d.accept(sets_doc(d, "\"4294967295\":" + rules, "4294967296", ""));
+    const char *const bad[] = {"007", "01", "-1",          "+7",        "7a",
+                               " 7",  "",   "12345678901", "4294967296"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("key " << bad[i]);
+        d.refuse_at(sets_doc(d, "\"" + std::string(bad[i]) + "\":" + rules, "2", ""),
+                    std::string("anchored.") + bad[i]);
+    }
+}
+
+TEST_CASE("anchored sets: next_anchored_id is required and greater than every set id",
+          "[anchored]") {
+    StrDoc d;
+    const std::string one = "\"1\":" + set_text(d.image());
+    const std::string two = one + ",\"5\":" + set_text(d.image());
+    d.accept(sets_doc(d, one, "2", ""));
+    d.accept(sets_doc(d, two, "6", ""));
+    d.refuse_at(sets_doc(d, one, "1", ""), "next_anchored_id");
+    d.refuse_at(sets_doc(d, two, "5", ""), "next_anchored_id");
+    d.refuse_at(sets_doc(d, one, "", ""), "next_anchored_id");
+    const char *const bad[] = {"0", "-1", "1.5", "\"2\"", "null", "18446744073709551616"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("next_anchored_id " << bad[i]);
+        d.refuse_at(sets_doc(d, one, bad[i], ""), "next_anchored_id");
+    }
+}
+
+TEST_CASE("anchored sets: a set keeps the rules of an image, checked as before", "[anchored]") {
+    StrDoc d;
+    const std::string edge = set_text(d.image());
+    const std::string mesh =
+        replaced(replaced(edge, "\"placement\":\"edge\"", "\"placement\":\"mesh\""), kEdge, kMesh);
+    d.refuse_at(sets_doc(d, "\"1\":" + replaced(edge, "\"min_distance_mm\":5,", ""), "2", ""),
+                "anchored.1.min_distance_mm");
+    d.refuse_at(
+        sets_doc(d,
+                 "\"1\":" + replaced(edge, "\"max_nails\":200,", "\"max_nails\":200,\"nails\":[],"),
+                 "2", ""),
+        "anchored.1.nails");
+    d.refuse_at(sets_doc(d,
+                         "\"1\":" + replaced(edge, "\"max_nails\":200,",
+                                             "\"max_nails\":200,\"hint\":false,"),
+                         "2", ""),
+                "anchored.1.hint");
+    // A mesh is not an anchored fill of a photograph (ADR 0044).
+    d.refuse_with_code(sets_doc(d, "\"1\":" + mesh, "2", ""), "jobs.fill_not_allowed");
+}
+
+TEST_CASE("anchored sets: an image record holds no anchored rules", "[anchored]") {
+    StrDoc d;
+    d.refuse_at("{\"version\":1,\"images\":{" + d.anchored_images() + "}}",
+                "images." + d.image() + ".anchored");
+    d.accept("{\"version\":1,\"images\":{" + d.plain_images() + "}}");
+}
+
+TEST_CASE("anchored sets: a String names an anchored set of its own image", "[anchored]") {
+    StrDoc d;
+    const std::string rules = "\"1\":" + set_text(d.image());
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":1,\"image\":");
+    const Validated v = validate(d.e, sets_doc(d, rules, "2", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    // An anchored String takes no start nail, as before.
+    d.refuse_at(
+        sets_doc(d, rules, "2", "\"1\":" + replaced(str, "\"start_nail\":null", "\"start_nail\":3")),
+        "strings.1.compute.start_nail");
+}
+
+TEST_CASE("anchored sets: a String names a set of another image and is refused", "[anchored]") {
+    StrDoc d;
+    // The set belongs to another image of the project, not to the image of the String.
+    const std::string rules = "\"1\":" + set_text(std::to_string(d.ids.image[0]));
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":1,\"image\":");
+    d.refuse_at(sets_doc(d, rules, "2", "\"1\":" + str), "strings.1.anchored");
+}
+
+TEST_CASE("anchored sets: a String naming an unknown set is kept with a warning", "[anchored]") {
+    StrDoc d;
+    const std::string str = replaced(d.anchored(), "\"image\":", "\"anchored\":4000,\"image\":");
+    const Validated v = validate(d.e, sets_doc(d, "", "", "\"1\":" + str));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.string_incomplete"));
+    CHECK(v.mentions("strings.1.anchored: no anchored set 4000"));
+}
+
+TEST_CASE("anchored sets: a String that names no set is kept with a warning", "[anchored]") {
+    StrDoc d;
+    // The image has a set, but the String names none: it has no nail source.
+    const Validated v =
+        validate(d.e, sets_doc(d, "\"1\":" + set_text(d.image()), "2", "\"1\":" + d.anchored()));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.string_incomplete"));
+    CHECK(v.mentions("strings.1.anchored: no nail source"));
+}
+
+TEST_CASE("anchored sets: a String has one nail source, a layout or an anchored set",
+          "[anchored]") {
+    StrDoc d;
+    const std::string rules = "\"1\":" + set_text(d.image());
+    const std::string ref = "\"anchored\":1,\"image\":";
+    // A String that names a layout and an anchored set.
+    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(d.fixed(), "\"image\":", ref)),
+                       "string.nail_source_conflict");
+    // A fixed support, the frame of the layout, takes no anchored set.
+    const std::string bare_fixed = d.make("\"Portrait\"", d.frame(), std::string(), d.image());
+    d.refuse_with_code(sets_doc(d, rules, "2", "\"1\":" + replaced(bare_fixed, "\"image\":", ref)),
+                       "string.nail_source_conflict");
+}
+
+namespace {
+
+// The nail sources of the compute.json text `text` over the editor `e`, as the C API writes them.
+std::string nail_sources_of(const loomora_editor *e, const std::string &text) {
+    const int64_t n = loomora_jobs_nail_sources(text.c_str(), e, nullptr, 0);
+    REQUIRE(n > 0);
+    std::string out(static_cast<std::size_t>(n), '\0');
+    REQUIRE(loomora_jobs_nail_sources(text.c_str(), e, reinterpret_cast<std::uint8_t *>(&out[0]), out.size()) == n);
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("anchored sets: a set that names no set item is pruned with a warning, and the nail sources do not list it",
+          "[anchored]") {
+    StrDoc d;
+    // Set 1 is an item of the image, set 5 is not: its entry is left by a removal.
+    const std::string text =
+        sets_doc(d, "\"1\":" + set_text(d.image()) + ",\"5\":" + set_text(d.image()), "6", std::string());
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    CHECK(v.mentions("jobs.pruned"));
+    CHECK(v.mentions("anchored.5: no anchored set 5, pruned"));
+    CHECK(v.json.find("\"anchored\":{\"5\":") == std::string::npos);
+    CHECK(v.json.find("\"anchored\":{\"1\":{\"image\":") != std::string::npos);
+    const std::string sources = nail_sources_of(d.e, text);
+    CHECK(sources.find("{\"id\":1,") != std::string::npos);
+    CHECK(sources.find("\"id\":5") == std::string::npos);
 }

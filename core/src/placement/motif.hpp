@@ -227,7 +227,7 @@ std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, c
 struct MotifRequest {
     MotifRequest()
         : min_distance_mm(0.0), has_string_diameter(false), string_diameter_mm(0.0),
-          nail_diameter_mm(0.0), max_nails(0), photograph(false) {}
+          nail_diameter_mm(0.0), max_nails(0), photograph(false), support_edge_rule(true) {}
     std::string motif_json;    // the "motif" object, compact, as parse_motif reads it
     double min_distance_mm;    // the layout minimum distance, greater than 0, at most 1000 (V2)
     bool has_string_diameter;  // string_diameter_mm is given, so V1 is checked
@@ -236,6 +236,10 @@ struct MotifRequest {
     std::uint32_t
         max_nails;   // the maximum number of nails (V3), from 1 to 100000, 0 when there is none
     bool photograph; // the image is a photograph: refused with not_solid_shapes
+    // true (the default): run_motif drops a nail or a corner closer than min_distance_mm to the
+    // outline. False: nothing is dropped for the outline, and the minimum distance holds between
+    // nails only (Params::support_edge_rule).
+    bool support_edge_rule;
     // The support outline in mm (geometry.outline), the physical edge of the nails.
     std::vector<Point> outline;
 };
@@ -263,14 +267,14 @@ std::vector<bool> nails_clear_of_edge(const std::vector<Point> &outline,
                                       std::int64_t min_distance_um,
                                       const std::vector<Nail> &nails);
 
-// Runs a motif request on an image of solid shapes, placed as one image (place_motif). The checks
-// of check_motif_request come first, then V4 (place_motif). A nail of the pattern, with its edges,
-// and a corner closer than request.min_distance_mm to the support outline (request.outline) is
-// dropped and counted in dropped_min_distance; the other nails keep their order. `corners` are the
-// candidate corner nails of the image contours: keep_corners keeps those away from the nails of the
-// pattern. Then V3 counts the nails and the corners kept together. Returns false with `refusal` set
-// at the first failure, and leaves `out` unchanged. An image with no outer ring is refused with
-// no_solid_shape. Pure and deterministic.
+// Runs a motif request on an image of solid shapes, placed as one image (place_motif). The checks of
+// check_motif_request come first, then V4 (place_motif). A nail of the pattern, with its edges, and a
+// corner closer than request.min_distance_mm to the support outline (request.outline) is dropped and
+// counted in dropped_min_distance, unless request.support_edge_rule is false. The other nails keep
+// their order. `corners` are the candidate corner nails of the image contours: keep_corners keeps
+// those away from the nails of the pattern. Then V3 counts the nails and the corners kept together.
+// Returns false with `refusal` set at the first failure, and leaves `out` unchanged. An image with no
+// outer ring is refused with no_solid_shape. Pure and deterministic.
 bool run_motif(const MotifRequest &request, const SolidShape &image,
                const std::vector<CornerPoint> &corners, MotifRun &out, Refusal &refusal);
 

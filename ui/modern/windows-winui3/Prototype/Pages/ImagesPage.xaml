@@ -67,11 +67,11 @@
                     </Grid.ColumnDefinitions>
                     <Border Background="#F3F3F3" CornerRadius="8" Padding="12" Width="378" VerticalAlignment="Top">
                         <Grid>
-                            <Image x:Name="ImagesIntroImage" Stretch="Uniform"
+                            <Image x:Name="ImagesIntroPlainImage" Stretch="Uniform" Opacity="1" IsHitTestVisible="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                            <Image x:Name="ImagesIntroImage" Stretch="Uniform" Opacity="1"
                                    AutomationProperties.Name="A heart-shaped plate, the image layer of the support."
                                    AutomationProperties.AutomationId="images.intro-image" />
-                            <Image x:Name="ImagesIntroPlainImage" Stretch="Uniform" Opacity="0" IsHitTestVisible="False"
-                                   AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
@@ -114,25 +114,45 @@
                         <ColumnDefinition Width="340" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
-                    <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
-                            VerticalAlignment="Top">
-                        <Grid RowDefinitions="*,Auto">
-                            <Image x:Name="CustomisationPreview" Stretch="Uniform"
-                                   AutomationProperties.Name="Preview of the customised image"
-                                   AutomationProperties.AutomationId="images.customisation-preview" />
-                            <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
-                            <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
-                                    SizeChanged="AnchoredPreviewCanvas_SizeChanged"
-                                    AutomationProperties.Name="Anchored nails preview"
-                                    AutomationProperties.AutomationId="images.anchored-preview-canvas" />
-                            <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
-                            <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
-                                       Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                       AutomationProperties.LiveSetting="Polite"
-                                       AutomationProperties.AutomationId="images.anchored-preview-text" />
-                        </Grid>
-                    </Border>
+                    <!-- The left column: the stage, and under it the width of the image on the Anchored nails sub-tab. -->
+                    <StackPanel Spacing="16" VerticalAlignment="Top">
+                        <!-- The stage: the image as customised, on every sub-tab. It keeps a light stage in both themes. -->
+                        <Border x:Name="StageHost" Background="#F3F3F3" CornerRadius="8" Padding="12" Height="560"
+                                VerticalAlignment="Top">
+                            <Grid RowDefinitions="*,Auto">
+                                <Image x:Name="CustomisationPreview" Stretch="Uniform"
+                                       AutomationProperties.Name="Preview of the customised image"
+                                       AutomationProperties.AutomationId="images.customisation-preview" />
+                                <!-- The anchored nails of the image as customised: one dot each, over the box of the image (Anchored nails). -->
+                                <Canvas x:Name="AnchoredPreviewCanvas" Visibility="Collapsed" IsHitTestVisible="False"
+                                        SizeChanged="AnchoredPreviewCanvas_SizeChanged"
+                                        AutomationProperties.Name="Anchored nails preview"
+                                        AutomationProperties.AutomationId="images.anchored-preview-canvas" />
+                                <!-- The report of the last run, or the reason it did not run. Collapsed while there is none. -->
+                                <TextBlock x:Name="AnchoredPreviewText" Grid.Row="1" TextWrapping="Wrap" Visibility="Collapsed"
+                                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="images.anchored-preview-text" />
+                            </Grid>
+                        </Border>
+
+                        <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this
+                             width. It sits under the stage, on the Anchored nails sub-tab (ShowSubTab). -->
+                        <StackPanel x:Name="WidthPanel" Spacing="4" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
+                                           AutomationProperties.Name="Width of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-width-number" />
+                                <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                           AutomationProperties.Name="Height of the image in centimetres"
+                                           AutomationProperties.AutomationId="images.anchored-height-text" />
+                            </StackPanel>
+                            <!-- Under the width field: the width is indicative until the image is placed on the support. -->
+                            <TextBlock x:Name="WidthHintText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="Indicative only, for a first estimate of the nail positions. The final size is set when the image is placed on the support." />
+                        </StackPanel>
+                    </StackPanel>
 
                     <StackPanel x:Name="RailHost" Grid.Column="1" Spacing="24">
                         <SelectorBar x:Name="EditTabBar" SelectionChanged="EditTabBar_SelectionChanged"
@@ -274,18 +294,35 @@
 
                         <!-- Anchored nails: the fill of the anchored rules and its options. Nothing is placed on this tab: a String places them. -->
                         <StackPanel x:Name="AnchoredPanel" Spacing="16" Visibility="Collapsed">
-                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support. Choose one of the two."
+                            <TextBlock Text="Optionally, set here the nails whose position depends on the image, placed from the image as customised at its String position and size. Otherwise, set the nails on the support."
                                        Style="{StaticResource Lead}" />
-                            <!-- The width of the image in centimetres, and its height from the pixel ratio. The stage draws the image at this width. -->
-                            <StackPanel Orientation="Horizontal" Spacing="16">
-                                <NumberBox x:Name="WidthCmBox" Header="Width (cm)" Width="200" Value="10" SmallChange="0.5" LargeChange="5"
-                                           SpinButtonPlacementMode="Compact" ValueChanged="Width_ValueChanged"
-                                           AutomationProperties.Name="Width of the image in centimetres"
-                                           AutomationProperties.AutomationId="images.anchored-width-number" />
-                                <TextBlock x:Name="HeightCmText" VerticalAlignment="Bottom" Margin="0,0,0,8"
-                                           AutomationProperties.Name="Height of the image in centimetres"
-                                           AutomationProperties.AutomationId="images.anchored-height-text" />
-                            </StackPanel>
+                            <!-- The anchored nail sets of the image in a dropdown, with + (a new set) and - (delete the chosen set) beside it.
+                                 Enter or the loss of focus stores a name typed in the box (CommitSetNameAsync). -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="AnchoredSetBox" Header="Anchored nail set" IsEditable="True" HorizontalAlignment="Stretch"
+                                          SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                          AutomationProperties.Name="Anchored nail set"
+                                          AutomationProperties.HelpText="Choose an anchored nail set of the image. Type a name in the box to rename it, or to name a new set; Enter or leaving the box stores it. Unique in the image."
+                                          AutomationProperties.AutomationId="images.anchored-set-combo" />
+                                <Button x:Name="AnchoredAddSetButton" Grid.Column="1" Content="+" VerticalAlignment="Bottom"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Click="AnchoredAddSet_Click" ToolTipService.ToolTip="New anchored nail set"
+                                        AutomationProperties.Name="New anchored nail set"
+                                        AutomationProperties.AutomationId="images.anchored-add-set-button" />
+                                <Button x:Name="AnchoredRemoveSetButton" Grid.Column="2" Content="&#x2212;" VerticalAlignment="Bottom"
+                                        Click="AnchoredRemoveSet_Click" ToolTipService.ToolTip="Delete anchored nail set"
+                                        AutomationProperties.Name="Delete anchored nail set"
+                                        AutomationProperties.HelpText="Deletes the chosen anchored nail set. The dependents dialog lists the Strings it removes."
+                                        AutomationProperties.AutomationId="images.anchored-remove-set-button" />
+                            </Grid>
+                            <!-- Under the dropdown: a set that a String uses is read only, and this note names those Strings. -->
+                            <TextBlock x:Name="AnchoredSetNoteText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="images.anchored-set-note-text" />
                             <ComboBox x:Name="AnchoredFillBox" Header="Fill" PlaceholderText="Choose a fill" HorizontalAlignment="Stretch"
                                       SelectionChanged="AnchoredFill_SelectionChanged"
                                       AutomationProperties.Name="Fill"
@@ -299,11 +336,11 @@
                                           AutomationProperties.AutomationId="images.anchored-nails-section">
                                     <StackPanel Spacing="12">
                                         <NumberBox x:Name="DiameterBox" Header="Nail diameter (mm)" Width="200" Value="1" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                                   SpinButtonPlacementMode="Compact"
                                                    AutomationProperties.Name="Nail diameter in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-diameter-number" />
-                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="1" SmallChange="0.1"
-                                                   SpinButtonPlacementMode="Compact" ValueChanged="Anchored_ValueChanged"
+                                        <NumberBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Width="200" Value="10" SmallChange="0.1"
+                                                   SpinButtonPlacementMode="Compact"
                                                    AutomationProperties.Name="Minimum distance in millimetres"
                                                    AutomationProperties.AutomationId="images.anchored-min-distance-number" />
                                         <NumberBox x:Name="MaxNailsBox" Header="Maximum number of nails" Width="200"

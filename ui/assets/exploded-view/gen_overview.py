@@ -2,7 +2,11 @@
 
 Run: python gen_overview.py [--numbers]
 The SVGs are written next to this script. Only the standard library is used.
-overview-plain.svg has no highlighted layer: every layer is muted.
+
+overview-plain.svg is the base picture: every layer is muted, and it is always shown.
+overview-<layer>.svg is an overlay: only that layer, in blue, on a transparent
+background. It has the coordinates and viewBox of the plain picture, so it lays
+over the plain picture, and only the layer changes when it blinks.
 
 The view has five layers, from bottom to top: the square support, the
 heart-shaped plate that holds the nail layout, the nails, the string path and
@@ -10,12 +14,12 @@ the spool. The string path ends in an S-shaped string that runs onto the
 spool. The camera turns 30 degrees around the vertical axis and sits at a
 grazing 20 degree elevation.
 
-The highlighted layer is bold and coloured, the other layers are thin and
-very light grey. The string from the spool to the heart is never highlighted.
-The spool is light grey unless it is the highlighted layer.
-With --numbers, each file also gets a numbered circle beside the drawing that
-gives the number of the highlighted layer. The number is drawn with strokes:
-WinUI 3 ignores SVG text.
+In the full picture, the highlighted layer is bold and coloured, and the other
+layers are thin and very light grey. The string from the spool to the heart is
+never highlighted. The spool is light grey unless it is the highlighted layer.
+With --numbers, each layer also gets overview-<layer>-numbered.svg: the full
+picture with a numbered circle beside the drawing that gives the number of the
+highlighted layer. The number is drawn with strokes: WinUI 3 ignores SVG text.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ ACCENT: Final = "#0078D4"             # colour of the highlighted layer
 BLACK: Final = "#000000"              # colour of the caption: circle and number
 MUTED_GREY: Final = "#B3B3B3"         # colour of the layers that are not highlighted
 MUTED_WIDTH: Final = 0.5              # line width of the layers that are not highlighted
+SUPPORT_TOP_FILL: Final = "#FFFFFF"   # fill of the support top in the full picture, none in an overlay
 PIN_HEAD_RADIUS: Final = 2.5          # pin head radius when the nails are not highlighted
 HIGHLIGHT_PIN_HEAD_RADIUS: Final = 3.5  # pin head radius when the nails are highlighted
 CAPTION_GAP: Final = 24.0             # space between the drawing and the caption
@@ -64,6 +69,7 @@ SIN_EL, COS_EL = math.sin(ELEVATION), math.cos(ELEVATION)
 
 Point = tuple[float, float]
 PointFormatter = Callable[[float, float, float], str]
+BOARD_CORNERS: Final[list[Point]] = [(0.0, 0.0), (BOARD_SIDE, 0.0), (BOARD_SIDE, BOARD_SIDE), (0.0, BOARD_SIDE)]
 
 
 class Layer(Enum):
@@ -108,6 +114,26 @@ class View:
 
     min_x: float
     top_up: float
+
+
+@dataclass(frozen=True, slots=True)
+class Placement:
+    """The placed layers: the heart plate, its nails and strings, and the canvas around them."""
+
+    poly: list[Point]
+    nails: list[Point]
+    strings: list[tuple[int, int]]
+    z_heart: float
+    z_nails: float
+    z_strings: float
+    view: View
+    width: float
+    height: float
+    caption_x: float
+
+    def point(self, x: float, y: float, z: float) -> str:
+        """SVG point of a 3D point on this canvas, as 'x,y'."""
+        return point_attr(self.view, x, y, z)
 
 
 def f2(value: float) -> str:
@@ -269,13 +295,17 @@ def paint(layer: Layer, highlight: Layer | None) -> tuple[str, float]:
     return MUTED_GREY, MUTED_WIDTH
 
 
-def support_svg(pt: PointFormatter, highlight: Layer | None) -> str:
-    """The square support: two visible sides and a top face with an edge."""
+def support_svg(pt: PointFormatter, highlight: Layer | None, top_fill: str = SUPPORT_TOP_FILL) -> str:
+    """The square support: two visible sides and a top face with an edge.
+
+    The top face takes top_fill: white in the full picture, none in an overlay,
+    so the plain picture shows through it.
+    """
     colour, width = paint(Layer.SUPPORT, highlight)
     return f'''  <g id="level-0-support">
     <polygon points="{pt(0, 0, 0)} {pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(0, 0, BOARD_THICKNESS)}" fill="{colour}"/>
     <polygon points="{pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, BOARD_SIDE, 0)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)}" fill="{colour}"/>
-    <polygon points="{pt(0, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(0, BOARD_SIDE, BOARD_THICKNESS)}" fill="#FFFFFF" stroke="{colour}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
+    <polygon points="{pt(0, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(0, BOARD_SIDE, BOARD_THICKNESS)}" fill="{top_fill}" stroke="{colour}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
   </g>'''
 
 
@@ -347,6 +377,15 @@ def s_string_svg(view: View, nails: list[Point], z_strings: float) -> str:
     return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none" stroke="{MUTED_GREY}" stroke-width="{f2(MUTED_WIDTH)}"/>'
 
 
+def string_lines_svg(view: View, nails: list[Point], strings: list[tuple[int, int]], z_strings: float) -> str:
+    """One straight line per string, between its two nails on the string layer."""
+    return "\n".join(
+        f'    <line x1="{project(view, *nails[i], z_strings)[0]}" y1="{project(view, *nails[i], z_strings)[1]}" '
+        f'x2="{project(view, *nails[k], z_strings)[0]}" y2="{project(view, *nails[k], z_strings)[1]}"/>'
+        for i, k in strings
+    )
+
+
 def strings_svg(
     view: View,
     nails: list[Point],
@@ -356,14 +395,16 @@ def strings_svg(
 ) -> str:
     """The string path: one straight line per string, then the S-shaped string onto the spool."""
     colour, width = paint(Layer.STRINGS, highlight)
-    string_svg = "\n".join(
-        f'    <line x1="{project(view, *nails[i], z_strings)[0]}" y1="{project(view, *nails[i], z_strings)[1]}" '
-        f'x2="{project(view, *nails[k], z_strings)[0]}" y2="{project(view, *nails[k], z_strings)[1]}"/>'
-        for i, k in strings
-    )
     return f'''  <g id="level-3-strings" stroke="{colour}" stroke-width="{f2(width)}">
-{string_svg}
+{string_lines_svg(view, nails, strings, z_strings)}
 {s_string_svg(view, nails, z_strings)}
+  </g>'''
+
+
+def strings_overlay_svg(view: View, nails: list[Point], strings: list[tuple[int, int]], z_strings: float) -> str:
+    """The strings overlay: the straight strings in blue. The string to the spool is never highlighted, so it is left out."""
+    return f'''  <g id="level-3-strings" stroke="{ACCENT}" stroke-width="{f2(HIGHLIGHT_WIDTH[Layer.STRINGS])}">
+{string_lines_svg(view, nails, strings, z_strings)}
   </g>'''
 
 
@@ -431,6 +472,67 @@ def caption_svg(view: View, anchor: tuple[float, float, float], number: int, bad
   </g>'''
 
 
+def place_layers() -> Placement:
+    """Place the heart, the nails, the strings and the spool, then fit the screen view and the canvas around them."""
+    poly = heart_outline()
+    nails = nail_positions(poly, NAIL_COUNT)
+    strings = [
+        (i, k) for i, k in string_links(NAIL_COUNT)
+        if segment_inside(nails[i], nails[k], poly)
+    ]
+    z_heart, z_nails, z_strings = layer_heights(poly, nails, strings)
+
+    string_points = [p for i, k in strings for p in (nails[i], nails[k])]
+    spool_left, spool_right, spool_top, spool_bottom = spool_box(z_strings)
+    board_x = [screen_x(x, y) for x, y in BOARD_CORNERS]
+    top_up = max(
+        [screen_up(x, y, 0.0) for x, y in BOARD_CORNERS]
+        + [screen_up(x, y, z_strings) for x, y in string_points]
+        + [spool_top]
+    )
+    bottom_up = min([screen_up(x, y, 0.0) for x, y in BOARD_CORNERS] + [spool_bottom])
+    min_x = min(board_x + [spool_left])
+    drawing_width = max(board_x + [spool_right]) - min_x + 2 * CANVAS_MARGIN
+    return Placement(
+        poly=poly,
+        nails=nails,
+        strings=strings,
+        z_heart=z_heart,
+        z_nails=z_nails,
+        z_strings=z_strings,
+        view=View(min_x=min_x, top_up=top_up),
+        width=drawing_width + CAPTION_ROOM,
+        height=top_up - bottom_up + 2 * CANVAS_MARGIN,
+        caption_x=drawing_width - CANVAS_MARGIN + CAPTION_GAP,
+    )
+
+
+def anchor_of(placement: Placement, layer: Layer) -> tuple[float, float, float]:
+    """The point of a layer that the numbered circle is level with: its point furthest right on screen."""
+    string_points = [p for i, k in placement.strings for p in (placement.nails[i], placement.nails[k])]
+    tops = {
+        Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in BOARD_CORNERS],
+        Layer.HEART: [(x, y, placement.z_heart + HEART_THICKNESS) for x, y in placement.poly],
+        Layer.NAILS: [(x, y, placement.z_nails + PIN_LENGTH) for x, y in placement.nails],
+        Layer.STRINGS: [(x, y, placement.z_strings) for x, y in string_points],
+        Layer.SPOOL: [(SPOOL_X, SPOOL_Y, placement.z_strings)],
+    }
+    return max(tops[layer], key=lambda p: screen_x(p[0], p[1]))
+
+
+def document(placement: Placement, layers: list[str], highlighted: str) -> str:
+    """Wrap the layer groups in the SVG document of the canvas."""
+    width, height = f2(placement.width), f2(placement.height)
+    layer_svg = "\n".join(layers)
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">
+  <title id="title">Support in exploded 3D view</title>
+  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the string path and the spool. {highlighted}</desc>
+{layer_svg}
+</svg>
+'''
+
+
 def build_svg(highlight: Layer | None, *, numbers: bool = False) -> str:
     """Build the whole SVG document, with the highlight layer drawn bold.
 
@@ -442,40 +544,13 @@ def build_svg(highlight: Layer | None, *, numbers: bool = False) -> str:
     """
     if numbers and highlight is None:
         raise ValueError("numbers need a highlighted layer")
-    poly = heart_outline()
-    nails = nail_positions(poly, NAIL_COUNT)
-    strings = [
-        (i, k) for i, k in string_links(NAIL_COUNT)
-        if segment_inside(nails[i], nails[k], poly)
-    ]
-    z_heart, z_nails, z_strings = layer_heights(poly, nails, strings)
-
-    board = [(0.0, 0.0), (BOARD_SIDE, 0.0), (BOARD_SIDE, BOARD_SIDE), (0.0, BOARD_SIDE)]
-    string_points = [p for i, k in strings for p in (nails[i], nails[k])]
-    spool_left, spool_right, spool_top, spool_bottom = spool_box(z_strings)
-    board_x = [screen_x(x, y) for x, y in board]
-    top_up = max(
-        [screen_up(x, y, 0.0) for x, y in board]
-        + [screen_up(x, y, z_strings) for x, y in string_points]
-        + [spool_top]
-    )
-    bottom_up = min([screen_up(x, y, 0.0) for x, y in board] + [spool_bottom])
-    min_x = min(board_x + [spool_left])
-    view = View(min_x=min_x, top_up=top_up)
-    drawing_width = max(board_x + [spool_right]) - min_x + 2 * CANVAS_MARGIN
-    height = top_up - bottom_up + 2 * CANVAS_MARGIN
-    width = drawing_width + CAPTION_ROOM
-    caption_x = drawing_width - CANVAS_MARGIN + CAPTION_GAP
-
-    def pt(x: float, y: float, z: float) -> str:
-        return point_attr(view, x, y, z)
-
+    placement = place_layers()
     layers = [
-        support_svg(pt, highlight),
-        heart_svg(pt, poly, z_heart, highlight),
-        nails_svg(view, nails, z_nails, highlight),
-        strings_svg(view, nails, strings, z_strings, highlight),
-        spool_svg(view, z_strings, highlight),
+        support_svg(placement.point, highlight),
+        heart_svg(placement.point, placement.poly, placement.z_heart, highlight),
+        nails_svg(placement.view, placement.nails, placement.z_nails, highlight),
+        strings_svg(placement.view, placement.nails, placement.strings, placement.z_strings, highlight),
+        spool_svg(placement.view, placement.z_strings, highlight),
     ]
     if highlight is None:
         highlighted = "No layer is highlighted."
@@ -483,28 +558,30 @@ def build_svg(highlight: Layer | None, *, numbers: bool = False) -> str:
         name = LAYER_NAMES[highlight].lower()
         number = LAYER_NUMBERS[highlight]
         if numbers:
-            # The circle sits at the height of the point of the highlighted layer furthest right on screen
-            tops = {
-                Layer.SUPPORT: [(x, y, BOARD_THICKNESS) for x, y in board],
-                Layer.HEART: [(x, y, z_heart + HEART_THICKNESS) for x, y in poly],
-                Layer.NAILS: [(x, y, z_nails + PIN_LENGTH) for x, y in nails],
-                Layer.STRINGS: [(x, y, z_strings) for x, y in string_points],
-                Layer.SPOOL: [(SPOOL_X, SPOOL_Y, z_strings)],
-            }
-            anchor = max(tops[highlight], key=lambda p: screen_x(p[0], p[1]))
-            layers.append(caption_svg(view, anchor, number, caption_x))
+            anchor = anchor_of(placement, highlight)
+            layers.append(caption_svg(placement.view, anchor, number, placement.caption_x))
             highlighted = f"The {name} layer, number {number}, is highlighted."
         else:
             highlighted = f"The {name} layer is highlighted."
+    return document(placement, layers, highlighted)
 
-    layer_svg = "\n".join(layers)
-    return f'''<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="{f2(width)}" height="{f2(height)}" viewBox="0 0 {f2(width)} {f2(height)}" role="img" aria-labelledby="title desc">
-  <title id="title">Support in exploded 3D view</title>
-  <desc id="desc">Exploded 3D view from bottom to top: the square support, the image, the nails, the string path and the spool. {highlighted}</desc>
-{layer_svg}
-</svg>
-'''
+
+def build_overlay_svg(layer: Layer) -> str:
+    """Build the overlay of one layer: only that layer, in blue, on a transparent background.
+
+    The overlay has the canvas and the geometry of the plain picture, so it lays
+    over it. The string to the spool is never highlighted, so the strings overlay
+    leaves it out.
+    """
+    placement = place_layers()
+    groups = {
+        Layer.SUPPORT: support_svg(placement.point, layer, top_fill="none"),
+        Layer.HEART: heart_svg(placement.point, placement.poly, placement.z_heart, layer),
+        Layer.NAILS: nails_svg(placement.view, placement.nails, placement.z_nails, layer),
+        Layer.STRINGS: strings_overlay_svg(placement.view, placement.nails, placement.strings, placement.z_strings),
+        Layer.SPOOL: spool_svg(placement.view, placement.z_strings, layer),
+    }
+    return document(placement, [groups[layer]], f"The {LAYER_NAMES[layer].lower()} layer is highlighted.")
 
 
 def write_svg(file_name: str, svg: str) -> None:
@@ -515,13 +592,14 @@ def write_svg(file_name: str, svg: str) -> None:
 
 
 def main() -> int:
-    """Write one SVG per layer and the plain SVG. Numbers only with --numbers."""
-    parser = argparse.ArgumentParser(description="Write the exploded 3D view of the Supports tab, one SVG per layer.")
-    parser.add_argument("--numbers", action="store_true", help="write numbered copies of the layers")
+    """Write the overlay of each layer and the plain SVG. Numbered copies only with --numbers."""
+    parser = argparse.ArgumentParser(description="Write the exploded 3D view of the Supports tab: one overlay per layer.")
+    parser.add_argument("--numbers", action="store_true", help="also write numbered copies of the layers")
     args = parser.parse_args()
     for layer in WRITTEN_LAYERS:
-        file_name = f"overview-{layer.value}-numbered.svg" if args.numbers else f"overview-{layer.value}.svg"
-        write_svg(file_name, build_svg(layer, numbers=args.numbers))
+        write_svg(f"overview-{layer.value}.svg", build_overlay_svg(layer))
+        if args.numbers:
+            write_svg(f"overview-{layer.value}-numbered.svg", build_svg(layer, numbers=True))
     write_svg("overview-plain.svg", build_svg(None))
     return 0
 

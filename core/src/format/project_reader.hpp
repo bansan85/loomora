@@ -47,6 +47,7 @@
 #include "loomora.h"
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/source.hpp"
+#include "format/model/anchored.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/image.hpp"
 #include "format/model/layout.hpp"
@@ -79,7 +80,8 @@ enum EntryRole {
     kRoleSequence,      // results/<rid>/sequence.bin
     kRoleResultThumb,   // results/<rid>/thumb.png
     kRoleSettings,      // results/<rid>/settings.json
-    kRoleResultNails    // results/<rid>/nails.json          id = rid
+    kRoleResultNails,   // results/<rid>/nails.json          id = rid
+    kRoleAnchoredJson   // images/<iid>/anchored/<set>/anchored.json   id = set, parent = image
 };
 
 // The archive entry of the compute parameters (ADR 0029): "compute.json", at the root of the archive.
@@ -129,6 +131,11 @@ struct ImageRecord {
 struct SpoolRecord {
     model::Spool spool;
     std::string json; // the object of spools.json, compact
+};
+
+struct AnchoredRecord {
+    model::AnchoredSet set;
+    std::string entry; // anchored.json
 };
 
 struct ResultRecord {
@@ -189,6 +196,9 @@ class ProjectReader {
     const std::map<std::uint32_t, ImageRecord> &images() const { return images_; }
     const std::map<std::uint32_t, SpoolRecord> &spools() const { return spools_; }
     const std::map<std::uint32_t, ResultRecord> &results() const { return results_; }
+    // The anchored nail sets (ADR 0048), keyed by set identifier. They have no order in the
+    // manifest.
+    const std::map<std::uint32_t, AnchoredRecord> &anchored() const { return anchored_; }
 
     // True when the manifest and every item could be read (a validator can rely on the records).
     bool complete() const { return complete_; }
@@ -254,6 +264,7 @@ class ProjectReader {
     std::map<std::uint32_t, ImageRecord> images_;
     std::map<std::uint32_t, SpoolRecord> spools_;
     std::map<std::uint32_t, ResultRecord> results_;
+    std::map<std::uint32_t, AnchoredRecord> anchored_;
     bool complete_;
     mutable std::atomic<NailCursor *> nail_cursor_; // the one-slot cache described above
     friend struct ReaderPass;

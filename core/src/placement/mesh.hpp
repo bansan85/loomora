@@ -95,7 +95,8 @@ struct MeshPlacement {
     std::int64_t spacing_um;        // the effective spacing, in micrometres
     std::vector<PlacedNail> nails;  // the nodes kept, in generation order, each of its contour kind
     // The nodes dropped for being closer than the minimum distance to the outer contour of the
-    // support (every node of the mesh, outline nodes included), or to a node kept before.
+    // support (every node of the mesh, outline nodes included, unless params.support_edge_rule is
+    // false), or to a node kept before.
     // The Delaunay mode also counts its own drops at the spacing. Zero means no node was lost
     // to the distance.
     std::uint64_t dropped_min_distance;

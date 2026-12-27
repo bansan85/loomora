@@ -2,7 +2,11 @@
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, and the reason that disables the Import button.
+// fit of the box on the stage), the nail colour, the reason that disables the Import button, the empty stage once the list is
+// shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
+// duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
+// nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
+// the state of the set dropdown, the Edge options order and the reason that turns the editor fields off.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -31,11 +35,55 @@ internal static class ImagesPageSelfTest
         CheckMaxNails(failures);
         CheckResetEdits(failures);
         CheckFillResetNotice(failures);
+        CheckResetNotices(failures);
+        CheckSetNames(failures);
+        CheckOwnSets(failures);
+        CheckSetNameMessage(failures);
+        CheckSetUsersNote(failures);
+        CheckSetControls(failures);
         CheckThreshold(failures);
         CheckWidth(failures);
         CheckAnchoredPreview(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
+        CheckStageImageOnList(failures);
+        CheckAnchoredWidthHint(failures);
+        CheckAnchoredNailsDefaults(failures);
+        CheckAddSetButtonAccent(failures);
+        CheckFillPlaceholder(failures);
+        CheckWidthUnderStage(failures);
+        CheckSetBoxEnabled(failures);
+        CheckEdgeOptionsFirst(failures);
+        CheckEditOffReason(failures);
+    }
+
+    // The stage shows the image of the editor only. Once the list is shown, the stage holds no image: the image of an earlier editor
+    // must not show while another image is opened, until its own preview is decoded.
+    private static void CheckStageImageOnList(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("CustomisationPreview") is not Microsoft.UI.Xaml.Controls.Image stage)
+        {
+            failures.Add("images page, the stage image must exist on the page");
+            return;
+        }
+        stage.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        page.ShowList();
+        Expect(failures, stage.Source == null,
+               "the stage must hold no image once the list is shown, so that an earlier image never shows while another one is opened");
+    }
+
+    // The width is indicative until the image is placed on the support: a hint under the Width (cm) field says so. The field keeps
+    // its automation name.
+    private static void CheckAnchoredWidthHint(List<string> failures)
+    {
+        const string hint = "Indicative only, for a first estimate of the nail positions. The final size is set when the image is placed on the support.";
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("WidthHintText") is Microsoft.UI.Xaml.Controls.TextBlock { Text: hint },
+               "the Anchored nails tab must show, under the Width (cm) field, the hint that the width is indicative only");
+        Expect(failures, page.FindName("WidthCmBox") is Microsoft.UI.Xaml.Controls.NumberBox width
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(width) == "Width of the image in centimetres",
+               "the Width (cm) field must keep its automation name");
     }
 
     // The Import button is enabled with no project open and no other operation running: the import creates the project, as a save
@@ -144,18 +192,14 @@ internal static class ImagesPageSelfTest
                "the sub-tabs of the image editor must be Source, Customisation and Anchored nails, in this order");
     }
 
-    // The editor of an image opens on Source, a new one as a listed one. Without a stored fill the Fill list shows No anchored
-    // nails; a stored fill is shown as it is.
+    // The editor of an image opens on Source, a new one as a listed one.
     private static void CheckStartTab(List<string> failures)
     {
         Expect(failures, ImagesPage.StartTab() == ImagesPage.Tab.Source, "the editor of an image must open on Source");
-        Expect(failures, ImagesPage.OpeningFill(null) == ImagesPage.NoAnchoredFill,
-               "an image with no stored fill must show No anchored nails in the Fill list");
-        Expect(failures, ImagesPage.OpeningFill("edge") == "edge", "an image with a stored fill must show that fill");
     }
 
-    // The Fill dropdown lists No anchored nails first, then Edge, Density, Motif and Grid following the contours, whatever
-    // the order of the availability list. No anchored nails stays available.
+    // The Fill dropdown lists Edge, Density, Motif and Grid following the contours, in this order, whatever the order of the
+    // availability list. It has no entry that removes the rules: a set with no fill shows the placeholder instead.
     private static void CheckAnchoredOrder(List<string> failures)
     {
         var fills = new[]
@@ -166,16 +210,18 @@ internal static class ImagesPageSelfTest
             new FillAvailability("edge", true, string.Empty, true),
         };
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(fills, Array.Empty<string>());
-        Expect(failures, choices.Count == 5, "the anchored fill list must hold No anchored nails and the four fills");
-        if (choices.Count != 5)
+        Expect(failures, choices.Count == 4, "the anchored fill list must hold the four fills");
+        if (choices.Count != 4)
             return;
-        Expect(failures, choices[0].Fill == ImagesPage.NoAnchoredFill && choices[0].Text == "No anchored nails" && choices[0].Allowed,
-               "No anchored nails must come first, with its name, and stay available");
-        Expect(failures, choices.Skip(1).Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density", "motif", "mesh" }),
+        Expect(failures, choices[0].Fill == "edge" && choices[0].Text == "Edge" && choices[0].Allowed,
+               "Edge must come first in the Fill list, named Edge and allowed");
+        Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density", "motif", "mesh" }),
                "the anchored fills must follow the order Edge, Density, Motif, Grid following the contours");
         Expect(failures,
-               choices.Skip(1).Select(choice => choice.Text).SequenceEqual(new[] { "Edge", "Density", "Motif", "Grid following the contours" }),
+               choices.Select(choice => choice.Text).SequenceEqual(new[] { "Edge", "Density", "Motif", "Grid following the contours" }),
                "the anchored fills must show the names Edge, Density, Motif and Grid following the contours");
+        Expect(failures, choices.All(choice => choice.Fill != "none"),
+               "the Fill list must have no entry that removes the rules, since a set with no fill shows the placeholder");
     }
 
     // An allowed fill shows its name alone. A fill blocked by fixed nails stays listed, disabled, with the reason in parentheses.
@@ -199,13 +245,13 @@ internal static class ImagesPageSelfTest
     private static void CheckPhotographFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("photograph"), Array.Empty<string>());
+        Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(new[] { "edge", "density" }),
+               "a photograph must list Edge and Density, in this order, and no other fill");
         Expect(failures, Choice(choices, "edge") is { Allowed: true }, "a photograph must allow Edge");
         Expect(failures, Choice(choices, "density") is { Allowed: true }, "a photograph must allow Density");
         Expect(failures, Choice(choices, "motif") is null, "a photograph must not list Motif");
         Expect(failures, Choice(choices, "mesh") is null, "a photograph must not list Grid following the contours");
         Expect(failures, choices.All(choice => choice.Allowed), "the Fill list must have no disabled entry for a photograph");
-        Expect(failures, Choice(choices, ImagesPage.NoAnchoredFill) is { Allowed: true },
-               "No anchored nails must stay available for a photograph");
     }
 
     // Solid shapes allow Edge, Motif and Grid following the contours, not Density: the list has no Density entry and no disabled entry.
@@ -213,31 +259,30 @@ internal static class ImagesPageSelfTest
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"), Array.Empty<string>());
         Expect(failures, choices.Select(choice => choice.Fill).SequenceEqual(
-                   new[] { ImagesPage.NoAnchoredFill, JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
-               "solid shapes must list No anchored nails, Edge, Motif and Grid following the contours, and no Density");
+                   new[] { JobsEntry.PlacementEdge, JobsEntry.PlacementMotif, JobsEntry.PlacementMesh }),
+               "solid shapes must list Edge, Motif and Grid following the contours, in this order, and no Density");
         Expect(failures, choices.All(choice => choice.Allowed), "the Fill list of solid shapes must have no disabled entry");
     }
 
     // While Strings use the image on a support with fixed nails, the fills of the image type are disabled and their reason names
-    // those Strings. No anchored nails stays available (spec FR-014a).
+    // those Strings (spec FR-014a).
     private static void CheckBlockedFills(List<string> failures)
     {
         IReadOnlyList<AnchoredChoice> choices = ImagesPage.AnchoredChoices(JobsEntry.AnchoredFillsFor("solid_shapes"),
                                                                            new[] { "Square String", "Round String" });
-        Expect(failures, choices.Count == 4 && choices[0].Allowed, "No anchored nails must stay available while Strings block the fills");
-        Expect(failures, choices.Skip(1).All(choice => !choice.Allowed),
+        Expect(failures, choices.Count == 3, "the three fills of solid shapes must stay listed while Strings block them");
+        Expect(failures, choices.All(choice => !choice.Allowed),
                "every anchored fill must be disabled while a String uses fixed nails with this image");
-        Expect(failures, choices.Skip(1).All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
-                                                       && choice.Text.Contains("Round String", StringComparison.Ordinal)),
+        Expect(failures, choices.All(choice => choice.Text.Contains("Square String", StringComparison.Ordinal)
+                                               && choice.Text.Contains("Round String", StringComparison.Ordinal)),
                "the reason of a blocked fill must name the Strings that block it");
     }
 
-    // The options of a fill form their own group, named after the fill. Density, Motif and Grid following the contours have options.
-    // No fill, No anchored nails and Edge have none: the group is hidden.
+    // The options of a fill form their own group, named after the fill. Edge, Density, Motif and Grid following the contours have
+    // options. No fill chosen shows no options group.
     private static void CheckFillOptionsHeader(List<string> failures)
     {
         Expect(failures, ImagesPage.FillOptionsHeader(null) is null, "no fill chosen must show no options group");
-        Expect(failures, ImagesPage.FillOptionsHeader(ImagesPage.NoAnchoredFill) is null, "No anchored nails must show no options group");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementEdge) == "Edge",
                "the options group of Edge must be named Edge");
         Expect(failures, ImagesPage.FillOptionsHeader(JobsEntry.PlacementDensity) == "Density",
@@ -331,13 +376,22 @@ internal static class ImagesPageSelfTest
                "the Density controls must keep the seed and the count of the fill");
     }
 
-    // The maximum number of nails is required, from 5 to 100,000, with 500 by default (spec FR-015).
+    // The maximum number of nails is required, a whole number from 5 to 100,000, with 500 by default (spec FR-015). A decimal is
+    // refused with its reason, as on Fixed nails of Supports.
     private static void CheckMaxNails(List<string> failures)
     {
-        Expect(failures, ImagesPage.MaxNailsHint == "Required, 5 to 100,000, default 500",
-               "the maximum number of nails must read Required, 5 to 100,000, default 500");
+        Expect(failures, ImagesPage.MaxNailsHint == "Required, whole number from 5 to 100,000, default 500",
+               "the maximum number of nails must read Required, whole number from 5 to 100,000, default 500");
         Expect(failures, ImagesPage.MaxNailsMinimum == 5 && ImagesPage.MaxNailsMaximum == 100000 && ImagesPage.MaxNailsDefault == 500,
                "the maximum number of nails must range from 5 to 100,000 with 500 by default");
+        Expect(failures, ImagesPage.MaxNailsRule.Problem(5) == null && ImagesPage.MaxNailsRule.Problem(500) == null
+                         && ImagesPage.MaxNailsRule.Problem(100000) == null,
+               "a whole maximum number of nails from 5 to 100,000 must be stored");
+        Expect(failures,
+               ImagesPage.MaxNailsRule.Problem(12.5) is { } reason && reason.Contains("whole number", StringComparison.Ordinal),
+               "a decimal maximum number of nails must be refused with its reason");
+        Expect(failures, ImagesPage.MaxNailsRule.Problem(4) != null && ImagesPage.MaxNailsRule.Problem(100001) != null,
+               "a maximum number of nails outside 5 to 100,000 must be refused");
     }
 
     // Reset all edits returns the rotation, the mirrors, the tones and the filters to their defaults, and leaves the other
@@ -354,19 +408,103 @@ internal static class ImagesPageSelfTest
         Expect(failures, again == reset && kept == tones, "a reset of a reset image must change nothing");
     }
 
-    // A type change that resets the anchored fill shows "Fill set to <stored fill>. <previous fill> <reason>.". The stored fill
-    // is read back from the rules, so the notice names what they hold. No reset, no notice (spec FR-016).
+    // A type change that resets an anchored set shows "Fill of "<set>" set to <stored fill>. <previous fill> <reason>.". The stored
+    // fill is read back from the rules, so the notice names what they hold (spec FR-016).
     private static void CheckFillResetNotice(List<string> failures)
     {
-        Expect(failures, ImagesPage.FillResetNotice(null, "edge", "needs solid shapes") is null,
-               "a type change without a fill reset must show no notice");
-        Expect(failures, ImagesPage.FillResetNotice("motif", "edge", "needs solid shapes") == "Fill set to Edge. Motif needs solid shapes.",
-               "a reset of Motif must show the notice Fill set to Edge. Motif needs solid shapes.");
-        Expect(failures, ImagesPage.FillResetNotice("mesh", "density", "needs solid shapes")
-                         == "Fill set to Density. Grid following the contours needs solid shapes.",
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "motif", "edge", "needs solid shapes") })
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.",
+               "a reset of the set Top from Motif must show the notice Fill of \"Top\" set to Edge. Motif needs solid shapes.");
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "mesh", "density", "needs solid shapes") })
+                         == "Fill of \"Top\" set to Density. Grid following the contours needs solid shapes.",
                "the notice must name the fill that the stored rules hold, not a fixed one");
-        Expect(failures, ImagesPage.FillResetNotice("motif", "edge", "needs solid shapes.") == "Fill set to Edge. Motif needs solid shapes.",
+        Expect(failures, ImagesPage.ResetNoticeOf(new[] { new FillReset("Top", "motif", "edge", "needs solid shapes.") })
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.",
                "the notice must end with one full stop");
+    }
+
+    // A type change that resets sets shows one line per set, in the order of the resets. No reset, no notice.
+    private static void CheckResetNotices(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ResetNoticeOf(Array.Empty<FillReset>()) is null,
+               "a type change that resets no set must show no notice");
+        var resets = new[]
+        {
+            new FillReset("Top", "motif", "edge", "needs solid shapes"),
+            new FillReset("Side", "density", "edge", "needs solid shapes."),
+        };
+        Expect(failures, ImagesPage.ResetNoticeOf(resets)
+                         == "Fill of \"Top\" set to Edge. Motif needs solid shapes.\nFill of \"Side\" set to Edge. Density needs solid shapes.",
+               "a type change that resets two sets must show one line per set, in order");
+    }
+
+    // A new anchored set takes "Anchored nails" with the lowest free number of its image: 1 first, then the first number that no set
+    // of the image holds. A set with another name takes no number.
+    private static void CheckSetNames(List<string> failures)
+    {
+        Expect(failures, ImagesPage.DefaultSetName(Array.Empty<string>()) == "Anchored nails 1",
+               "a new anchored set in an image with no set must be named Anchored nails 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 1" }) == "Anchored nails 2",
+               "a new anchored set must take the number after the set Anchored nails 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 2" }) == "Anchored nails 1",
+               "a new anchored set must take the lowest free number, here 1");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Anchored nails 1", "Anchored nails 3" }) == "Anchored nails 2",
+               "a new anchored set must fill the gap in the numbers");
+        Expect(failures, ImagesPage.DefaultSetName(new[] { "Border" }) == "Anchored nails 1",
+               "a set with another name must not take a number of the default name");
+    }
+
+    // The sets of an image are its own: the sets of the other images are left out, and the order of the list is kept.
+    private static void CheckOwnSets(List<string> failures)
+    {
+        var sets = new[] { new AnchoredSet(1, "Top", 1), new AnchoredSet(2, "Other", 2), new AnchoredSet(3, "Edge set", 1) };
+        Expect(failures, ImagesPage.OwnSets(sets, 1).Select(set => set.Id).SequenceEqual(new uint[] { 1, 3 }),
+               "the sets of an image must be the sets of that image only, in their order");
+        Expect(failures, ImagesPage.OwnSets(sets, 4).Count == 0, "an image with no set must hold no set");
+    }
+
+    // The core refuses a name another set of the same image uses: that refusal shows the page's text. Other refusals pass through.
+    private static void CheckSetNameMessage(List<string> failures)
+    {
+        Expect(failures, ImagesPage.SetNameMessage("name \"Top\" is already used by another set of image 3")
+                         == "The name is already used by another set of this image.",
+               "a duplicate set name must show the page's text for a name used in this image");
+        Expect(failures, ImagesPage.SetNameMessage("the image is missing") == "the image is missing",
+               "another refusal must pass through unchanged");
+    }
+
+    // The note of a set that Strings use: the set is read only and the note names those Strings. No note when no String uses it.
+    private static void CheckSetUsersNote(List<string> failures)
+    {
+        Expect(failures, ImagesPage.SetUsersNote("Top", Array.Empty<string>()) == string.Empty,
+               "a set that no String uses must show no note");
+        Expect(failures, ImagesPage.SetUsersNote("Top", new[] { "Portrait" }) == "\"Top\" is read only: the String \"Portrait\" uses it.",
+               "a set used by one String must be read only, with the String named");
+        Expect(failures, ImagesPage.SetUsersNote("Top", new[] { "Portrait", "Ring" })
+                         == "\"Top\" is read only: the Strings \"Portrait\" and \"Ring\" use it.",
+               "a set used by two Strings must name both");
+    }
+
+    // The sets of the image sit above the Width (cm) field: a dropdown with + and - beside it, and the note under it. Each control
+    // keeps its automation name and has its automation id.
+    private static void CheckSetControls(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredSetBox") is Microsoft.UI.Xaml.Controls.ComboBox set
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(set) == "images.anchored-set-combo"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(set) == "Anchored nail set",
+               "the anchored nail sets must be a dropdown named Anchored nail set, with the automation id images.anchored-set-combo");
+        Expect(failures, page.FindName("AnchoredAddSetButton") is Microsoft.UI.Xaml.Controls.Button add
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(add) == "images.anchored-add-set-button"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(add) == "New anchored nail set",
+               "the + of the anchored nail sets must be named New anchored nail set, with the automation id images.anchored-add-set-button");
+        Expect(failures, page.FindName("AnchoredRemoveSetButton") is Microsoft.UI.Xaml.Controls.Button remove
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(remove) == "images.anchored-remove-set-button"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(remove) == "Delete anchored nail set",
+               "the - of the anchored nail sets must be named Delete anchored nail set, with the automation id images.anchored-remove-set-button");
+        Expect(failures, page.FindName("AnchoredSetNoteText") is Microsoft.UI.Xaml.Controls.TextBlock note
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(note) == "images.anchored-set-note-text",
+               "the note of a read-only anchored nail set must have the automation id images.anchored-set-note-text");
     }
 
     // The threshold is off (null) while its check is off, whatever the slider shows. While the check is on, it is the slider
@@ -382,8 +520,110 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.ThresholdOf(false, 255) == null, "a disabled threshold must be off at 255");
     }
 
+    // The default minimum distance between two anchored nails is 10 mm: the constant, the rules of a fill picked on the page, and the
+    // Minimum distance box that shows them.
+    private static void CheckAnchoredNailsDefaults(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, ImagesPage.DefaultMinDistanceMm == 10 && ImagesPage.DefaultRules("edge").MinDistanceMm == 10
+                         && page.FindName("MinDistanceBox") is Microsoft.UI.Xaml.Controls.NumberBox { Value: 10 },
+               "the default minimum distance of an anchored set is 10 mm");
+    }
+
+    // The + of the anchored nail sets takes the accent style, as the + of Import image does.
+    private static void CheckAddSetButtonAccent(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredAddSetButton") is Microsoft.UI.Xaml.Controls.Button add
+                         && add.Style == (Microsoft.UI.Xaml.Style)Microsoft.UI.Xaml.Application.Current.Resources["AccentButtonStyle"],
+               "the + of the anchored nail sets is blue (the accent style), as Import image is");
+    }
+
+    // A set with no fill shows the placeholder Choose a fill in the Fill list.
+    private static void CheckFillPlaceholder(List<string> failures)
+    {
+        var page = new ImagesPage();
+        Expect(failures, page.FindName("AnchoredFillBox") is Microsoft.UI.Xaml.Controls.ComboBox { PlaceholderText: "Choose a fill" },
+               "a set with no fill must show the placeholder Choose a fill in the Fill list");
+    }
+
+    // The width block sits under the stage in the left column of the Workbench: the stage and the width block share one container,
+    // the stage first, and that column is column 0. The rail stays in column 1.
+    private static void CheckWidthUnderStage(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("Workbench") is not Microsoft.UI.Xaml.Controls.Grid workbench
+            || page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border stage
+            || page.FindName("WidthPanel") is not Microsoft.UI.Xaml.Controls.StackPanel width
+            || page.FindName("WidthCmBox") is not Microsoft.UI.Xaml.Controls.NumberBox widthBox)
+        {
+            failures.Add("images page, the Workbench, the stage, the width block and its Width (cm) field must exist on the page");
+            return;
+        }
+        Microsoft.UI.Xaml.FrameworkElement? column = ChildOf(workbench, stage);
+        Expect(failures, column != null && column == ChildOf(workbench, width) && column == ChildOf(workbench, widthBox),
+               "the width block and its Width (cm) field must sit in the same left column as the stage");
+        Expect(failures, column != null && Microsoft.UI.Xaml.Controls.Grid.GetColumn(column) == 0,
+               "the left column of the stage and the width block must be column 0 of the Workbench");
+        if (column is not Microsoft.UI.Xaml.Controls.Panel holder)
+        {
+            failures.Add("images page, the left column of the Workbench must be a panel that holds the stage and the width block");
+            return;
+        }
+        List<Microsoft.UI.Xaml.UIElement> children = holder.Children.ToList();
+        Microsoft.UI.Xaml.FrameworkElement? stageChild = ChildOf(holder, stage);
+        Microsoft.UI.Xaml.FrameworkElement? widthChild = ChildOf(holder, width);
+        int stageIndex = stageChild == null ? -1 : children.IndexOf(stageChild);
+        int widthIndex = widthChild == null ? -1 : children.IndexOf(widthChild);
+        Expect(failures, stageIndex >= 0 && widthIndex > stageIndex,
+               "the width block must sit under the stage, after it in the left column");
+    }
+
+    // The anchored set dropdown is enabled only with a set in the image and no reason to keep the editor off.
+    private static void CheckSetBoxEnabled(List<string> failures)
+    {
+        Expect(failures, !ImagesPage.SetBoxEnabled(0, null) && ImagesPage.SetBoxEnabled(1, null)
+                         && !ImagesPage.SetBoxEnabled(1, "Another operation is in progress.") && !ImagesPage.SetBoxEnabled(0, "x"),
+               "the anchored set dropdown is enabled only with a set and with no reason to be off");
+    }
+
+    // The Edge options go above the Nails group for the Edge fill only.
+    private static void CheckEdgeOptionsFirst(List<string> failures)
+    {
+        Expect(failures, ImagesPage.EdgeOptionsFirst("edge") && !ImagesPage.EdgeOptionsFirst("density")
+                         && !ImagesPage.EdgeOptionsFirst("motif") && !ImagesPage.EdgeOptionsFirst("mesh")
+                         && !ImagesPage.EdgeOptionsFirst(null),
+               "the Edge options sit above the Nails group only for the Edge fill");
+    }
+
+    // The reason that turns the editor fields off is a read-only project, an operation of the page or no project. A placement preview
+    // marks the session busy, but it does not turn the fields off.
+    private static void CheckEditOffReason(List<string> failures)
+    {
+        Expect(failures, ImagesPage.EditOffReason(true, null, false) is null
+                         && ImagesPage.EditOffReason(true, "This project is read-only.", false) == "This project is read-only."
+                         && ImagesPage.EditOffReason(true, null, true) == "Another operation is in progress."
+                         && ImagesPage.EditOffReason(false, null, false) is not null,
+               "a placement preview marks the session busy, but it must not turn the fields off: "
+               + "only a read-only project, an operation of the page or no project does");
+    }
+
     private static AnchoredChoice? Choice(IReadOnlyList<AnchoredChoice> choices, string fill) =>
         choices.FirstOrDefault(choice => choice.Fill == fill);
+
+    // The ancestor of `element` whose parent is `parent`, or null when `element` is not under `parent`.
+    private static Microsoft.UI.Xaml.FrameworkElement? ChildOf(Microsoft.UI.Xaml.DependencyObject parent,
+                                                              Microsoft.UI.Xaml.DependencyObject element)
+    {
+        Microsoft.UI.Xaml.DependencyObject? node = element;
+        while (node is Microsoft.UI.Xaml.FrameworkElement current)
+        {
+            if (current.Parent == parent)
+                return current;
+            node = current.Parent;
+        }
+        return null;
+    }
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

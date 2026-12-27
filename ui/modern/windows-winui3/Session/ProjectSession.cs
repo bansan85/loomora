@@ -137,7 +137,7 @@ internal enum DependentsChange
 internal sealed record DependentItem(int Kind, uint Id, string Name)
 {
     internal string KindText => Kind == Native.KindLayout ? "Fixed nail set" : Kind == Native.KindString ? "String"
-        : Kind == Native.KindResult ? "Result" : "Item";
+        : Kind == Native.KindResult ? "Result" : Kind == Native.KindAnchored ? "Anchored nail set" : "Item";
 }
 
 internal sealed partial class ProjectSession : IDisposable

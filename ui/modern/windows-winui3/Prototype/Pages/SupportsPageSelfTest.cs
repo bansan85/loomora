@@ -59,6 +59,7 @@ internal static class SupportsPageSelfTest
         CheckSetDescription(failures);
         CheckSetNameTyping(failures);
         CheckSetNameEditable(failures);
+        CheckFixedSetBoxEnabled(failures);
         CheckNameMessage(failures);
         CheckFit(failures);
         CheckStarTipAtTop(failures);
@@ -68,6 +69,8 @@ internal static class SupportsPageSelfTest
         CheckSerialStores(failures);
         CheckFixedBlocks(failures);
         CheckViewOptions(failures);
+        CheckSupportNameFollows(failures);
+        CheckEnlargedNails(failures);
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -112,13 +115,15 @@ internal static class SupportsPageSelfTest
             "the placement of Fixed nails must show Delaunay and Grid");
     }
 
-    // The maximum number of nails of a fixed nail set is 5 to 100,000, and 500 by default.
+    // The maximum number of nails of a fixed nail set is a whole number from 5 to 100,000, and 500 by default.
     private static void CheckNailCount(List<string> failures)
     {
         Expect(failures, SupportsPage.NailCountMin == 5 && SupportsPage.NailCountMax == 100000 && SupportsPage.NailCountDefault == 500,
             "the maximum number of nails must range from 5 to 100,000, with 500 by default");
         Expect(failures, SupportsPage.NailCountRange == "5 to 100,000, default 500",
             "the maximum number of nails must be described as 5 to 100,000, default 500");
+        Expect(failures, SupportsPage.NailCountRule.Problem(500) == null && SupportsPage.NailCountRule.Problem(12.5) != null,
+            "the maximum number of nails must refuse a decimal and take a whole number");
     }
 
     // The nails of a support are not computed, with the reason, when a String uses the support with an image that has anchored
@@ -318,20 +323,40 @@ internal static class SupportsPageSelfTest
             "a non-positive grid spacing is left to the number checks, not judged by the rule");
     }
 
-    // The default name of a fixed nail set that is not typed: its kind, its size and its offset, in mm, in plain ASCII. A circle or a
-    // square has one size, the other shapes have width x height.
+    // The description of a shape is its name and its size in mm, with no offset: the default name of a support and of a fixed nail set.
+    // A circle or a square has one size, the other shapes have width x height.
     private static void CheckSetDescription(List<string> failures)
     {
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -55, 0) == "Circle 70 mm at X -55 Y 0",
-            "the description of a circle must read Circle 70 mm at X -55 Y 0");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Star", 120, 120, new ShapeDetails()), 10.5, -3) == "Star 120 mm at X 10.5 Y -3",
-            "the description of a star must keep the offset with one decimal");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()), 0, 0) == "Crescent moon 80 mm at X 0 Y 0",
-            "the description of a crescent moon must read Crescent moon 80 mm at X 0 Y 0");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()), 0, 0) == "Rectangle 200 x 150 mm at X 0 Y 0",
+        Expect(failures, new ShapeSpec("Circle", 70, 70, new ShapeDetails()).Description == "Circle 70 mm",
+            "the description of a circle must read Circle 70 mm, with no offset");
+        Expect(failures, new ShapeSpec("Crescent moon", 80, 80, new ShapeDetails()).Description == "Crescent moon 80 mm",
+            "the description of a crescent moon must read Crescent moon 80 mm");
+        Expect(failures, new ShapeSpec("Rectangle", 200, 150, new ShapeDetails()).Description == "Rectangle 200 × 150 mm",
             "the description of a rectangle must give its width and its height");
-        Expect(failures, SupportsPage.DescriptionOf(new ShapeSpec("Circle", 70, 70, new ShapeDetails()), -0.04, 0) == "Circle 70 mm at X 0 Y 0",
-            "an offset that rounds to zero must read 0, not -0");
+    }
+
+    // The name of a stored support follows its shape while the person has not typed it: the name is then the description of the shape.
+    private static void CheckSupportNameFollows(List<string> failures)
+    {
+        var circle = new ShapeSpec("Circle", 200, 200, new ShapeDetails());
+        Expect(failures, SupportsPage.NameFollowsShape("Circle 200 mm", circle),
+            "a stored name equal to the description of its shape must follow the shape");
+        Expect(failures, !SupportsPage.NameFollowsShape("Garden wheel", circle),
+            "a name typed by the person must not follow the shape");
+    }
+
+    // Enlarge nails draws a nail at least 5 px across, whatever the zoom: its radius is at least 2.5 px, in mm at the scale of the stage.
+    // A nail larger than that keeps its real radius, and without a scale the real radius is kept.
+    private static void CheckEnlargedNails(List<string> failures)
+    {
+        Expect(failures, Math.Abs(JobStage.EnlargedRadiusMm(0.1, 2) - 1.25) < 1e-9,
+            "a nail smaller than 5 px must be drawn with a radius of 2.5 px at 2 px per mm");
+        Expect(failures, Math.Abs(JobStage.EnlargedRadiusMm(0.1, 0.5) - 5) < 1e-9,
+            "the minimum radius must follow the zoom: 5 mm at 0.5 px per mm");
+        Expect(failures, JobStage.EnlargedRadiusMm(10, 2) == 5,
+            "a nail larger than 5 px must keep its real radius");
+        Expect(failures, JobStage.EnlargedRadiusMm(0.1, 0) == 0.05,
+            "without a scale the real radius must be kept");
     }
 
     // The name of a new set follows its shape until a name is typed: a typed name is kept when the shape changes, a stored name is
@@ -364,6 +389,16 @@ internal static class SupportsPageSelfTest
             "the dropdown of the sets must not be editable with no set shown");
         Expect(failures, !SupportsPage.SetNameEditable(setShown: true, lightProject: true),
             "the dropdown of the sets must not be editable on a light project");
+    }
+
+    // The dropdown of the fixed nail sets stays enabled with no set, so the rail keeps the same controls: it is disabled only while an
+    // operation is pending.
+    private static void CheckFixedSetBoxEnabled(List<string> failures)
+    {
+        Expect(failures, SupportsPage.FixedSetBoxEnabled(working: false),
+            "the dropdown of the fixed nail sets must stay enabled with no fixed nail set");
+        Expect(failures, !SupportsPage.FixedSetBoxEnabled(working: true),
+            "the dropdown of the fixed nail sets must be disabled while an operation is pending");
     }
 
     // A name that another fixed nail set of the project uses is refused with the page's reason. Any other refusal keeps its text.
@@ -436,8 +471,8 @@ internal static class SupportsPageSelfTest
         }
     }
 
-    // The intro images blink when their tab opens (ExplodedView.PlanBlink): the highlighted picture and the plain one take
-    // turns, BlinkCount times, and nothing blinks when the system animations are off.
+    // The intro images blink when their tab opens (ExplodedView.PlanBlink): the highlighted overlay turns off and on, BlinkCount
+    // times, over the plain picture, which is not animated. Nothing blinks when the system animations are off.
     private static void CheckIntroBlink(List<string> failures)
     {
         var highlighted = new Image();
@@ -450,12 +485,10 @@ internal static class SupportsPageSelfTest
             Expect(failures, false, "the intro image must blink when the system animations are on");
             return;
         }
-        Expect(failures, blink.Children.Count == 2, "a blink must hold two animations, one per picture");
-        if (blink.Children.Count != 2 || blink.Children[0] is not DoubleAnimationUsingKeyFrames highlightedOpacity
-            || blink.Children[1] is not DoubleAnimationUsingKeyFrames plainOpacity)
+        Expect(failures, blink.Children.Count == 1, "a blink must animate only the highlighted picture");
+        if (blink.Children.Count != 1 || blink.Children[0] is not DoubleAnimationUsingKeyFrames highlightedOpacity)
             return;
         CheckBlinkAnimation(failures, highlightedOpacity, new double[] { 1, 0, 1 }, "the highlighted picture");
-        CheckBlinkAnimation(failures, plainOpacity, new double[] { 0, 1, 0 }, "the plain picture");
     }
 
     // One animation of a blink: the Opacity of a picture, repeated BlinkCount times over BlinkPeriod, with its values at 0, 0.25 s
@@ -503,6 +536,8 @@ internal static class SupportsPageSelfTest
         Expect(failures, SupportsPage.RailWidth == 340, "the rail of the editor must be 340 px wide");
         Expect(failures, SupportsPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
         Expect(failures, !SupportsPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
+        Expect(failures, SupportsPage.RailBesideStageAt(ShellWindow.DefaultWidth - ShellWindow.NavPaneOpenWidth),
+            "the default window must leave a page of 960 px beside the open navigation pane, so that the rail stands beside the stage");
     }
 
     // The stage of Shape names the width and the height of the support it draws, in mm, with one decimal.
@@ -563,19 +598,27 @@ internal static class SupportsPageSelfTest
             "the Diameter field must be in the shape panel of the Size and position block");
     }
 
-    // The two view options of Fixed nails are check boxes that show or hide the nailing area and the nails on the stage. Both are
-    // checked by default. They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same
-    // draft whatever their state.
+    // The view options of Fixed nails are check boxes under the stage: Show fixed nail area and Show nails, which show or hide the nailing
+    // area and the nails, and Enlarge nails, which draws each nail at least 5 px across. All three are checked by default.
+    // They are shown on Fixed nails only (ViewOptionsShown), and they are not stored: the set shown has the same draft whatever their state.
     private static void CheckViewOptions(List<string> failures)
     {
         var page = new SupportsPage();
-        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails)
+        if (page.FindName("ShowFixedAreaBox") is not CheckBox area || page.FindName("ShowNailsBox") is not CheckBox nails
+            || page.FindName("EnlargeNailsBox") is not CheckBox enlarge)
         {
-            failures.Add("supports editor, the Show fixed nail area and Show nails check boxes must exist");
+            failures.Add("supports editor, the Show fixed nail area, Show nails and Enlarge nails check boxes must exist");
             return;
         }
         Expect(failures, area.IsChecked == true && nails.IsChecked == true,
             "the Show fixed nail area and Show nails check boxes must be checked by default");
+        Expect(failures, enlarge.IsChecked == true,
+            "the Enlarge nails check box must be checked by default, so that each nail is drawn at least 5 px across");
+        Expect(failures, page.FindName("SupportStage") is JobStage { EnlargeNails: true },
+            "the stage must start with Enlarge nails on, as its check box shows");
+        Expect(failures, (string?)enlarge.Content == "Enlarge nails"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails",
+            "the Enlarge nails check box must be labelled and named Enlarge nails");
         Expect(failures, (string?)area.Content == "Show fixed nail area"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show fixed nail area",
             "the Show fixed nail area check box must be labelled and named Show fixed nail area");

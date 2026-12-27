@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "format/model/anchored.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/image.hpp"
 #include "format/model/layout.hpp"
@@ -39,6 +40,7 @@ std::string spools_json(const std::vector<model::Spool> &spools); // {"spools":[
 std::string spool_json(const model::Spool &spool);                // one element of that array
 std::string frame_json(const model::Frame &frame);
 std::string layout_json(const model::Layout &layout);
+std::string anchored_json(const model::AnchoredSet &set);
 std::string image_json(const model::Image &image);
 std::string result_json(const model::Result &result);
 std::string manifest_json(const model::Manifest &manifest);
@@ -47,6 +49,12 @@ std::string manifest_json(const model::Manifest &manifest);
 void parse_spool_json(const std::string &text, model::Spool &out);
 void parse_frame_json(const std::string &text, model::Frame &out);
 void parse_layout_json(const std::string &text, model::Layout &out);
+// The file form of an anchored set: every member required, no other member (refused with
+// foreign_member).
+void parse_anchored_json(const std::string &text, model::AnchoredSet &out);
+// The name of a new anchored set from the JSON of its add: the closed object {"name"} ("id" is
+// ignored). The image is not in the JSON: the add takes it as an argument.
+std::string anchored_name_of_json(const std::string &text);
 void parse_image_json(const std::string &text, model::Image &out);
 // `nails` receives the nails of an anchored run (the "nails" array of the text); empty otherwise.
 void parse_result_json(const std::string &text, model::Result &out, model::NailTable &nails);

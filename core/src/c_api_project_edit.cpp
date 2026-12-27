@@ -67,9 +67,8 @@ void require_frame_open_to_layouts(const loomora_editor *e, uint32_t frame) {
     const std::string text = e->editor.compute_text();
     if (text.empty())
         return;
-    loomora::jobs::ItemIds items;
-    items.frames.insert(frame);
-    const loomora::jobs::NailSources sources = loomora::jobs::nail_sources(text.data(), text.size(), items);
+    const loomora::jobs::NailSources sources =
+        loomora::jobs::nail_sources(text.data(), text.size(), editor_item_ids(e));
     const std::map<uint32_t, loomora::jobs::FrameSource>::const_iterator it = sources.frames.find(frame);
     if (it != sources.frames.end() && !it->second.blocked_by.empty())
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, fixed_nails_blocked_issue(it->second, frame));
@@ -229,6 +228,9 @@ std::string staged_item_json(const loomora_editor *e, int kind, uint32_t id) {
         const StagedResult &s = ed.results().find(id)->second;
         if (!s.json_kept)
             return result_json(s.result);
+    } else if (kind == LOOMORA_KIND_ANCHORED) {
+        // The rules of a set stay in compute.json: the item holds its identifier, name and image.
+        return anchored_json(ed.anchored().find(id)->second);
     } else if (!ed.spools_kept()) {
         return spool_json(ed.spools().find(id)->second);
     }
@@ -346,6 +348,32 @@ int32_t loomora_editor_image_set_width_cm(loomora_editor *e, uint32_t image, dou
         return LOOMORA_ERR_INVALID;
     try {
         e->editor.image_set_width_cm(image, width_cm);
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_editor_add_anchored(loomora_editor *e, uint32_t image, const char *json,
+                                    uint32_t *id) {
+    if (LOOMORA_UNLIKELY(e == nullptr || json == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const uint32_t added =
+            e->editor.add_anchored(image, loomora::format::anchored_name_of_json(text_of(json)));
+        if (id != nullptr)
+            *id = added;
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_editor_anchored_rename(loomora_editor *e, uint32_t set, const char *name) {
+    if (LOOMORA_UNLIKELY(e == nullptr || name == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        e->editor.anchored_rename(set, std::string(name));
         return 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
@@ -622,15 +650,26 @@ int32_t loomora_editor_set_order(loomora_editor *e, int32_t kind, const uint32_t
 int64_t loomora_editor_items_json(const loomora_editor *e, int32_t kind, uint8_t *buf, size_t cap) {
     if (LOOMORA_UNLIKELY(e == nullptr))
         return LOOMORA_ERR_INVALID;
-    if (kind < LOOMORA_KIND_FRAME || kind > LOOMORA_KIND_RESULT)
+    if ((kind < LOOMORA_KIND_FRAME || kind > LOOMORA_KIND_RESULT) && kind != LOOMORA_KIND_ANCHORED)
         return LOOMORA_ERR_NOT_FOUND;
     try {
-        const loomora::format::model::IdLists &order = e->editor.manifest().order;
-        const std::vector<uint32_t> &ids = kind == LOOMORA_KIND_FRAME   ? order.frames
-                                           : kind == LOOMORA_KIND_LAYOUT ? order.layouts
-                                           : kind == LOOMORA_KIND_IMAGE  ? order.images
-                                           : kind == LOOMORA_KIND_SPOOL  ? order.spools
-                                                                         : order.results;
+        std::vector<uint32_t> ids;
+        if (kind == LOOMORA_KIND_ANCHORED) {
+            // The anchored sets have no display order: ascending identifier, the order of the map.
+            const std::map<uint32_t, loomora::format::model::AnchoredSet> &sets =
+                e->editor.anchored();
+            for (std::map<uint32_t, loomora::format::model::AnchoredSet>::const_iterator it =
+                     sets.begin();
+                 it != sets.end(); ++it)
+                ids.push_back(it->first);
+        } else {
+            const loomora::format::model::IdLists &order = e->editor.manifest().order;
+            ids = kind == LOOMORA_KIND_FRAME    ? order.frames
+                  : kind == LOOMORA_KIND_LAYOUT ? order.layouts
+                  : kind == LOOMORA_KIND_IMAGE  ? order.images
+                  : kind == LOOMORA_KIND_SPOOL  ? order.spools
+                                                : order.results;
+        }
         std::string out = "[";
         for (size_t i = 0; i < ids.size(); ++i) {
             if (i != 0)

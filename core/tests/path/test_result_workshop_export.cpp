@@ -197,9 +197,9 @@ void store_job(loomora_editor *editor, loomora_path_job *job, const char *name,
 
 } // namespace
 
-// An anchored run: the String has no layout, its image has the anchored rules of an Edge fill, and
-// the job places the nails. The result stores them: the workshop and the machine export name only
-// those nails (spec 014, contracts/c-api.md sections 2 and 5).
+// An anchored run: the String has no layout and uses the anchored set 1 of its image (an Edge
+// fill), and the job places the nails. The result stores them: the workshop and the machine export
+// name only those nails (spec 014, contracts/c-api.md sections 2 and 5; ADR 0048).
 TEST_CASE("workshop and machine export of an anchored result read its stored nails",
           "[path][result-nails]") {
     fstest::ScratchDir dir("path-anchored-workshop");
@@ -210,11 +210,13 @@ TEST_CASE("workshop and machine export of an anchored result read its stored nai
     loomora_editor *editor = nullptr;
     REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, &ids) == 0);
     REQUIRE(loomora_editor_remove_item(editor, LOOMORA_KIND_LAYOUT, ids.layout, 0) == 0);
-    REQUIRE(fx::set_compute_text(editor,
-                                 multi_project::compute_text(
-                                     multi_project::string_member(1, "Anchored", ids.frame, 0,
-                                                                  ids.image, ids.spool, kLineCount, 0),
-                                     2, multi_project::anchored_image_member(ids.image))) == 0);
+    REQUIRE(multi_project::add_anchored_set(editor, ids.image, 1) == 0);
+    REQUIRE(fx::set_compute_text(
+                editor, multi_project::compute_text(
+                            multi_project::string_member(1, "Anchored", ids.frame, 0, ids.image,
+                                                         ids.spool, kLineCount, 0, 1),
+                            2, multi_project::photo_image_member(ids.image),
+                            multi_project::anchored_set_member(1, ids.image), 2)) == 0);
     REQUIRE(fx::save_project(editor, reference_path.c_str()) == 0);
     loomora_project *reference = nullptr;
     loomora_report *report = nullptr;

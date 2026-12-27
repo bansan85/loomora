@@ -216,18 +216,21 @@ inline std::string two_views(std::uint32_t first, std::uint32_t second) {
 // ---- Strings and anchored results (spec 014) ----------------------------------------------------
 
 // A String member of compute.json (contracts/compute-json.md section 1) named `name`, with the
-// identifier `id`, on `frame`, with `layout` (0 for none), `image` and the one spool `spool`.
+// identifier `id`, on `frame`, with `layout` (0 for none), `image`, the one spool `spool` and
+// `anchored_set` (0 for none; a String has a layout or an anchored set, ADR 0048 point 6).
 // Complete: a save accepts it.
 inline std::string string_member(std::uint32_t id, const char *name, std::uint32_t frame,
                                  std::uint32_t layout, std::uint32_t image, std::uint32_t spool,
-                                 unsigned line_count = 3000, unsigned error_threshold_pct = 1) {
+                                 unsigned line_count = 3000, unsigned error_threshold_pct = 1,
+                                 std::uint32_t anchored_set = 0) {
     return "\"" + num(id) + "\":{\"name\":\"" + name + "\",\"frame\":" + num(frame) +
            (layout != 0 ? ",\"layout\":" + num(layout) : std::string()) +
            ",\"image\":" + num(image) +
            ",\"placement\":{\"zoom\":100,\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,"
            "\"width\":1," +
-           "\"height\":1}},\"spools\":[" + num(spool) +
-           "],\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\"," +
+           "\"height\":1}},\"spools\":[" + num(spool) + "]" +
+           (anchored_set != 0 ? ",\"anchored\":" + num(anchored_set) : std::string()) +
+           ",\"compute\":{\"mode\":\"photo\",\"algorithm\":\"greedy\",\"fill_pattern\":\"none\"," +
            "\"line_count\":" + num(line_count) +
            ",\"max_length_m\":300,\"error_threshold_pct\":" + num(error_threshold_pct) + "," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":"
@@ -235,8 +238,8 @@ inline std::string string_member(std::uint32_t id, const char *name, std::uint32
            "\"strategy\":\"sequential\",\"start_nail\":null}}";
 }
 
-// The member of compute.json `images` of `image`: a photograph with the adjustments and the geometry of a String
-// that has no anchored rules.
+// The member of compute.json `images` of `image`: a photograph with its adjustments and its
+// geometry.
 inline std::string photo_image_member(std::uint32_t image) {
     return "\"" + num(image) +
            "\":{\"adjustments\":{\"type\":\"photograph\",\"mode\":\"gray\",\"brightness\":0," +
@@ -244,23 +247,45 @@ inline std::string photo_image_member(std::uint32_t image) {
            "\"flip_vertical\":false}}";
 }
 
-// The member of compute.json `images` of `image`: a photograph with the anchored rules of an Edge
-// fill.
-inline std::string anchored_image_member(std::uint32_t image) {
-    return "\"" + num(image) +
-           "\":{\"adjustments\":{\"type\":\"photograph\",\"mode\":\"gray\",\"brightness\":0," +
-           "\"contrast\":0,\"gamma\":1},\"anchored\":{\"placement\":\"edge\",\"max_nails\":300," +
-           "\"seed\":\"0123456789abcdef\",\"min_distance_mm\":2,\"nail_diameter_mm\":1,\"edge\":{"
-           "\"detector\":\"canny\"," +
-           "\"low_threshold\":50,\"high_threshold\":150}}}";
+// The member of compute.json `images` of `image` in an anchored project. The image record holds no
+// anchored rules (ADR 0048 point 5): the rules are the set of anchored_set_member.
+inline std::string anchored_image_member(std::uint32_t image) { return photo_image_member(image); }
+
+// The top-level member of compute.json `anchored` for the anchored set `set_id` of `image` (ADR
+// 0048 point 3): the Edge rules, 300 nails at most, 2 mm between them. Callers join several members
+// with commas.
+inline std::string anchored_set_member(std::uint32_t set_id, std::uint32_t image) {
+    return "\"" + num(set_id) + "\":{\"image\":" + num(image) +
+           ",\"placement\":\"edge\",\"max_nails\":300,\"seed\":\"0123456789abcdef\"," +
+           "\"min_distance_mm\":2,\"nail_diameter_mm\":1,\"edge\":{\"detector\":\"canny\"," +
+           "\"low_threshold\":50,\"high_threshold\":150}}";
 }
 
-// compute.json with the members `strings` (String members, comma separated, may be empty) and
-// `images` (image members, may be empty). The identifier of the next String is `next_string_id`.
+// Adds the anchored set item `set_id` of `image` to the editor (ADR 0048 point 1): the item that
+// anchored_set_member names. The validation prunes a set of compute.json that has no item. Set ids
+// are allocated in order, so the sets 1 .. set_id - 1 must exist first. Returns the editor's error,
+// or LOOMORA_ERR_INVALID when the editor gives another identifier.
+inline int32_t add_anchored_set(loomora_editor *e, std::uint32_t image, std::uint32_t set_id) {
+    const std::string json = "{\"name\":\"Set " + num(set_id) + "\"}";
+    std::uint32_t id = 0;
+    const int32_t rc = loomora_editor_add_anchored(e, image, json.c_str(), &id);
+    if (rc != 0)
+        return rc;
+    return id == set_id ? 0 : LOOMORA_ERR_INVALID;
+}
+
+// compute.json with the members `strings` (String members, comma separated, may be empty), `images`
+// (image members, may be empty) and `sets` (anchored set members, comma separated, may be empty).
+// The identifier of the next String is `next_string_id`. With sets, next_anchored_id is
+// `next_set_id`, which the members require (ADR 0048 point 4).
 inline std::string compute_text(const std::string &strings, std::uint32_t next_string_id,
-                                const std::string &images = std::string()) {
+                                const std::string &images = std::string(),
+                                const std::string &sets = std::string(),
+                                std::uint32_t next_set_id = 0) {
     std::string text =
         "{\"version\":1,\"images\":{" + images + "},\"next_string_id\":" + num(next_string_id);
+    if (!sets.empty())
+        text += ",\"next_anchored_id\":" + num(next_set_id) + ",\"anchored\":{" + sets + "}";
     if (!strings.empty())
         text += ",\"strings\":{" + strings + "}";
     return text + "}";

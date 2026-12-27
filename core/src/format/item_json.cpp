@@ -299,6 +299,17 @@ std::string layout_json(const model::Layout &l) {
     return out;
 }
 
+std::string anchored_json(const model::AnchoredSet &set) {
+    std::string out;
+    JsonWriter w(out);
+    w.begin_object();
+    w.field_uint("id", set.id);
+    w.field_string("name", set.name);
+    w.field_uint("image", set.image);
+    w.end_object();
+    return out;
+}
+
 std::string image_json(const model::Image &img) {
     std::string out;
     JsonWriter w(out);
@@ -546,6 +557,25 @@ void parse_layout_json(const std::string &text, model::Layout &out) {
         model::read_layout_motif(f, l); // closed object, read by the motif parser (global rule 9)
         out = l;
     });
+}
+
+void parse_anchored_json(const std::string &text, model::AnchoredSet &out) {
+    as_item(text, "anchored",
+            [&](const json::Document &doc) { model::parse_anchored(doc, out, "anchored"); });
+}
+
+std::string anchored_name_of_json(const std::string &text) {
+    // The members the add accepts: the name, and the id, which the editor ignores (as for the other
+    // adds). The image is the argument of the call, so a member "image" is refused.
+    static const char *const kMembers[] = {"id", "name"};
+    std::string name;
+    as_item(text, "anchored", [&](const json::Document &doc) {
+        model::refuse_foreign_members(doc, kMembers, sizeof(kMembers) / sizeof(kMembers[0]),
+                                      "anchored");
+        json::Fields f(doc, "anchored", "");
+        name = f.string("name", model::kMaxNameBytes);
+    });
+    return name;
 }
 
 void parse_image_json(const std::string &text, model::Image &out) {

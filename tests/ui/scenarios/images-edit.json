@@ -1,6 +1,6 @@
 {
   "name": "images-edit",
-  "description": "The Images page adds an image with + (the detection gives its type and mode), and the editor opens on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected type and the size, with no dialog. The editor changes the type to Photograph (the change is stored at once), the title (Back) returns to the list, and Replace image picks another image (images/Image.jpg), stored at once, after which the type is the one detected for it. The name is renamed to Front view (an empty name shows the problem text), and Remove empties the list. The editor has no title and no mode field.",
+  "description": "The Images page adds an image with + (the detection gives its type and mode), and the editor opens on Anchored nails, where the scenario chooses Edge before it leaves the editor. A click on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected type and the size, with no dialog. The editor changes the type to Photograph (the change is stored at once), the title (Back) returns to the list, and Replace image picks another image (images/Image.jpg), stored at once, after which the type is the one detected for it. The name is renamed to Front view (an empty name shows the problem text), and Remove empties the list. The editor has no title and no mode field.",
   "assumptions": [
     "the Import image button (shown as +) adds the image at once: there is no step answer between the pick and the invoke, and the invoke fails if a dialog stays open waiting for an answer that is not armed",
     "the detection of images/exif-orientation-6.jpg is Solid shapes, with the gray mode (the summary the Images part of roundtrip-matrix expects for every image it imports, tools/gen_roundtrip_scenario.py part_images, shows the type and the size only). The size shown is the one after the orientation is applied, 16 \u00d7 32 px",
@@ -24,7 +24,7 @@
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"go": "images.tab-anchored", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
-    {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+    {"set": "images.anchored-fill-combo", "value": "Edge"},
     {"invoke": "shell.page-title-button", "timeout_ms": 10000},
     {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
     {"go": "shell.nav-images"},

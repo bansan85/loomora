@@ -8,8 +8,9 @@ using Windows.UI.ViewManagement;
 
 namespace Loomora.WinUI.Prototype;
 
-// The exploded views of a support, one image per layer, copied to Assets next to the executable (the build copies them from
-// ui/assets/exploded-view). Each image highlights one layer with its number, except the plain one, which highlights none.
+// The exploded views of a support, copied to Assets next to the executable (the build copies them from ui/assets/exploded-view).
+// Each overview-<layer>.svg is an overlay that draws only its layer in blue, on a transparent background. It lays over
+// overview-plain.svg, the base picture where every layer is muted and always shown.
 internal static class ExplodedView
 {
     internal const string SupportFile = "overview-support.svg";
@@ -24,39 +25,40 @@ internal static class ExplodedView
     // The image of a file, for an Image control.
     internal static SvgImageSource Source(string fileName) => new SvgImageSource(new Uri(FilePath(fileName)));
 
-    // The blink of an intro image when its tab opens: BlinkCount blinks, each BlinkPeriod long. The two pictures take turns,
-    // the highlighted one for the first half of each blink and the plain one for the second half, so only one is shown at a time.
+    // The blink of an intro image when its tab opens: BlinkCount blinks, each BlinkPeriod long. The highlighted overlay is shown
+    // for the first half of each blink and hidden for the second half. The plain picture under it is not animated.
     internal const int BlinkCount = 3;
     internal static readonly TimeSpan BlinkPeriod = TimeSpan.FromMilliseconds(500);
 
-    // Starts the blink of the two pictures, unless the system animations are off (Windows Settings, Accessibility, Animation effects).
+    // Starts the blink of the highlighted overlay, unless the system animations are off (Windows Settings, Accessibility, Animation effects).
     internal static void Blink(Image highlighted, Image plain)
     {
         PlanBlink(highlighted, plain, new UISettings().AnimationsEnabled)?.Begin();
     }
 
-    // The blink of the two pictures as a storyboard that is not started, or null when the animations are off.
+    // The blink of the highlighted overlay as a storyboard that is not started, or null when the animations are off. The plain
+    // picture is the base under the overlay and is not animated.
     internal static Storyboard? PlanBlink(Image highlighted, Image plain, bool animationsEnabled)
     {
         if (!animationsEnabled)
             return null;
         var blink = new Storyboard();
-        blink.Children.Add(OpacityOverBlink(highlighted, 1, 0));
-        blink.Children.Add(OpacityOverBlink(plain, 0, 1));
+        blink.Children.Add(OpacityOverBlink(highlighted));
         return blink;
     }
 
-    // The opacity of a picture over the blinks: first for the first half of each blink, second for the second half.
-    private static DoubleAnimationUsingKeyFrames OpacityOverBlink(Image image, double first, double second)
+    // The opacity of the highlighted overlay over the blinks: 1 for the first half of each blink, 0 for the second half. It ends
+    // at 1, so the highlight stays visible when the blinks are over.
+    private static DoubleAnimationUsingKeyFrames OpacityOverBlink(Image image)
     {
         var opacity = new DoubleAnimationUsingKeyFrames
         {
             Duration = new Duration(BlinkPeriod),
             RepeatBehavior = new RepeatBehavior { Type = RepeatBehaviorType.Count, Count = BlinkCount },
         };
-        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero), Value = first });
-        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(BlinkPeriod / 2), Value = second });
-        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(BlinkPeriod), Value = first });
+        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero), Value = 1 });
+        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(BlinkPeriod / 2), Value = 0 });
+        opacity.KeyFrames.Add(new DiscreteDoubleKeyFrame { KeyTime = KeyTime.FromTimeSpan(BlinkPeriod), Value = 1 });
         Storyboard.SetTarget(opacity, image);
         Storyboard.SetTargetProperty(opacity, nameof(UIElement.Opacity));
         return opacity;

@@ -1,7 +1,8 @@
 // The checks of the String page that need no UI: the sub-tabs, the default name of a new String, the reason Start is
-// disabled, the fixed nail set chosen when the support changes, the support and the image a new String starts with, the
-// anchored count text, the orientation of the String stage and the stored pan of the image. Called by Settings.SelfTest.
-// Each failing check is added to the list as a sentence.
+// disabled, the fixed nail set chosen when the support changes, the enabled state and the placeholder reason of the fixed
+// nail set dropdown, the anchored sets of an image and the choice of a nail source, the support and the image a new String
+// starts with, the anchored count text, the orientation of the String stage and the stored pan of the image. Called by
+// Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +16,9 @@ internal static class StringPageSelfTest
     private const string SupportReason = "Choose a support first.";
     private const string ImageReason = "Choose an image first.";
     private const string SpoolReason = "Choose a spool first.";
-    private const string NailSourceReason = "Choose a fixed nail set, or an image with anchored nails.";
+    private const string FixedNeededReason = "Choose a fixed nail set.";
+    private const string AnchoredNeededReason = "Choose an anchored nail set.";
+    private const string NoNailSourceReason = "The support has no fixed nail set, and the image has no anchored nail set.";
     private const string RefusedParameters = "The line count is out of range.";
 
     internal static void Run(List<string> failures)
@@ -24,6 +27,12 @@ internal static class StringPageSelfTest
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
         CheckFixedSetAfterSupportChange(failures);
+        CheckFixedSetBoxEnabled(failures);
+        CheckFixedSetReason(failures);
+        CheckAnchoredSetsOfImage(failures);
+        CheckNailChoice(failures);
+        CheckAnchoredSetAfterImageChange(failures);
+        CheckNailSourceRefusal(failures);
         CheckSoleSupportAndImage(failures);
         CheckAnchoredCountText(failures);
         CheckStageOrientation(failures);
@@ -56,24 +65,74 @@ internal static class StringPageSelfTest
     private static void CheckStartRefusal(List<string> failures)
     {
         var complete = new StringPage.StartState(Name: "Warp", HasSupport: true, HasImage: true, HasSpool: true,
-            ParametersRefusal: null, HasNailSource: true);
+            ParametersRefusal: null, NailSourceRefusal: null);
         Expect(failures, StringPage.StartRefusalOf(complete) == null, "a complete String must not be refused");
         Expect(failures, StringPage.StartRefusalOf(complete with { Name = string.Empty, HasSupport = false, HasImage = false,
-            HasSpool = false, ParametersRefusal = RefusedParameters, HasNailSource = false }) == NameReason,
+            HasSpool = false, ParametersRefusal = RefusedParameters, NailSourceRefusal = AnchoredNeededReason }) == NameReason,
             "a String with no name must give the reason of the name first");
         Expect(failures, StringPage.StartRefusalOf(complete with { HasSupport = false, HasImage = false, HasSpool = false,
-            ParametersRefusal = RefusedParameters, HasNailSource = false }) == SupportReason,
+            ParametersRefusal = RefusedParameters, NailSourceRefusal = AnchoredNeededReason }) == SupportReason,
             "a String with no support must give the reason of the support before the image");
         Expect(failures, StringPage.StartRefusalOf(complete with { HasImage = false, HasSpool = false,
-            ParametersRefusal = RefusedParameters, HasNailSource = false }) == ImageReason,
+            ParametersRefusal = RefusedParameters, NailSourceRefusal = AnchoredNeededReason }) == ImageReason,
             "a String with no image must give the reason of the image before the spool");
         Expect(failures, StringPage.StartRefusalOf(complete with { HasSpool = false, ParametersRefusal = RefusedParameters,
-            HasNailSource = false }) == SpoolReason,
+            NailSourceRefusal = AnchoredNeededReason }) == SpoolReason,
             "a String with no spool must give the reason of the spool before the parameters");
-        Expect(failures, StringPage.StartRefusalOf(complete with { ParametersRefusal = RefusedParameters, HasNailSource = false })
-            == RefusedParameters, "a String with refused parameters must give the refusal verbatim before the nail source");
-        Expect(failures, StringPage.StartRefusalOf(complete with { HasNailSource = false }) == NailSourceReason,
+        Expect(failures, StringPage.StartRefusalOf(complete with { ParametersRefusal = RefusedParameters,
+            NailSourceRefusal = AnchoredNeededReason }) == RefusedParameters,
+            "a String with refused parameters must give the refusal verbatim before the nail source");
+        Expect(failures, StringPage.StartRefusalOf(complete with { NailSourceRefusal = AnchoredNeededReason }) == AnchoredNeededReason,
             "a String with no nail source must give the reason of the nail source");
+    }
+
+    // The anchored sets of an image: each set of the image, in the order of the project. A set of another image is not listed.
+    private static void CheckAnchoredSetsOfImage(List<string> failures)
+    {
+        var sets = new[] { new AnchoredSet(3, "Edge", 7), new AnchoredSet(4, "Motif", 7), new AnchoredSet(5, "Edge", 9) };
+        Expect(failures, StringPage.SetsOfImage(sets, 7).Select(set => set.Id).SequenceEqual(new uint[] { 3, 4 }),
+            "a String of an image with two anchored sets must list both, in the order of the project");
+        Expect(failures, StringPage.SetsOfImage(sets, 9).Select(set => set.Id).SequenceEqual(new uint[] { 5 }),
+            "a String must not list the anchored set of another image");
+        Expect(failures, StringPage.SetsOfImage(sets, 1).Count == 0, "an image with no anchored set must list none");
+    }
+
+    // Choosing an anchored set clears the fixed nail set, and choosing a fixed nail set clears the anchored set: the core
+    // refuses a String with both.
+    private static void CheckNailChoice(List<string> failures)
+    {
+        Expect(failures, StringPage.AfterAnchoredChoice(4) == new StringPage.NailChoice(null, 4),
+            "choosing an anchored set must clear the fixed nail set");
+        Expect(failures, StringPage.AfterLayoutChoice(2) == new StringPage.NailChoice(2, null),
+            "choosing a fixed nail set must clear the anchored set");
+    }
+
+    // An image with exactly one anchored set selects it, as a support with exactly one fixed nail set does.
+    private static void CheckAnchoredSetAfterImageChange(List<string> failures)
+    {
+        var edge = new AnchoredSet(3, "Edge", 7);
+        var motif = new AnchoredSet(4, "Motif", 7);
+        Expect(failures, StringPage.AnchoredSetAfterImageChange(Array.Empty<AnchoredSet>()) == null,
+            "an image with no anchored set must leave the anchored set choice empty");
+        Expect(failures, StringPage.AnchoredSetAfterImageChange(new[] { edge }) == 3,
+            "an image with exactly one anchored set must select it");
+        Expect(failures, StringPage.AnchoredSetAfterImageChange(new[] { edge, motif }) == null,
+            "an image with several anchored sets must leave the choice empty, so the user picks one");
+    }
+
+    // The reason a String has no nail source: a fixed nail set when the support has fixed nails, else an anchored set of its image.
+    private static void CheckNailSourceRefusal(List<string> failures)
+    {
+        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: true, chosen: true, imageHasSets: false) == null,
+            "a support with fixed nails and a chosen fixed nail set must have a nail source");
+        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: true, chosen: false, imageHasSets: true) == FixedNeededReason,
+            "a support with fixed nails and no fixed nail set must give the reason of the fixed nail set");
+        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: true, imageHasSets: true) == null,
+            "a chosen anchored set must be a nail source");
+        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: false, imageHasSets: true) == AnchoredNeededReason,
+            "an image with anchored sets and no chosen set must give the reason of the anchored set");
+        Expect(failures, StringPage.NailSourceRefusalOf(supportFixed: false, chosen: false, imageHasSets: false) == NoNailSourceReason,
+            "an image with no anchored set and a support with no fixed nails must give the reason of the nail source");
     }
 
     // A support change clears the fixed nail set of the String. The new support selects its set when it has exactly one.
@@ -85,6 +144,30 @@ internal static class StringPageSelfTest
             "a support with exactly one fixed nail set must select it");
         Expect(failures, StringPage.FixedSetAfterSupportChange(new[] { 7, 9 }) == null,
             "a support with several fixed nail sets must leave the choice empty, so the user picks one");
+    }
+
+    // The fixed nail set dropdown stays enabled with no fixed nail set. The core refuses a String with a fixed set and an
+    // anchored set, so the dropdown is off only while the image has anchored nails.
+    private static void CheckFixedSetBoxEnabled(List<string> failures)
+    {
+        Expect(failures, StringPage.FixedSetBoxEnabled(imageAnchored: false),
+            "the fixed nail set dropdown must stay enabled with no fixed nail set");
+        Expect(failures, !StringPage.FixedSetBoxEnabled(imageAnchored: true),
+            "the fixed nail set dropdown must be disabled with an image that has anchored nails");
+    }
+
+    // The placeholder of the fixed nail set dropdown gives its reason: the support has no set, or the image has anchored nails.
+    // A dropdown that lists the sets of a support has no reason while the image has no anchored nails.
+    private static void CheckFixedSetReason(List<string> failures)
+    {
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: false) == StringPage.NoFixedSetReason,
+            "the placeholder of the fixed nail set dropdown must give the reason when the support has no fixed nail set");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: false) == null,
+            "the fixed nail set dropdown must give no reason when the support has sets and the image has no anchored nails");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: true, imageAnchored: true) == StringPage.ImageAnchoredReason,
+            "the placeholder of the fixed nail set dropdown must give the reason of the anchored nails of the image");
+        Expect(failures, StringPage.FixedSetReasonOf(supportHasSets: false, imageAnchored: true) == StringPage.NoFixedSetReason,
+            "an image with anchored nails and a support with no fixed nail set must give the reason of the support");
     }
 
     // A new String starts with the support or the image of the project when the project has exactly one of them.

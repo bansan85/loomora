@@ -294,6 +294,7 @@ _NAME_PATTERNS = [
     (re.compile(r"^images/(0|[1-9][0-9]*)/source\.(png|jpg|jpeg|webp)$"), "imgsource"),
     (re.compile(r"^images/(0|[1-9][0-9]*)/target\.png$"), "imgtarget"),
     (re.compile(r"^images/(0|[1-9][0-9]*)/thumb\.png$"), "imgthumb"),
+    (re.compile(r"^images/(0|[1-9][0-9]*)/anchored/(0|[1-9][0-9]*)/anchored\.json$"), "anchored"),
     (re.compile(r"^results/(0|[1-9][0-9]*)/result\.json$"), "result"),
     (re.compile(r"^results/(0|[1-9][0-9]*)/sequence\.bin$"), "sequence"),
     (re.compile(r"^results/(0|[1-9][0-9]*)/thumb\.png$"), "resthumb"),
@@ -333,6 +334,8 @@ def canonical_key(name, index):
         return (3, ids[0], _SUB[kind])
     if kind in ("image", "imgsource", "imgtarget", "imgthumb"):
         return (4, ids[0], _SUB[kind])
+    if kind == "anchored":
+        return (4, ids[0], 4, ids[1])
     if kind in ("result", "sequence", "resthumb", "settings"):
         return (5, ids[0], _SUB[kind])
     return (9, index)

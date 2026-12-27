@@ -684,6 +684,8 @@ bool Context::accepts(std::int64_t x_um, std::int64_t y_um) const {
 }
 
 bool Context::clear_of_edge(std::int64_t x_um, std::int64_t y_um) const {
+    if (!params_.support_edge_rule)
+        return true;
     return clear_of_outer_contour(geometry_.outline, min_distance_um_, PointUm{x_um, y_um});
 }
 

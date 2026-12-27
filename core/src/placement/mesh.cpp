@@ -495,10 +495,12 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     const ShapeDomain shape = contours ? solid_shape(geometry, support) : ShapeDomain();
     if (contours)
         check_shape_in_layout(shape, support);
-    // Every node of the mesh keeps the minimum distance from the outer contour of the support: the
-    // distance rule of the nodes (clear_of_outer_contour, geometry.hpp).
-    const auto clear = [&geometry, min_distance_um](const PointUm &p) {
-        return clear_of_outer_contour(geometry.outline, min_distance_um, p);
+    // Every node of the mesh keeps the minimum distance from the outer contour of the support,
+    // unless params.support_edge_rule is false: the distance rule of the nodes
+    // (clear_of_outer_contour, geometry.hpp).
+    const auto clear = [&geometry, &params, min_distance_um](const PointUm &p) {
+        return !params.support_edge_rule ||
+               clear_of_outer_contour(geometry.outline, min_distance_um, p);
     };
 
     for (;;) {

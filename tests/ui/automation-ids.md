@@ -170,17 +170,23 @@ Three groups, collapsed by default. Each control updates the preview while it is
 
 ### Anchored nails sub-tab (`images.tab-anchored`)
 
-The anchored rules of the image. No nail is placed here. The notice of a fill reset ("Fill set to Edge. ...") has no automation id yet. The Fill starts on "No anchored nails".
+The anchored nail sets of the image (ADR 0048). No nail is placed here. The notice of a fill reset ("Fill of "<set>" set to Edge. ...", one line per reset set) has no automation id yet. A new set has no fill: its Fill box shows the placeholder Choose a fill and no entry is selected.
 
-Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown only for Density, Motif and Grid following the contours. Opening one group closes the other. Open the options group before a test reads or sets its controls.
+The sets come first: a dropdown with + and - beside it. The width, which is the image's own, sits under the stage in the left column. The fill, the options and the values below are those of the chosen set. A set that a String uses is read only: its fields are off, its name stays editable, and the note under the dropdown names the Strings.
+
+Two groups below the Fill list: Nails, open at first, and the options of the chosen fill, closed at first and shown for Edge, Density, Motif and Grid following the contours. For Edge the options group sits above Nails, for the other fills below it. Opening one group closes the other. Open the options group before a test reads or sets its controls.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill: No anchored nails (the start), then only the fills the image type allows: Edge, Motif and Grid following the contours for both types, Density for a photograph. A fill that a String blocks is disabled with its reason as help text |
-| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, above the Fill list: 10 by default, stored on commit (Enter or lost focus). A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
+| ComboBox | `images.anchored-set-combo` | ComboBox | Anchored nail set: the sets of the image, by name. A name typed in the box is stored on Enter or when the box loses focus; it must be unique in the image. Disabled while the image has no anchored set |
+| Button "+" | `images.anchored-add-set-button` | Button | New anchored nail set: adds a set named "Anchored nails" with the lowest free number, and selects its name in the dropdown. It is the accent button |
+| Button "−" | `images.anchored-remove-set-button` | Button | Delete anchored nail set: removes the chosen set, after the dependents dialog lists the Strings it removes. Disabled with no set |
+| TextBlock | `images.anchored-set-note-text` | Text | The note under the dropdown when Strings use the chosen set: it is read only and names those Strings (collapsed otherwise) |
+| ComboBox | `images.anchored-fill-combo` | ComboBox | Fill of the chosen set: no entry is selected while the set has no fill (the placeholder Choose a fill), then only the fills the image type allows: Edge, Motif and Grid following the contours for solid shapes, Edge and Density for a photograph. Hidden with no set |
+| NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, under the stage in the left column, on the Anchored nails sub-tab: 10 by default, stored on commit (Enter or lost focus). It is indicative until the image is placed on the support. A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
 | TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
-| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden for No anchored nails) |
+| Expander named after the fill, e.g. "Density" | `images.anchored-options-section` | Group | The options of the chosen fill (collapsed by default, hidden with no fill) |
 | ComboBox | `images.anchored-edge-detector-combo` | ComboBox | Edge detector: Canny (the default), Sobel. Shown for Edge only |
 | NumberBox | `images.anchored-edge-low-number`, `images.anchored-edge-high-number` | NumberBox | Edge low and high thresholds, whole numbers from 0 to 255 (50 and 150 by default). High below low is not stored, and its reason shows in `images.edit-problem-text`. Shown for Edge only |
 | RadioButtons | `images.anchored-density-radio` | RadioButtons | Density method |
@@ -189,7 +195,7 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
 | RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
 | NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
-| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres, Maximum number of nails (5 to 100,000, default 500, required) |
+| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres (defaults to 10 mm), Maximum number of nails (whole number from 5 to 100,000, default 500, required) |
 
 ## Job stage (`imgedit.`)
 
@@ -282,7 +288,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Interior (grid spacing shown for Interior), under the shape. Hidden on a set that a String uses |
 | ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labelled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
 | CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Placement: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
-| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (whole number from 5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused run or a refused rename or deletion, under the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
@@ -295,6 +301,7 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | TextBlock (live region, Polite) | `supports.fixed-report-text` | Text | Report of the last successful run: the nails placed and missing, with the reason. Hidden until a run reports |
 | CheckBox "Show fixed nail area" | `supports.fixed-show-area-check` | CheckBox | Show fixed nail area, under the stage: checked by default. A cleared box stops the drawing of the nailing area and its handles. Shown on Fixed nails only. A view option, not stored |
 | CheckBox "Show nails" | `supports.fixed-show-nails-check` | CheckBox | Show nails, under the stage: checked by default. A cleared box stops the drawing of the nails. Shown on Fixed nails only. A view option, not stored |
+| CheckBox "Enlarge nails" | `supports.fixed-enlarge-nails-check` | CheckBox | Enlarge nails, under the stage: checked by default, so each nail is drawn at least 5 px across. Cleared, the nails are drawn at their real size. Shown on Fixed nails only. A view option, not stored |
 
 ## Spools (`spools.`)
 
@@ -365,7 +372,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 |---------|----|------|-----------------|
 | TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
 | ComboBox | `string.support-combo` | ComboBox | Support. A support with fixed nails is disabled while the chosen image has anchored nails, with the reason as help text |
-| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Disabled and empty when the support has none |
+| ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support. Enabled and empty when the support has none, with the reason as placeholder and help text. Disabled while the chosen image has anchored nails, with the reason as placeholder and help text |
+| ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, under the title "Anchored nails". Shown only when the image has sets. Disabled while the support has fixed nail sets, with the reason as help text |
 | ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). An image with anchored nails is disabled while the chosen support has fixed nails, with the reason as help text |
 | NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |

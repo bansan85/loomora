@@ -1,7 +1,7 @@
 // The checks of the String data layer that need no UI: the request of a String, its round trip through compute.json, and, on
-// a project built in memory (a spool, a support and an image), the save and read of a String, the anchored rules of an image,
-// the defaults of a String and the reset of a fill when the image type changes. Called by Settings.SelfTest. Each failing check
-// is added to the list as a sentence.
+// a project built in memory (a spool, a support and an image with one anchored set), the save and read of a String, the items
+// and the rules of the anchored sets, their nail sources, and the reset of the fills when the image type changes. Called by
+// Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -46,15 +46,16 @@ internal static class StringsSelfTest
             "the request must carry the compute members of the String");
         Expect(failures, request["line_count"]?.GetValue<int>() == 900, "the request must carry the line count of the String");
         Expect(failures, request["result_name"]?.GetValue<string>() == "Bird", "the request must carry the result name of the String");
-        foreach (string member in new[] { "composition", "frame", "layout", "image" })
+        foreach (string member in new[] { "composition", "frame", "layout", "anchored", "image" })
             Expect(failures, !request.ContainsKey(member), "the request must not carry " + member);
     }
 
-    // A String written into compute.json reads back as it was written, with a layout and without one, with a result name and without.
+    // A String written into compute.json reads back as it was written, with a layout, with an anchored set and with neither,
+    // with a result name and without.
     private static void CheckRoundTrip(List<string> failures)
     {
         StringParams fixedNails = SampleString(3, 5);
-        StringParams anchored = SampleString(4, null) with { Name = "Portrait", ResultName = string.Empty };
+        StringParams anchored = SampleString(4, null) with { Name = "Portrait", ResultName = string.Empty, Anchored = 2 };
         var root = new JsonObject { ["version"] = 1 };
         JobsEntry.SetString(root, fixedNails);
         JobsEntry.SetString(root, anchored);
@@ -64,7 +65,7 @@ internal static class StringsSelfTest
         Expect(failures, read.Any(s => s.Id == 3 && SameString(s, fixedNails)),
             "a String with fixed nails must read back as it was written");
         Expect(failures, read.Any(s => s.Id == 4 && SameString(s, anchored)),
-            "a String with anchored nails must read back as it was written");
+            "a String with an anchored set must read back as it was written");
     }
 
     private static async Task CheckProjectAsync(List<string> failures)
@@ -75,6 +76,7 @@ internal static class StringsSelfTest
         try
         {
             await CheckSaveAndRead(failures, fixture);
+            CheckSetItems(failures, fixture);
             await CheckAnchoredRulesRemoved(failures, fixture);
             await CheckStringDefaults(failures, fixture);
             await CheckImageTypeReset(failures, fixture);
@@ -88,7 +90,7 @@ internal static class StringsSelfTest
     // A String saved in the project reads back as it was saved, under the identifier the project gives it.
     private static async Task CheckSaveAndRead(List<string> failures, Fixture f)
     {
-        StringParams draft = SampleString(0, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool } };
+        StringParams draft = SampleString(0, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool }, Anchored = f.Set.Id };
         (SessionResult result, string? problem, uint? id) = await JobsEntry.SaveStringAsync(f.Session, draft);
         if (!result.Succeeded || id is not uint saved)
         {
@@ -101,29 +103,48 @@ internal static class StringsSelfTest
             "a saved String must read back as it was saved");
     }
 
-    // Anchored rules are saved and read back, and null removes them from the image.
+    // The anchored sets of the project are the items of kind LOOMORA_KIND_ANCHORED, with their name and their image.
+    private static void CheckSetItems(List<string> failures, Fixture f)
+    {
+        Expect(failures, JobsEntry.AnchoredSetsOf(f.Session).Contains(f.Set),
+            "the anchored sets of the project must list the set with its name and its image");
+    }
+
+    // Anchored rules are saved and read back on their set, and null removes them.
     private static async Task CheckAnchoredRulesRemoved(List<string> failures, Fixture f)
     {
-        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Image, Rules("edge", 300));
+        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, Rules("edge", 300));
         Expect(failures, set.Succeeded, "anchored rules must be saved: " + (problem ?? set.Reason));
-        AnchoredRules? read = JobsEntry.AnchoredRulesOf(f.Session, f.Image);
+        AnchoredRules? read = JobsEntry.AnchoredRulesOf(f.Session, f.Set.Id);
         Expect(failures, read != null && read.Fill.Placement == "edge" && read.Fill.Count == 300,
             "anchored rules must read back with their placement and their maximum number of nails");
+        Expect(failures, AnchoredObjectOf(f.Session, f.Set.Id)?["image"]?.GetValue<uint>() == f.Image,
+            "the anchored object of a set must name its image");
+        Expect(failures, NextAnchoredId(f.Session) > f.Set.Id, "next_anchored_id must be above the identifier of the set");
+        CheckNailSources(failures, f);
 
-        (SessionResult removed, string? removeProblem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Image, null);
+        (SessionResult removed, string? removeProblem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, null);
         Expect(failures, removed.Succeeded, "null must remove the anchored rules: " + (removeProblem ?? removed.Reason));
-        Expect(failures, JobsEntry.AnchoredRulesOf(f.Session, f.Image) == null, "the anchored rules must be gone after null");
-        Expect(failures, !ComputeText(f.Session).Contains("\"anchored\"", StringComparison.Ordinal),
-            "the stored compute.json must hold no anchored member after null");
+        Expect(failures, JobsEntry.AnchoredRulesOf(f.Session, f.Set.Id) == null, "the anchored rules must be gone after null");
+        Expect(failures, AnchoredObjectOf(f.Session, f.Set.Id) == null,
+            "the stored compute.json must hold no anchored object for the set after null");
+    }
+
+    // The nail source of the image lists its anchored sets. The core reads the sets from their rules, so the set holds rules here.
+    private static void CheckNailSources(List<string> failures, Fixture f)
+    {
+        ImageSource? source = JobsEntry.NailSourcesOf(f.Session).Images.GetValueOrDefault(f.Image);
+        Expect(failures, source?.Anchored == true, "an image with a set that holds rules must report anchored nails");
+        Expect(failures, source?.Sets.Any(s => s.Id == f.Set.Id) == true, "the nail source of the image must list its set");
     }
 
     // The defaults of a String come from the core: the spool length in metres, and the length over the smaller side of an anchored
     // support (200 mm here). A String without a spool has neither.
     private static async Task CheckStringDefaults(List<string> failures, Fixture f)
     {
-        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Image, Rules("edge", 300));
+        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, Rules("edge", 300));
         Expect(failures, set.Succeeded, "anchored rules must be saved for the defaults: " + (problem ?? set.Reason));
-        StringParams draft = SampleString(0, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool } };
+        StringParams draft = SampleString(0, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool }, Anchored = f.Set.Id };
         (double? maxLength, int? lines) = JobsEntry.StringDefaultsOf(f.Session, draft);
         Expect(failures, maxLength == 1000, "the default maximum length must be the 1000 m of the spool");
         Expect(failures, lines == 5000, "the default line count must be the spool length over the 200 mm support, 5000 lines");
@@ -131,31 +152,40 @@ internal static class StringsSelfTest
         Expect(failures, noLength == null && noLines == null, "a String without a spool must have no default length or line count");
     }
 
-    // A change of the image type that forbids the anchored placement resets the fill to Edge with the Edge defaults of the core,
-    // and reports the placement it reset from. A change that keeps the fill reports nothing.
+    // A change of the image type that forbids the mesh placement resets the fill of each set of the image to Edge with the Edge
+    // defaults of the core, and reports the placement each set reset from. A change that keeps the fills reports nothing.
     private static async Task CheckImageTypeReset(List<string> failures, Fixture f)
     {
-        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Image, Rules("mesh", 300));
+        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, Rules("mesh", 300));
         Expect(failures, set.Succeeded, "a mesh fill must be saved on a solid shapes image: " + (problem ?? set.Reason));
+        (SessionResult added, AnchoredSet border) = await AddSetAsync(f.Session, f.Image, "Border");
+        Expect(failures, added.Succeeded, "a second anchored set must be added: " + added.Reason);
+        (SessionResult borderSet, string? borderProblem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, border, Rules("mesh", 200));
+        Expect(failures, borderSet.Succeeded, "a mesh fill must be saved on the second set: " + (borderProblem ?? borderSet.Reason));
 
-        (SessionResult reset, string? refusal, string? resetFrom) = await JobsEntry.SetImageTypeAsync(f.Session, f.Image, Photograph);
+        (SessionResult reset, string? refusal, IReadOnlyList<AnchoredReset> resets) =
+            await JobsEntry.SetImageTypeAsync(f.Session, f.Image, Photograph);
         Expect(failures, reset.Succeeded, "the image type must change: " + (refusal ?? reset.Reason));
-        Expect(failures, resetFrom == "mesh", "a change to photograph must report the mesh fill it reset");
-        AnchoredRules? after = JobsEntry.AnchoredRulesOf(f.Session, f.Image);
+        Expect(failures, resets.Count == 2 && resets.Contains(new AnchoredReset(f.Set.Id, "mesh"))
+                         && resets.Contains(new AnchoredReset(border.Id, "mesh")),
+            "a change to photograph must report the mesh fill of each set it reset");
+        AnchoredRules? after = JobsEntry.AnchoredRulesOf(f.Session, f.Set.Id);
         Expect(failures, after != null && after.Fill.Placement == "edge", "the reset fill must be Edge");
-        JsonNode? edge = AnchoredMember(f.Session, f.Image, "edge");
+        Expect(failures, JobsEntry.AnchoredRulesOf(f.Session, border.Id)?.Fill.Placement == "edge", "the second set must reset to Edge too");
+        JsonNode? edge = AnchoredMember(f.Session, f.Set.Id, "edge");
         JsonNode? expected = JobsEntry.FillObject(ComputeNailsParams.Default with { Placement = "edge", Seed = AnchoredSeed })["edge"];
         Expect(failures, edge != null && expected != null && JsonNode.DeepEquals(edge, expected),
             "the Edge object of the reset must equal the Edge members of ComputeNailsParams.Default");
 
-        (SessionResult back, string? backRefusal, string? noReset) = await JobsEntry.SetImageTypeAsync(f.Session, f.Image, SolidShapes);
+        (SessionResult back, string? backRefusal, IReadOnlyList<AnchoredReset> noReset) =
+            await JobsEntry.SetImageTypeAsync(f.Session, f.Image, SolidShapes);
         Expect(failures, back.Succeeded, "the image type must change back: " + (backRefusal ?? back.Reason));
-        Expect(failures, noReset == null, "a change that keeps the fill must report no reset");
+        Expect(failures, noReset.Count == 0, "a change that keeps the fills must report no reset");
     }
 
-    // A String of the vector mode, 900 lines and 60 m, with the layout given (null for anchored nails).
+    // A String of the vector mode, 900 lines and 60 m, with the layout given (null for anchored nails) and no anchored set.
     private static StringParams SampleString(uint id, uint? layout) => new StringParams(
-        id, "Bird outline", 2, layout, 2,
+        id, "Bird outline", 2, layout, null, 2,
         new StringPlacement(80, new PlacementPoint(0.1, 0), new PlacementCrop(0, 0, 1, 1)),
         new uint[] { 1 },
         new ComputePathParams(JobsEntry.ModeVector, JobsEntry.Greedy, JobsEntry.NoFillPattern, 60, 1, null, 900,
@@ -170,12 +200,13 @@ internal static class StringsSelfTest
         ComputeNailsParams.Default with { Placement = placement, Count = maxNails, Seed = AnchoredSeed }, 2, 1);
 
     private static bool SameString(StringParams a, StringParams b) =>
-        a.Id == b.Id && a.Name == b.Name && a.Frame == b.Frame && a.Layout == b.Layout && a.Image == b.Image
+        a.Id == b.Id && a.Name == b.Name && a.Frame == b.Frame && a.Layout == b.Layout && a.Anchored == b.Anchored && a.Image == b.Image
         && a.Placement == b.Placement && a.Spools.SequenceEqual(b.Spools) && a.Compute == b.Compute
         && a.ResultName == b.ResultName;
 
-    // A project built in memory: a spool of 1000 m, a circular support of 200 mm with no layout, and an image of the solid shapes type.
-    private sealed record Fixture(ProjectSession Session, uint Spool, uint Frame, uint Image);
+    // A project built in memory: a spool of 1000 m, a circular support of 200 mm with no layout, an image of the solid shapes type
+    // and one anchored set of that image.
+    private sealed record Fixture(ProjectSession Session, uint Spool, uint Frame, uint Image, AnchoredSet Set);
 
     private static async Task<Fixture?> CreateFixtureAsync(List<string> failures)
     {
@@ -236,7 +267,20 @@ internal static class StringsSelfTest
         SessionResult typed = await session.SetComputeAsync(check.Normalised);
         if (!typed.Succeeded)
             return Refused(failures, "the image type cannot be stored", typed.Reason);
-        return new Fixture(session, spool, support, image);
+
+        (SessionResult setAdded, AnchoredSet set) = await AddSetAsync(session, image, "Outline");
+        if (!setAdded.Succeeded)
+            return Refused(failures, "the anchored set cannot be added", setAdded.Reason);
+        return new Fixture(session, spool, support, image, set);
+    }
+
+    // Adds an anchored set named `name` to `image` through the editor (loomora_editor_add_anchored), as the Images page does.
+    private static async Task<(SessionResult Result, AnchoredSet Set)> AddSetAsync(ProjectSession session, uint image, string name)
+    {
+        string json = new JsonObject { ["name"] = name }.ToJsonString();
+        uint id = 0;
+        SessionResult added = await session.EditAsync(editor => Native.EditorAddAnchored(editor, image, json, out id));
+        return (added, new AnchoredSet(id, name, image));
     }
 
     private static Fixture? Refused(List<string> failures, string what, string reason)
@@ -249,15 +293,20 @@ internal static class StringsSelfTest
     private static string ComputeText(ProjectSession session) =>
         Encoding.UTF8.GetString(session.ReadEntry(JobsEntry.EntryName) ?? Array.Empty<byte>());
 
-    // A member of the anchored object of an image, as the stored compute.json holds it.
-    private static JsonNode? AnchoredMember(ProjectSession session, uint image, string member)
+    // The anchored object of a set (anchored.<id> of compute.json), or null when the stored compute.json holds none.
+    private static JsonObject? AnchoredObjectOf(ProjectSession session, uint set)
     {
         var root = JsonNode.Parse(ComputeText(session)) as JsonObject;
-        var images = root?["images"] as JsonObject;
-        var record = images?[image.ToString(CultureInfo.InvariantCulture)] as JsonObject;
-        var anchored = record?["anchored"] as JsonObject;
-        return anchored?[member];
+        var sets = root?["anchored"] as JsonObject;
+        return sets?[set.ToString(CultureInfo.InvariantCulture)] as JsonObject;
     }
+
+    // A member of the anchored object of a set, as the stored compute.json holds it.
+    private static JsonNode? AnchoredMember(ProjectSession session, uint set, string member) => AnchoredObjectOf(session, set)?[member];
+
+    // next_anchored_id of the stored compute.json, or null when it holds none.
+    private static ulong? NextAnchoredId(ProjectSession session) =>
+        (JsonNode.Parse(ComputeText(session)) as JsonObject)?["next_anchored_id"]?.GetValue<ulong>();
 
     private static unsafe int AddImage(nint editor, string json, byte[] png, out uint id)
     {

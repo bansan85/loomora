@@ -487,16 +487,17 @@ void check_placement_objects(const Value &f, const std::string &placement,
     }
 }
 
-// The anchored rules `a` of the image at `path` (images.<id>.anchored, data-model.md, Anchored
-// rules). It is a closed object. Its nails member is refused first (jobs.nails_not_allowed). Its
-// required members are checked before the members it does not know. `image` is the kind of the
-// image, which decides the fills it allows (ADR 0044). kNone checks no fill.
+// The anchored set `a` at `path` (anchored.<set>, data-model.md, Anchored rules, ADR 0048). It is a
+// closed object. Its member image is checked by check_anchored_sets. Its nails member is refused
+// first (jobs.nails_not_allowed). Its required members are checked before the members it does not
+// know. `image` is the kind of the owning image, which decides the fills it allows (ADR 0044).
+// kNone checks no fill.
 void check_anchored(const Value &a, const std::string &path, loomora::placement::ImageKind image) {
     static const char *const required_names[] = {"placement",       "max_nails",        "seed",
                                                  "min_distance_mm", "nail_diameter_mm", nullptr};
     static const char *const names[] = {
-        "placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm",
-        "edge",      "density",   "mesh", "motif",           nullptr};
+        "image",   "placement", "max_nails", "seed", "min_distance_mm", "nail_diameter_mm", "edge",
+        "density", "mesh",      "motif",     nullptr};
     object_at(a, path);
     if (find(a, "nails") != nullptr)
         refuse("jobs.nails_not_allowed", join(path, "nails"),
@@ -577,16 +578,43 @@ void check_layouts(const Value &layouts) {
     }
 }
 
-// One image record of compute.json at `path` (images.<id>): its adjustments, its geometry and its
-// anchored rules, the rules checked against the type of the image.
-void check_image_record(const Value &record, const std::string &path) {
+// One image record of compute.json at `path` (images.<id>): its adjustments and its geometry.
+// Returns the kind of the image, which decides the fills of its anchored sets. The record is open,
+// but it holds no anchored rules (ADR 0048, point 5): an anchored member is refused.
+loomora::placement::ImageKind check_image_record(const Value &record, const std::string &path) {
     object_at(record, path);
     const Value &adjustments = required(record, "adjustments", path);
     check_adjustments(adjustments, join(path, "adjustments"));
     if (const Value *geometry = find(record, "geometry"))
         check_geometry(*geometry, join(path, "geometry"));
-    if (const Value *anchored = find(record, "anchored"))
-        check_anchored(*anchored, join(path, "anchored"), kind_of(adjustments));
+    if (find(record, "anchored") != nullptr)
+        refuse("jobs.unknown", join(path, "anchored"),
+               "the anchored rules belong to the anchored object, the image holds none");
+    return kind_of(adjustments);
+}
+
+// The anchored sets of compute.json (ADR 0048, point 3): each key is a canonical set id. An entry
+// that names no set item is pruned by validate, with a warning, and is not checked: a removed image
+// leaves its sets behind, and their image is gone. Any other set names an image of the project.
+// `kinds` gives the kind of each image record.
+void check_anchored_sets(const Value &sets, const ItemIds &items,
+                         const std::map<std::uint32_t, loomora::placement::ImageKind> &kinds) {
+    object_at(sets, "anchored");
+    for (Value::ConstMemberIterator it = sets.MemberBegin(); it != sets.MemberEnd(); ++it) {
+        if (items.anchored_image.count(id_key(it->name, "anchored")) == 0)
+            continue;
+        const std::string path = join("anchored", key_of(it->name));
+        object_at(it->value, path);
+        const std::string image_path = join(path, "image");
+        const std::uint32_t image = static_cast<std::uint32_t>(
+            integer_in(required(it->value, "image", path), image_path, 1, kMaxId));
+        if (items.images.count(image) == 0)
+            refuse("jobs.value", image_path,
+                   "no image " + format::json::dec(image) + " in the project");
+        const loomora::placement::ImageKind kind =
+            kinds.count(image) != 0 ? kinds.at(image) : loomora::placement::ImageKind::kNone;
+        check_anchored(it->value, path, kind);
+    }
 }
 
 // ---- Strings (spec 014, data-model.md String and Nail source, ADR 0035)
@@ -603,7 +631,7 @@ void finite_at(const Value &v, const std::string &path) {
         refuse("jobs.value", path, "must be a finite number");
 }
 
-// An unsigned integer from `lo` to kMaxStringCounter (next_string_id).
+// An unsigned integer from `lo` to kMaxStringCounter (next_string_id, next_anchored_id).
 std::uint64_t uint64_at(const Value &v, const std::string &path, std::uint64_t lo) {
     if (!v.IsUint64() && !v.IsInt64())
         refuse("jobs.type", path, "must be an integer, found " + type_name(v));
@@ -700,6 +728,22 @@ void check_layout(std::uint32_t id, std::uint32_t frame, bool frame_known, const
                                        format::json::dec(frame));
 }
 
+// The anchored set that a String names (ADR 0048, point 6): a set item of the project, or a missing
+// set (kept with a warning), which must belong to the image of the String. The owner is checked when
+// the image exists (`image_known`).
+void check_anchored_set(std::uint32_t id, std::uint32_t image, bool image_known, const std::string &path,
+                        const ItemIds &items, std::string &missing) {
+    const std::map<std::uint32_t, std::uint32_t>::const_iterator owner = items.anchored_image.find(id);
+    if (owner == items.anchored_image.end()) {
+        note_missing(missing, path, "anchored set", id);
+        return;
+    }
+    if (image_known && owner->second != image)
+        refuse("jobs.value", path,
+               "anchored set " + format::json::dec(id) + " does not belong to image " +
+                   format::json::dec(image));
+}
+
 // The image: the id of an image of the project, or a missing image (kept with a warning). Returns true when it
 // exists.
 bool check_image(std::uint32_t id, const std::string &path, const ItemIds &items, std::string &missing) {
@@ -719,16 +763,15 @@ bool frame_has_layouts(const ItemIds &items, std::uint32_t frame) {
 }
 
 // One String `s` at `path` (strings.<id>): its members, its closed objects, its ranges and its
-// references. `anchored` names the images that have anchored rules. `missing` gets the reason of
-// the first missing item, or of a String that has no nail source (empty when the String is
-// complete). A complete String has one nail source (data-model.md, Nail source): its fixed nail
-// set, or the anchored rules of its image.
-void check_string(const Value &s, const std::string &path, const ItemIds &items,
-                  const std::set<std::uint32_t> &anchored, std::string &missing) {
+// references. `missing` gets the reason of the first missing item, or of a String that has no nail
+// source (empty when the String is complete). A complete String has one nail source (data-model.md, Nail source): its fixed nail
+// set, or an anchored set of its image (ADR 0048, point 6).
+void check_string(const Value &s, const std::string &path, const ItemIds &items, std::string &missing) {
     object_at(s, path);
     name_in(required(s, "name", path), join(path, "name"));
     const std::uint32_t frame = reference_at(s, "frame", path);
     const bool has_layout = find(s, "layout") != nullptr;
+    const bool has_set = find(s, "anchored") != nullptr;
     const std::uint32_t image = reference_at(s, "image", path);
     check_placement(required(s, "placement", path), join(path, "placement"));
     if (const Value *spools = find(s, "spools"))
@@ -740,6 +783,9 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
     if (has_layout)
         check_layout(layout, frame, frame_known, join(path, "layout"), items, missing);
     const bool image_known = check_image(image, join(path, "image"), items, missing);
+    const std::uint32_t set_id = has_set ? reference_at(s, "anchored", path) : 0;
+    if (has_set)
+        check_anchored_set(set_id, image, image_known, join(path, "anchored"), items, missing);
     if (image_known) {
         std::map<std::uint32_t, ImageSize>::const_iterator size = items.image_size.find(image);
         if (size != items.image_size.end())
@@ -748,12 +794,14 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
     }
 
     const bool frame_fixed = frame_known && frame_has_layouts(items, frame);
-    const bool anchored_image = image_known && anchored.count(image) != 0;
-    if (frame_fixed && anchored_image)
+    const std::string name = str_of(*find(s, "name"));
+    if (has_layout && has_set)
         refuse("string.nail_source_conflict", path,
-               "String " + str_of(*find(s, "name")) + ": support " + format::json::dec(frame) +
-                   " has fixed nails and image " + format::json::dec(image) +
-                   " has anchored rules");
+               "String " + name + ": a layout and an anchored set are both named");
+    if (frame_fixed && has_set)
+        refuse("string.nail_source_conflict", path,
+               "String " + name + ": support " + format::json::dec(frame) +
+                   " has fixed nails and the String uses an anchored set");
     if (!missing.empty())
         return;
     if (frame_fixed) {
@@ -762,9 +810,10 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
                       ": the support has fixed nails and no layout is named, the String is kept";
         return;
     }
-    if (!anchored_image) {
-        missing = join(path, "image") + ": no nail source, the support has no fixed nails and the "
-                                        "image has no anchored rules, the String is kept";
+    if (!has_set) {
+        missing = join(path, "anchored") +
+                  ": no nail source, the support has no fixed nails and no anchored set is named, "
+                  "the String is kept";
         return;
     }
     const Value &start = *find(*find(s, "compute"), "start_nail");
@@ -776,8 +825,8 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
 // The Strings object: each key a canonical id (ADR 0026, point 5), each String checked. Two Strings
 // never share a name (string.duplicate_name, at the name of the later one). `ids` gets the ids,
 // `incomplete` the reason of each String that is kept incomplete.
-void check_strings(const Value &list, const ItemIds &items, const std::set<std::uint32_t> &anchored,
-                   std::set<std::uint32_t> &ids, std::vector<std::string> &incomplete) {
+void check_strings(const Value &list, const ItemIds &items, std::set<std::uint32_t> &ids,
+                   std::vector<std::string> &incomplete) {
     // shortcut: names are compared byte for byte, so the NFC and NFD spellings of one name are two names, upgrade when
     // names are normalised on input.
     std::set<std::string> names;
@@ -785,7 +834,7 @@ void check_strings(const Value &list, const ItemIds &items, const std::set<std::
         const std::uint32_t id = id_key(it->name, "strings");
         const std::string path = join("strings", key_of(it->name));
         std::string missing;
-        check_string(it->value, path, items, anchored, missing);
+        check_string(it->value, path, items, missing);
         if (!names.insert(str_of(*find(it->value, "name"))).second)
             refuse("string.duplicate_name", join(path, "name"),
                    "a String of the project already has this name");
@@ -807,9 +856,11 @@ void warn(Report &warnings, const std::string &path, const char *what, format::I
                  path + ": no " + what + " " + format::json::dec(id) + ", pruned", kind, id);
 }
 
-// Removes from `table` (layouts or images) the entries whose key names no item of `ids`.
-void prune_table(Value &table, const std::set<std::uint32_t> &ids, const char *table_name, const char *what,
-                 format::ItemKind kind, Report &warnings) {
+// Removes from `table` (layouts, images or anchored sets) the entries whose key names no item of
+// `ids`. `ids` is a set or a map keyed by the item id.
+template <typename Ids>
+void prune_table(Value &table, const Ids &ids, const char *table_name, const char *what, format::ItemKind kind,
+                 Report &warnings) {
     Value::MemberIterator it = table.MemberBegin();
     while (it != table.MemberEnd()) {
         const std::uint32_t id = id_key(it->name, table_name);
@@ -978,17 +1029,34 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     }
     if (const Value *layouts = find(doc, "layouts"))
         check_layouts(*layouts);
-    // The images that have anchored rules (their keys are canonical ids, checked here as well).
-    std::set<std::uint32_t> anchored_images;
+    // The image records, with the kind of each one (their keys are canonical ids, checked here as
+    // well).
+    std::map<std::uint32_t, loomora::placement::ImageKind> image_kinds;
     if (const Value *images = find(doc, "images")) {
         object_at(*images, "images");
         for (Value::ConstMemberIterator it = images->MemberBegin(); it != images->MemberEnd(); ++it) {
             const std::uint32_t id = id_key(it->name, "images");
             const std::string path = join("images", key_of(it->name));
-            check_image_record(it->value, path);
-            if (find(it->value, "anchored") != nullptr)
-                anchored_images.insert(id);
+            image_kinds[id] = check_image_record(it->value, path);
         }
+    }
+    // The anchored sets (ADR 0048): next_anchored_id is required when there is an object, and
+    // greater than every set id of the project, as next_string_id is for the Strings.
+    const Value *anchored = find(doc, "anchored");
+    const Value *next_set = find(doc, "next_anchored_id");
+    if (anchored != nullptr) {
+        check_anchored_sets(*anchored, items, image_kinds);
+        if (next_set == nullptr)
+            refuse("jobs.missing", "next_anchored_id",
+                   "required member is missing when anchored is present");
+    }
+    if (next_set != nullptr) {
+        const std::uint64_t next = uint64_at(*next_set, "next_anchored_id", 1);
+        for (std::map<std::uint32_t, std::uint32_t>::const_iterator it = items.anchored_image.begin();
+             it != items.anchored_image.end(); ++it)
+            if (static_cast<std::uint64_t>(it->first) >= next)
+                refuse("jobs.value", "next_anchored_id",
+                       "must be greater than every anchored set id");
     }
     // The Strings (spec 014): the object, then next_string_id, which is required when there is an
     // object and greater than every id of it (data-model.md, rule 2). `incomplete` keeps the reason
@@ -1007,7 +1075,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (next != nullptr)
         next_id = uint64_at(*next, "next_string_id", 1);
     if (strings != nullptr)
-        check_strings(*strings, items, anchored_images, string_ids, incomplete);
+        check_strings(*strings, items, string_ids, incomplete);
     if (next != nullptr)
         for (std::set<std::uint32_t>::const_iterator id = string_ids.begin();
              id != string_ids.end(); ++id)
@@ -1045,6 +1113,9 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
         prune_table(doc["layouts"], items.layouts, "layouts", "layout", format::kItemLayout, warnings);
     if (doc.HasMember("images"))
         prune_table(doc["images"], items.images, "images", "image", format::kItemImage, warnings);
+    if (doc.HasMember("anchored"))
+        prune_table(doc["anchored"], items.anchored_image, "anchored", "anchored set", format::kItemAnchored,
+                    warnings);
     {
         Value::MemberIterator m = doc.FindMember("strings");
         if (m != doc.MemberEnd())
@@ -1130,13 +1201,88 @@ void write_refs(format::json::JsonWriter &w, const std::vector<StringRef> &refs)
     w.end_array();
 }
 
-// A String of the text, as the nail sources read it: its frame and its image, and its name.
+// A String of the text, as the nail sources read it: its frame, its image, its anchored set when it
+// names one (has_set), and its name.
 struct Use {
     std::uint32_t id;
     std::uint32_t frame;
     std::uint32_t image;
+    bool has_set;
+    std::uint32_t set;
     std::string name;
 };
+
+// Writes the anchored sets of an image: each one's id and the Strings that use it.
+void write_sets(format::json::JsonWriter &w, const std::vector<AnchoredSetSource> &sets) {
+    w.begin_array();
+    for (std::size_t i = 0; i < sets.size(); ++i) {
+        w.begin_object();
+        w.field_uint("id", sets[i].id);
+        w.key("blocked_by");
+        write_refs(w, sets[i].blocked_by);
+        w.end_object();
+    }
+    w.end_array();
+}
+
+// The anchored set `id` of `image`, or null when the image has no such set.
+AnchoredSetSource *set_of(ImageSource &image, std::uint32_t id) {
+    for (std::vector<AnchoredSetSource>::iterator it = image.sets.begin(); it != image.sets.end();
+         ++it)
+        if (it->id == id)
+            return &*it;
+    return nullptr;
+}
+
+// The anchored set that the String `string_id` of `doc` names. False when the String names none.
+bool chosen_set(const Value &doc, std::uint32_t string_id, std::uint32_t &set) {
+    const Value *strings = find(doc, "strings");
+    if (strings == nullptr || !strings->IsObject())
+        return false;
+    const Value *entry = find(*strings, format::json::dec(string_id).c_str());
+    if (entry == nullptr || !entry->IsObject())
+        return false;
+    const Value *ref = find(*entry, "anchored");
+    return ref != nullptr && id_value(*ref, set);
+}
+
+// The reason that the image kind `kind` refuses the anchored placement `placement`, or null when it
+// allows it.
+const char *refused_placement(const std::string &placement, loomora::placement::ImageKind kind) {
+    for (const char *const *p = kAnchoredPlacements; *p != nullptr; ++p)
+        if (placement == *p)
+            return loomora::placement::fill_refusal_reason(kind, fill_of(placement));
+    return nullptr;
+}
+
+// The anchored set `set` (its object in anchored.<id>) becomes edge with the Edge defaults when the
+// new type `new_type` does not allow its placement (ADR 0044, spec 014 FR-016). Its other rules are
+// kept. The warning "jobs.fill_reset" names the set by its id.
+void reset_anchored_set(Value &set, std::uint32_t id, const std::string &new_type, Allocator &alloc,
+                        Report &warnings) {
+    const Value *placement = find(set, "placement");
+    if (placement == nullptr || !placement->IsString())
+        return;
+    const std::string previous = str_of(*placement);
+    const loomora::placement::ImageKind kind = new_type == "solid_shapes"
+                                                   ? loomora::placement::ImageKind::kSolidShapes
+                                                   : loomora::placement::ImageKind::kPhotograph;
+    const char *reason = refused_placement(previous, kind);
+    if (reason == nullptr)
+        return;
+    erase_member(set, "edge");
+    erase_member(set, "density");
+    erase_member(set, "mesh");
+    erase_member(set, "motif");
+    set.FindMember("placement")->value.SetString("edge", alloc);
+    Value edge(rapidjson::kObjectType);
+    put_edge_defaults(edge, alloc);
+    put_object(set, "edge", edge, alloc);
+    warnings.add(format::kWarning, "jobs.fill_reset", kEntryName,
+                 "anchored." + format::json::dec(id) + ".placement: " + previous +
+                     " is not allowed for " + new_type + ": " + reason,
+                 format::kItemAnchored, id);
+}
 } // namespace
 
 std::uint64_t next_string_id(const char *json, std::size_t len) {
@@ -1224,16 +1370,6 @@ NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items
     for (std::map<std::uint32_t, std::uint32_t>::const_iterator it = items.layout_frame.begin();
          it != items.layout_frame.end(); ++it)
         fixed.insert(it->second);
-    std::set<std::uint32_t> anchored;
-    if (const Value *images = find(doc, "images")) {
-        if (images->IsObject())
-            for (Value::ConstMemberIterator it = images->MemberBegin(); it != images->MemberEnd();
-                 ++it) {
-                std::uint32_t id = 0;
-                if (id_of_key(it->name, id) && find(it->value, "anchored") != nullptr)
-                    anchored.insert(id);
-            }
-    }
     NailSources sources;
     for (std::set<std::uint32_t>::const_iterator id = items.frames.begin();
          id != items.frames.end(); ++id) {
@@ -1242,10 +1378,21 @@ NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items
     }
     for (std::set<std::uint32_t>::const_iterator id = items.images.begin();
          id != items.images.end(); ++id) {
-        ImageSource image = {anchored.count(*id) != 0, {}};
+        ImageSource image = {false, {}, {}};
         sources.images[*id] = image;
     }
-    // The Strings that use a frame and an image, in ascending id order. A String that names no
+    // Each set of the project is listed in its image, in ascending id order, and makes the image
+    // anchored (ADR 0048, point 3). A set of an image that is not in the project is in no list.
+    for (std::map<std::uint32_t, std::uint32_t>::const_iterator it = items.anchored_image.begin();
+         it != items.anchored_image.end(); ++it) {
+        std::map<std::uint32_t, ImageSource>::iterator image = sources.images.find(it->second);
+        if (image == sources.images.end())
+            continue;
+        AnchoredSetSource set = {it->first, {}};
+        image->second.sets.push_back(set);
+        image->second.anchored = true;
+    }
+    // The Strings that name a frame and an image, in ascending id order. A String that names no
     // frame or no image is in no list.
     std::map<std::uint32_t, Use> uses;
     if (const Value *strings = find(doc, "strings")) {
@@ -1253,27 +1400,34 @@ NailSources nail_sources(const char *json, std::size_t len, const ItemIds &items
             for (Value::ConstMemberIterator it = strings->MemberBegin(); it != strings->MemberEnd();
                  ++it) {
                 std::uint32_t id = 0;
-                Use use = {0, 0, 0, std::string()};
+                Use use = {0, 0, 0, false, 0, std::string()};
                 const Value *frame = it->value.IsObject() ? find(it->value, "frame") : nullptr;
                 const Value *image = it->value.IsObject() ? find(it->value, "image") : nullptr;
+                const Value *set = it->value.IsObject() ? find(it->value, "anchored") : nullptr;
                 if (!id_of_key(it->name, id) || frame == nullptr || image == nullptr ||
                     !id_value(*frame, use.frame) || !id_value(*image, use.image))
                     continue;
                 use.id = id;
+                use.has_set = set != nullptr && id_value(*set, use.set);
                 use.name = name_of(it->value);
                 uses[id] = use;
             }
     }
+    // A String that names an anchored set of its image blocks that set, its image and its frame
+    // (ADR 0048, point 7). A String whose set is not in its image blocks nothing.
     for (std::map<std::uint32_t, Use>::const_iterator it = uses.begin(); it != uses.end(); ++it) {
-        const StringRef ref = {it->second.id, it->second.name};
-        std::map<std::uint32_t, FrameSource>::iterator frame =
-            sources.frames.find(it->second.frame);
-        if (frame != sources.frames.end() && anchored.count(it->second.image) != 0)
+        const Use &use = it->second;
+        std::map<std::uint32_t, ImageSource>::iterator image = sources.images.find(use.image);
+        AnchoredSetSource *set =
+            use.has_set && image != sources.images.end() ? set_of(image->second, use.set) : nullptr;
+        if (set == nullptr)
+            continue;
+        const StringRef ref = {use.id, use.name};
+        set->blocked_by.push_back(ref);
+        image->second.blocked_by.push_back(ref);
+        std::map<std::uint32_t, FrameSource>::iterator frame = sources.frames.find(use.frame);
+        if (frame != sources.frames.end())
             frame->second.blocked_by.push_back(ref);
-        std::map<std::uint32_t, ImageSource>::iterator image =
-            sources.images.find(it->second.image);
-        if (image != sources.images.end() && fixed.count(it->second.frame) != 0)
-            image->second.blocked_by.push_back(ref);
     }
     return sources;
 }
@@ -1303,10 +1457,32 @@ std::string nail_sources_json(const NailSources &sources) {
         w.field_bool("anchored", it->second.anchored);
         w.key("blocked_by");
         write_refs(w, it->second.blocked_by);
+        w.key("sets");
+        write_sets(w, it->second.sets);
         w.end_object();
     }
     w.end_object();
     w.end_object();
+    return out;
+}
+
+std::string anchored_rules_of_string(const char *json, std::size_t len, std::uint32_t string_id) {
+    format::json::Document doc;
+    if (!parse_object(json, len, doc))
+        refuse("jobs.type", kEntryName, "must be a JSON object");
+    std::uint32_t set = 0;
+    if (!chosen_set(doc, string_id, set))
+        return std::string();
+    Value::MemberIterator sets = doc.FindMember("anchored");
+    if (sets == doc.MemberEnd() || !sets->value.IsObject())
+        return std::string();
+    Value::MemberIterator rules = sets->value.FindMember(format::json::dec(set).c_str());
+    if (rules == sets->value.MemberEnd() || !rules->value.IsObject())
+        return std::string();
+    erase_member(rules->value, "image");
+    std::string out;
+    format::json::JsonWriter writer(out);
+    writer.value(rules->value);
     return out;
 }
 
@@ -1410,37 +1586,18 @@ std::string set_image_type(const char *json, std::size_t len, std::uint32_t imag
     else
         type_member->value.SetString(new_type.c_str(), alloc);
 
-    // The anchored placement must stay allowed for the new type (ADR 0044, spec 014 FR-016): when
-    // it is not, it becomes edge with the Edge defaults, and the rules of the image are kept.
-    Value::MemberIterator anchored = record.FindMember("anchored");
-    if (anchored != record.MemberEnd() && anchored->value.IsObject()) {
-        const Value *placement = find(anchored->value, "placement");
-        if (placement != nullptr && placement->IsString()) {
-            const std::string previous = str_of(*placement);
-            const loomora::placement::ImageKind kind =
-                new_type == "solid_shapes" ? loomora::placement::ImageKind::kSolidShapes
-                                           : loomora::placement::ImageKind::kPhotograph;
-            const char *reason = nullptr;
-            for (const char *const *p = kAnchoredPlacements; *p != nullptr && reason == nullptr;
-                 ++p)
-                if (previous == *p)
-                    reason = loomora::placement::fill_refusal_reason(kind, fill_of(previous));
-            if (reason != nullptr) {
-                erase_member(anchored->value, "edge");
-                erase_member(anchored->value, "density");
-                erase_member(anchored->value, "mesh");
-                erase_member(anchored->value, "motif");
-                anchored->value.FindMember("placement")->value.SetString("edge", alloc);
-                Value edge(rapidjson::kObjectType);
-                put_edge_defaults(edge, alloc);
-                put_object(anchored->value, "edge", edge, alloc);
-                warnings.add(format::kWarning, "jobs.fill_reset", kEntryName,
-                             "images." + key + ".anchored.placement: " + previous +
-                                 " is not allowed for " + new_type + ": " + reason,
-                             format::kItemImage, image);
-            }
+    // Each anchored set of the image (ADR 0048, point 10) must keep a placement that the new type
+    // allows (ADR 0044, spec 014 FR-016). The sets of other images are not touched.
+    Value::MemberIterator sets = doc.FindMember("anchored");
+    if (sets != doc.MemberEnd() && sets->value.IsObject())
+        for (Value::MemberIterator it = sets->value.MemberBegin(); it != sets->value.MemberEnd();
+             ++it) {
+            const Value *owner = it->value.IsObject() ? find(it->value, "image") : nullptr;
+            std::uint32_t set_image = 0;
+            if (owner == nullptr || !id_value(*owner, set_image) || set_image != image)
+                continue;
+            reset_anchored_set(it->value, id_key(it->name, "anchored"), new_type, alloc, warnings);
         }
-    }
 
     std::string out;
     format::json::JsonWriter writer(out);

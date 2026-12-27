@@ -333,6 +333,9 @@
     "image.thumbnail.entry",
     "image.thumbnail.format",
     "image.thumbnail.size",
+    "anchored.id",
+    "anchored.name",
+    "anchored.image",
     "spool.id",
     "spool.name",
     "spool.color",
@@ -455,30 +458,34 @@
     "jobs.images.*.geometry.rotation",
     "jobs.images.*.geometry.flip_horizontal",
     "jobs.images.*.geometry.flip_vertical",
-    "jobs.images.*.anchored",
-    "jobs.images.*.anchored.placement",
-    "jobs.images.*.anchored.max_nails",
-    "jobs.images.*.anchored.seed",
-    "jobs.images.*.anchored.min_distance_mm",
-    "jobs.images.*.anchored.nail_diameter_mm",
-    "jobs.images.*.anchored.edge",
-    "jobs.images.*.anchored.edge.detector",
-    "jobs.images.*.anchored.edge.low_threshold",
-    "jobs.images.*.anchored.edge.high_threshold",
-    "jobs.images.*.anchored.edge.black_white_threshold",
-    "jobs.images.*.anchored.density",
-    "jobs.images.*.anchored.density.method",
-    "jobs.images.*.anchored.density.percent",
-    "jobs.images.*.anchored.mesh",
-    "jobs.images.*.anchored.mesh.method",
-    "jobs.images.*.anchored.mesh.grid_spacing_mm",
-    "jobs.images.*.anchored.motif",
+    "jobs.anchored",
+    "jobs.anchored.*",
+    "jobs.anchored.*.image",
+    "jobs.anchored.*.placement",
+    "jobs.anchored.*.max_nails",
+    "jobs.anchored.*.seed",
+    "jobs.anchored.*.min_distance_mm",
+    "jobs.anchored.*.nail_diameter_mm",
+    "jobs.anchored.*.edge",
+    "jobs.anchored.*.edge.detector",
+    "jobs.anchored.*.edge.low_threshold",
+    "jobs.anchored.*.edge.high_threshold",
+    "jobs.anchored.*.edge.black_white_threshold",
+    "jobs.anchored.*.density",
+    "jobs.anchored.*.density.method",
+    "jobs.anchored.*.density.percent",
+    "jobs.anchored.*.mesh",
+    "jobs.anchored.*.mesh.method",
+    "jobs.anchored.*.mesh.grid_spacing_mm",
+    "jobs.anchored.*.motif",
+    "jobs.next_anchored_id",
     "jobs.next_string_id",
     "jobs.strings",
     "jobs.strings.*",
     "jobs.strings.*.name",
     "jobs.strings.*.frame",
     "jobs.strings.*.layout",
+    "jobs.strings.*.anchored",
     "jobs.strings.*.image",
     "jobs.strings.*.spools",
     "jobs.strings.*.spools[]",
@@ -530,8 +537,8 @@
     },
     "manifest.json": {
       "compare": "json",
-      "size": 21501,
-      "sha256": "79178f3b58ec3af11bf0cad2da572dab516d7a997652f9064d94b1875f6f809f",
+      "size": 21625,
+      "sha256": "fedb4ca0605a1ca29acd86d233e284470c58b0f306a74dd2c14bfb66863d5957",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -2208,6 +2215,12 @@
       "size": 16580,
       "sha256": "d24634f15f83efd24a1d9ecb96c0285bba8f510024aa0c1f595c6c9656be24e9",
       "generate": {"format": "png", "width": 128, "height": 128, "channels": 1}
+    },
+    "images/2/anchored/1/anchored.json": {
+      "compare": "json",
+      "size": 36,
+      "sha256": "31ea7e5bb3bd920f8b2458049351eb4ee91f44b745d539f473f20299a0d213ea",
+      "json": {"id": 1, "name": "Anchored", "image": 2}
     },
     "results/0/result.json": {
       "compare": "json",
@@ -4027,8 +4040,8 @@
     },
     "compute.json": {
       "compare": "json",
-      "size": 1449,
-      "sha256": "977b2ea4333f05a5618c36a69a1b163f575b5b34a7bf5cd8ef0c54983d8ad495",
+      "size": 1486,
+      "sha256": "7a25419d6a30a72a5297a044b207c5f1d874badec70381621237935e69d3d87c",
       "json": {
         "version": 1,
         "network": {"mode": "local"},
@@ -4065,17 +4078,21 @@
               "type": "photograph",
               "mode": "color"
             },
-            "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-            "anchored": {
-              "placement": "density",
-              "max_nails": 300,
-              "seed": "a3f19c07e5b2d468",
-              "min_distance_mm": 2,
-              "nail_diameter_mm": 1,
-              "density": {"method": "blue_noise", "percent": 60}
-            }
+            "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
           }
         },
+        "anchored": {
+          "1": {
+            "image": 2,
+            "placement": "density",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "density": {"method": "blue_noise", "percent": 60}
+          }
+        },
+        "next_anchored_id": 2,
         "strings": {
           "1": {
             "frame": 1,
@@ -4110,13 +4127,13 @@
   },
   "variants": {
     "text-combining": {
-      "description": "title, generator, computed name and result name with a combining character",
+      "description": "title, generator, computed name, result name and anchored set name with a combining character",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21570,
-          "sha256": "2308f8fa13153d667c419bf39231f2fec88e99228dda8a318aa29c6713e9231b",
+          "size": 21694,
+          "sha256": "3e420f224a222b38aa8739a0a7de9edaf6b903eb9a6134f2276167fb61bfc818",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4151,10 +4168,16 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/2/anchored/1/anchored.json": {
+          "compare": "json",
+          "size": 49,
+          "sha256": "e54f2e9b2041bce1f4feb3cacd311134ce0b33432e550a2e263d96c8ab7df760",
+          "json": {"id": 1, "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a", "image": 2}
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1500,
-          "sha256": "e3475821b0aac344d7512d606950963f2717d73ef806ada60581544bdef6933f",
+          "size": 1537,
+          "sha256": "7da6d560587948c0a1360db1bc09afec1771d1cdd2f8a4baf884dde995c83955",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4191,17 +4214,21 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 1,
@@ -4237,13 +4264,13 @@
       }
     },
     "text-emoji": {
-      "description": "title, generator, computed name and result name with an emoji outside the BMP",
+      "description": "title, generator, computed name, result name and anchored set name with an emoji outside the BMP",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21590,
-          "sha256": "f99b3f36f51b923700daf708f3ee93acea948de80b7ebb02847436543ae0ae49",
+          "size": 21714,
+          "sha256": "a506e21cd47299053915969b411d993b0580148f4fef6f1a6e24ff2ae1cd36d5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4278,10 +4305,16 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/2/anchored/1/anchored.json": {
+          "compare": "json",
+          "size": 53,
+          "sha256": "3ca5899cec4a458d886287bd5000cc3964eb39354266f10fdf45c4051052efde",
+          "json": {"id": 1, "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5", "image": 2}
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1508,
-          "sha256": "60b4ae9afc1045a441c70cb12b38036e6f021b9f5c0384d9c28da6e8821c7641",
+          "size": 1545,
+          "sha256": "feaed858b8854301dea60b9bed307ae2b2aaabee16b531e94f11c064c36acf3c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4318,17 +4351,21 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 1,
@@ -4364,13 +4401,13 @@
       }
     },
     "text-spaces": {
-      "description": "title, generator, computed name and result name with leading and trailing spaces",
+      "description": "title, generator, computed name, result name and anchored set name with leading and trailing spaces",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21545,
-          "sha256": "50a8744cb995b66d0e3d5887b65900ebaf9a91f5e36984c3bca257c5ddf53be7",
+          "size": 21669,
+          "sha256": "43236f3271fd504f64c894b8975344fce78c000de1363d89ec53aa0ec3d6e0d6",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4405,10 +4442,16 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/2/anchored/1/anchored.json": {
+          "compare": "json",
+          "size": 44,
+          "sha256": "36d1590c5c205aeffa154bfb4066d8ed372ffec83388b429ef698243bcfbac91",
+          "json": {"id": 1, "name": "  padded  text  ", "image": 2}
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1490,
-          "sha256": "6506232dcac1b9069db9321a7abc96cb161d457a612d8eedd09d90d5b2fcce17",
+          "size": 1527,
+          "sha256": "a9fb566d092b223167827dc340f07783df4e772a2a713f2ef31296b252c3fc9a",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4445,17 +4488,21 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 1,
@@ -4491,13 +4538,13 @@
       }
     },
     "text-longest": {
-      "description": "title (1024), generator, computed name and result name (256 bytes) at the longest length",
+      "description": "title (1024), generator, computed name, result name (256 bytes) and anchored set name at the longest length",
       "remove": [],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 26585,
-          "sha256": "0c589f0965dda16a40b9db70aa8470e970e07c886d8a1225779d4044113d1423",
+          "size": 26710,
+          "sha256": "884c02bd103616e01072d7e761bb9e282027823b29c7507a090f39dbe67dd53b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4532,10 +4579,20 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/2/anchored/1/anchored.json": {
+          "compare": "json",
+          "size": 284,
+          "sha256": "0a27deb1595ee89420e5569aa48f298598a9ae2e5bcfab7cac36965dfb4ccf76",
+          "json": {
+            "id": 1,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "image": 2
+          }
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1970,
-          "sha256": "789915adabc4286dff7f7bfc8fed6d2149f937fdd95f6f85ade3342fe9a7a823",
+          "size": 2007,
+          "sha256": "b4fab9457e22cb08beb2b03ee7b9c42d9f6ba8ec8ed80beec2287656292c0f13",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4572,17 +4629,21 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 1,
@@ -4618,13 +4679,13 @@
       }
     },
     "min": {
-      "description": "smallest values of the manifest and of compute.json (the first value of each closed token list, the smallest anchored rules of image 2, which no String takes), no extensions member, String 0 with next_string_id 1",
-      "remove": [],
+      "description": "smallest values of the manifest and of compute.json (the first value of each closed token list, the smallest anchored set, set 1 of image 1, which no String takes), no extensions member, String 0 with next_string_id 1",
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21405,
-          "sha256": "faeea36f02cb820767942380d692382a0fa9ba822e00f2fa1986a24f2a1eedbe",
+          "size": 21529,
+          "sha256": "85e958c093a6c0111fe25a7d21b7679f0d4a59639da94e1d63d42a79fcf2664c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4653,10 +4714,16 @@
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"]
           }
         },
+        "images/1/anchored/1/anchored.json": {
+          "compare": "json",
+          "size": 29,
+          "sha256": "bb793a89621a4650f4957640f049305daed4834057664c0ca0e737b41bd0db2e",
+          "json": {"id": 1, "name": "x", "image": 1}
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1325,
-          "sha256": "2e5dae69875cf2bd34a8846013aa9be5219c1865b5d90b840b48aa3876fa4c33",
+          "size": 1362,
+          "sha256": "5c266b959bc1b75f38b5e4c4519ef2a761d667b911b251dbf8ef50d053f44f9c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4677,7 +4744,7 @@
                 },
                 "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               },
-              "2": {
+              "1": {
                 "adjustments": {
                   "brightness": 0,
                   "contrast": 0,
@@ -4690,17 +4757,21 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "mesh",
-                  "max_nails": 5,
-                  "seed": "0000000000000000",
-                  "min_distance_mm": 0.001,
-                  "nail_diameter_mm": 0.001,
-                  "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 1}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 1,
+                "placement": "mesh",
+                "max_nails": 5,
+                "seed": "0000000000000000",
+                "min_distance_mm": 0.001,
+                "nail_diameter_mm": 0.001,
+                "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 1}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "0": {
                 "frame": 0,
@@ -4738,13 +4809,13 @@
       }
     },
     "max": {
-      "description": "largest values of the manifest and of compute.json (the last value of each closed token list, the largest anchored rules of image 1, which no String takes)",
-      "remove": [],
+      "description": "largest values of the manifest and of compute.json (the last value of each closed token list, the largest anchored set, set U32 of image U32, taken by String 2 on support 7 beside String 1 on the largest layout)",
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 26603,
-          "sha256": "a071b7dd2547b785bb0b14b7a99194dae9aee9dfa7fbef2fcb4afe6a2ff1fdae",
+          "size": 26746,
+          "sha256": "a0ff02640c26ff7763e48c87aceafe1d05366de661f2d33fd78a8d0333dd5959",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4779,10 +4850,20 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/4294967295/anchored/4294967295/anchored.json": {
+          "compare": "json",
+          "size": 302,
+          "sha256": "8c9a75a42047196e09457e9f5d50f7a1416db3a0f3d2a92888279f1b105efcdf",
+          "json": {
+            "id": 4294967295,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "image": 4294967295
+          }
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1796,
-          "sha256": "84f45da1260f761098b5ab04f1dc199b78c648d352ada4b2f36bbef7e0bab892",
+          "size": 2736,
+          "sha256": "91e5aa6eafa52bf13f8c4ae877283fe2495576d1a6586d337ca345b49d1e6a40",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4801,15 +4882,7 @@
                   "type": "photograph",
                   "mode": "gray"
                 },
-                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 100000,
-                  "seed": "ffffffffffffffff",
-                  "min_distance_mm": 1000,
-                  "nail_diameter_mm": 100,
-                  "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
-                }
+                "geometry": {"rotation": 90, "flip_horizontal": true, "flip_vertical": true}
               },
               "4294967295": {
                 "adjustments": {
@@ -4827,6 +4900,18 @@
                 "geometry": {"rotation": 359.999, "flip_horizontal": true, "flip_vertical": true}
               }
             },
+            "anchored": {
+              "4294967295": {
+                "image": 4294967295,
+                "placement": "edge",
+                "max_nails": 100000,
+                "seed": "ffffffffffffffff",
+                "min_distance_mm": 1000,
+                "nail_diameter_mm": 100,
+                "edge": {"detector": "canny", "low_threshold": 255, "high_threshold": 255, "black_white_threshold": 255}
+              }
+            },
+            "next_anchored_id": 4294967296,
             "strings": {
               "1": {
                 "frame": 4294967295,
@@ -4834,6 +4919,36 @@
                 "image": 4294967295,
                 "spools": [0, 1, 4294967295],
                 "name": "Portrait",
+                "placement": {
+                  "zoom": 2000,
+                  "pan": {"x": 1000, "y": 1000},
+                  "crop": {"left": 10, "top": 10, "width": 10, "height": 10}
+                },
+                "compute": {
+                  "mode": "vector",
+                  "algorithm": "metaheuristic",
+                  "fill_pattern": "eulerian_path",
+                  "metaheuristic": {"variant": "simulated_annealing", "iterations": 1000000},
+                  "max_length_m": 100000,
+                  "error_threshold_pct": 100,
+                  "start_nail": 4294967295,
+                  "line_count": 100000,
+                  "string_diameter_mm": 100,
+                  "contrast": 100,
+                  "resolution": "low_memory",
+                  "engine": "gpu",
+                  "strategy": "sequential",
+                  "seed": 2147483647,
+                  "compare_strategies": true,
+                  "result_name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef"
+                }
+              },
+              "2": {
+                "frame": 7,
+                "anchored": 4294967295,
+                "image": 4294967295,
+                "spools": [0, 1, 4294967295],
+                "name": "Anchored",
                 "placement": {
                   "zoom": 2000,
                   "pan": {"x": 1000, "y": 1000},
@@ -4866,7 +4981,7 @@
     },
     "jobs-empty": {
       "description": "compute.json holds only its version",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
@@ -4987,6 +5102,7 @@
         "images/4294967295/source.png",
         "images/4294967295/target.png",
         "images/4294967295/thumb.png",
+        "images/2/anchored/1/anchored.json",
         "results/0/result.json",
         "results/0/sequence.bin",
         "results/0/thumb.png",
@@ -5162,8 +5278,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 17592,
-          "sha256": "a6c08dd9bab3ca9e4bb1720937e46bff45163fe6cc09179efc32f6d4dce3511b",
+          "size": 17716,
+          "sha256": "f86b34b146cf3f0aca9a0d22d4f27324ea5c98d3a76898e38ff6fab6cdc5ace1",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6447,12 +6563,12 @@
     },
     "jobs-triangulation": {
       "description": "compute.json: triangulation fill pattern and greedy algorithm, on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "3d6ae95f1940d9e5220c33895fa005f23b404241fff8c0110b2f1b3185581ba1",
+          "sha256": "f0b6e5307ac1f69c886294107500d10d6e9770a715e343ffc023b528e4eaa270",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6484,8 +6600,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1334,
-          "sha256": "633ffa420255ee0d153c8d91cbec1e40dcf4eddc0597fef5b28499ab6cc4d708",
+          "size": 1190,
+          "sha256": "00cbb386c3d3c0b41a58b7ff86bc7550561c0001240923ad4d8634679ddd210f",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6522,17 +6638,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -6566,12 +6675,12 @@
     },
     "jobs-hatching-min": {
       "description": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "0c906aaf28e9cfb88b41cdd9e8a451fdbd3e82d7a834244d6dbf7010d5c7d678",
+          "sha256": "a5bb6b685927bc9e9b3888ad0f0f345485b36f446bcb654a43a6403bfc68a227",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6603,8 +6712,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1439,
-          "sha256": "30061c1cdea62eef0cff33e65e4a84a93db421427fd8646b0719ccda3513b6fd",
+          "size": 1295,
+          "sha256": "7e0f1ebe97a5b6ebcf644575c770826a58509e966a6ea65354a0dd1f671c3dde",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6641,17 +6750,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -6687,12 +6789,12 @@
     },
     "jobs-hatching-max": {
       "description": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one iteration), on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "5d018bfe1b5fbd63c98c71aa33571384021bff60e6534aaaac600bd83253a70f",
+          "sha256": "3d3388a443e424329477473820a6bf54b27c018ebc2428443de9a5d1222d310c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6724,8 +6826,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1442,
-          "sha256": "664152a1f203f4b35ff7c9cf27fecb234417b3a9b50ae3d5a10cba6dc895e0bb",
+          "size": 1298,
+          "sha256": "e7a5a9415ccd2f3c64850227e0d6d72b8744c25c84ffa228e3f432c9a716837c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6762,17 +6864,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -6808,12 +6903,12 @@
     },
     "jobs-polygon-squares": {
       "description": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "a2851573ec47a0a885ca017058718cc535be5270f4f33efdca76e2a89c73b37c",
+          "sha256": "c4c8916845c30fdff779f4101024a1cd60afaa101c544f277c4989ac48e6518f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6845,8 +6940,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1472,
-          "sha256": "1437e3ecd14752224885639f05e851efa64b51026b27e938318153186467caa3",
+          "size": 1328,
+          "sha256": "19e5e2274081744f56de850eb925eff861c2591f92692d223bf3a5be3f217e6f",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -6883,17 +6978,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -6929,12 +7017,12 @@
     },
     "jobs-polygon-diamonds": {
       "description": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, 10000 iterations), on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "ee80843da4c382d0ba171406bdfdf33517972fb2ed3d69c1a6add17246495d96",
+          "sha256": "941a9a065b34ff89f4adb3d0ee785b5c7d5744c52091eb6d85111ed75fc88fb9",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -6966,8 +7054,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1474,
-          "sha256": "3c0cbde33013f52530c4e4e72a36133e2d066b4a4819e7cdf09cd9b7be00179e",
+          "size": 1330,
+          "sha256": "734bfc7cd749601f912bd71595cbc97a7fd746bccfacec0aa2724368cb0c4744",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7004,17 +7092,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -7050,12 +7131,12 @@
     },
     "jobs-polygon-honeycomb": {
       "description": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, on the fixed nails of layout 1",
-      "remove": [],
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
           "size": 21501,
-          "sha256": "89b54365cb5de318d265cd8dc451d5eb225c4ac78c91791c9549a0c46db79cb9",
+          "sha256": "e540a92451bcf41608b8a46d11b6432684a0ce5b68886824aa4fa85ffe142553",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7087,8 +7168,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1400,
-          "sha256": "38bef5c50751f46cff932ca65c668ae8d22a68a7c597839c5d43fa928f3989a7",
+          "size": 1256,
+          "sha256": "c224d5bc4d5e166dc417760a2e9a61108bf53b48dfa91bbf790254a96992081b",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7125,17 +7206,10 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "next_anchored_id": 1,
             "strings": {
               "1": {
                 "frame": 1,
@@ -7174,8 +7248,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "ebc356688c72b72766a74b336f6142b20803f2c2a44a07711e53b637e488a616",
+          "size": 21625,
+          "sha256": "4f106090af88f4ef8c81172b5cc73f5954cc2f0992c091eaa6051bcea92a5bdc",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7207,8 +7281,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1458,
-          "sha256": "486a33aa8ad2ce22e0a79144c6f33b6f32d55519372ea730a71629fe44157a65",
+          "size": 1508,
+          "sha256": "548f0be50e2b64099e2690aac06a3bc31708f440aec6771418ff321aa61b18e2",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7245,20 +7319,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "edge",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -7294,8 +7373,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "b4da96e35a54e35c55c659ba7df2b6a0e0c357e90bb5ec6c244447798ddd76a3",
+          "size": 21625,
+          "sha256": "909c914b2da9421895479c56764a6ea9820b2bf9da6f57ea2e0a4da24934d69a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7327,8 +7406,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1339,
-          "sha256": "f8526b57918e6895b68947bbb5cb65cec4ea505d8b26704e6ec4935943ba360d",
+          "size": 1376,
+          "sha256": "92da450ebba5324a23b5492f0876b3b282103d3e32a7bc60c328a007c01695cd",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7364,17 +7443,21 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "blue_noise", "percent": 60}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "blue_noise", "percent": 60}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 1,
@@ -7412,8 +7495,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "367a2747dea21263722d4dd96f7ca0bef8ef4cd6a3659e62103746c7e2f275e2",
+          "size": 21625,
+          "sha256": "bf94a5fcf71247d9c457d4d3e21a181ddfc82f3d77b2208913b7f4a7c3ab034d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7445,8 +7528,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1445,
-          "sha256": "627283efcd37de65b7e138a1db840a049263ff7abb4c6ae9d5053473b4350338",
+          "size": 1495,
+          "sha256": "54c5a153a9835bb6b2035282032c95a04c6fd0c5ad6bdc1eb69c2bc70a6d925c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7483,20 +7566,25 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "voronoi_halftoning", "percent": 0}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "voronoi_halftoning", "percent": 0}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -7532,8 +7620,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "f7873f4b990a949837bc23cfd92c0e8bfad8c479202b783866d3df2531fa0006",
+          "size": 21625,
+          "sha256": "0841381de38f735e2c0dd7c7be104f39e890ae348461ec6cfad3f226fa7143d5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7565,8 +7653,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1450,
-          "sha256": "c5c30c45b828489d0b21f68e763f21b20f7e11df6aedfc941365a773f1167bde",
+          "size": 1500,
+          "sha256": "3cfe2ca1d5ae624378b0628fc4a1d95b4dd8c7b20afc989edf0cf7513cb49529",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7603,20 +7691,25 @@
                   "type": "photograph",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "density",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "density": {"method": "poisson_disk_sampling", "percent": 100}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "density",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "density": {"method": "poisson_disk_sampling", "percent": 100}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -7652,8 +7745,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "c89627cdcc1da59759e47f5955cd5932f482c232fbb3dcd25b7817f36b9e3d96",
+          "size": 21625,
+          "sha256": "900efdc2f7abba70ee90143a36e3ed70957aa02ba84e4e02e26be110f3a6abc2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7685,8 +7778,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1482,
-          "sha256": "07b21c85bb7ad49d996fede728f782e3b9ceaca49fa7136ea6ce8c3eae845fb2",
+          "size": 1532,
+          "sha256": "d27a84bc05de4d05f547d07f0b812c3a40b7a3c8c7cdc963aba7e0ddac778201",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7723,20 +7816,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 50,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 0.5,
-                  "nail_diameter_mm": 1,
-                  "edge": {"detector": "sobel", "low_threshold": 0, "high_threshold": 0, "black_white_threshold": 0}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "edge",
+                "max_nails": 50,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 0.5,
+                "nail_diameter_mm": 1,
+                "edge": {"detector": "sobel", "low_threshold": 0, "high_threshold": 0, "black_white_threshold": 0}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -7767,13 +7865,13 @@
       }
     },
     "anchored-edge-optional": {
-      "description": "compute.json: image 2 with anchored canny edges and no black and white threshold",
-      "remove": [],
+      "description": "compute.json: image 2 with anchored canny edges and no black and white threshold, in set 2, the String's set (the other variants use set 1)",
+      "remove": ["images/2/anchored/1/anchored.json"],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "d0ca05c7b6d230b3120f07e27d762ab707edc048e9fffd3305f3eb8097a9157f",
+          "size": 21625,
+          "sha256": "15440b6792cbd1f06b0274b45267ee9e6c3785e7f2a6b6fb9b0d5b50ef0044d2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7803,10 +7901,16 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
+        "images/2/anchored/2/anchored.json": {
+          "compare": "json",
+          "size": 36,
+          "sha256": "26a617c0024404ae23f4bf5af2647c364d270a508ad04044adc70978a5451a2b",
+          "json": {"id": 2, "name": "Anchored", "image": 2}
+        },
         "compute.json": {
           "compare": "json",
-          "size": 1460,
-          "sha256": "e5024c45050b802d2c7ef5d61cb3c5ce429d3b67389957d7b18a98c146295bea",
+          "size": 1510,
+          "sha256": "c69975ad91e6418a641cbf4afa9c3483bb1b01dde87421dcea9462863acdf496",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7843,20 +7947,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 0.5,
-                  "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "2": {
+                "image": 2,
+                "placement": "edge",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 0.5,
+                "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+              }
+            },
+            "next_anchored_id": 3,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 2,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -7892,8 +8001,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "13c5210f7f51d2cc4758709c2c32e604735e646350c72a5773e35c252be7c685",
+          "size": 21625,
+          "sha256": "999b0d293a34038f210e95daac0bc23b872045dd8b298a0dfb3530f0e5a5065c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7925,8 +8034,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1486,
-          "sha256": "c1262e36277e2d8017a2feed5b3fd0dd9a4fa5ba5b591f2d04c5d1a48d3786e3",
+          "size": 1536,
+          "sha256": "f0ac781fd6a2064354b9a6f0c252f1d738a879c55b157a1c8a68df53558cb0d8",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7963,20 +8072,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "edge",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "edge",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "edge": {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -8012,8 +8126,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "19d936603833fd7e392f28a697f4ca6bba1c7b914f5fdffc0b4f5f3e1b16e9aa",
+          "size": 21625,
+          "sha256": "1895d160ad2911552b5004a10f3b72054b9a524a21d597c3059f92ae0cb08edc",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8045,8 +8159,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1445,
-          "sha256": "b898b3ee0d6098f69bb14f93a29110a8947f6b6c929fa7bd1bbb5d78418306e3",
+          "size": 1495,
+          "sha256": "67bfa1f2a610eeecaac05c46da9df9842874b08cb79579a5fc2ff937b49f7687",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8083,20 +8197,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "mesh",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 10}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "mesh",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "mesh": {"method": "adaptive_grid", "grid_spacing_mm": 10}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -8132,8 +8251,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "cf26e57266ea5242b34ac103c4675f689af1666b6f0c51865024636a41b439f4",
+          "size": 21625,
+          "sha256": "c9726cde6279ff753e2294e70816e9352c5e12ace957e7b2b2bbfb1e798d758d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8165,8 +8284,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1455,
-          "sha256": "9deda1c2deb5c63b242e2f46fbed1895ff0a2155196e141be4e748a8a24c5616",
+          "size": 1505,
+          "sha256": "0c69d50d0aa866cf84b583ba00dba620047865bbb8c22f98c5d315441afd0afd",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8203,20 +8322,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "mesh",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "mesh",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -8252,8 +8376,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 21501,
-          "sha256": "15ff83176133044c590f8fa1f49985881de9630546a0a316693708449d051229",
+          "size": 21625,
+          "sha256": "57e0883a143852fc28e3bd2acf57e04abca24d82a83072d7804619a437c5d14c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8285,8 +8409,8 @@
         },
         "compute.json": {
           "compare": "json",
-          "size": 1462,
-          "sha256": "1c7526cefa3a3623b075f588e8f8aa29f4ca0f363da6d4ea8a5d09c75b5574e7",
+          "size": 1512,
+          "sha256": "91ee26b5f4740a6e5c75caefc1729be33ec3e3d7e310c82b76a6e8f1b16b8236",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8323,20 +8447,25 @@
                   "type": "solid_shapes",
                   "mode": "color"
                 },
-                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-                "anchored": {
-                  "placement": "motif",
-                  "max_nails": 300,
-                  "seed": "a3f19c07e5b2d468",
-                  "min_distance_mm": 2,
-                  "nail_diameter_mm": 1,
-                  "motif": {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
-                }
+                "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
               }
             },
+            "anchored": {
+              "1": {
+                "image": 2,
+                "placement": "motif",
+                "max_nails": 300,
+                "seed": "a3f19c07e5b2d468",
+                "min_distance_mm": 2,
+                "nail_diameter_mm": 1,
+                "motif": {"pattern": "hatching", "hatching": {"angle_deg": 45, "step_mm": 5}}
+              }
+            },
+            "next_anchored_id": 2,
             "strings": {
               "1": {
                 "frame": 7,
+                "anchored": 1,
                 "image": 2,
                 "spools": [1, 2],
                 "name": "Portrait",
@@ -8408,17 +8537,21 @@
               "type": "photograph",
               "mode": "color"
             },
-            "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false},
-            "anchored": {
-              "placement": "density",
-              "max_nails": 300,
-              "seed": "a3f19c07e5b2d468",
-              "min_distance_mm": 2,
-              "nail_diameter_mm": 1,
-              "density": {"method": "blue_noise", "percent": 60}
-            }
+            "geometry": {"rotation": 0, "flip_horizontal": false, "flip_vertical": false}
           }
         },
+        "anchored": {
+          "1": {
+            "image": 2,
+            "placement": "density",
+            "max_nails": 300,
+            "seed": "a3f19c07e5b2d468",
+            "min_distance_mm": 2,
+            "nail_diameter_mm": 1,
+            "density": {"method": "blue_noise", "percent": 60}
+          }
+        },
+        "next_anchored_id": 2,
         "strings": {
           "1": {
             "frame": 1,

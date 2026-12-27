@@ -10,6 +10,7 @@
 
 #include "format/project_editor.hpp"
 #include "format/project_reader.hpp"
+#include "jobs/jobs.hpp"
 
 // The editor handle: the staged project.
 struct loomora_editor {
@@ -19,5 +20,9 @@ struct loomora_editor {
         : editor(project_id, title, created_at) {}
     explicit loomora_editor(std::shared_ptr<const loomora::format::ProjectReader> base) : editor(base) {}
 };
+
+// The ids of the items of the editor's project, for jobs::validate and jobs::nail_sources. Defined
+// in c_api_jobs.cpp, the one place that builds them from an editor.
+loomora::jobs::ItemIds editor_item_ids(const loomora_editor *e);
 
 #endif

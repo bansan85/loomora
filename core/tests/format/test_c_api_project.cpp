@@ -59,14 +59,17 @@ TEST_CASE(
     loomora_editor *e = nullptr;
     multi_project::Ids ids;
     REQUIRE(multi_project::build_small(&e, &ids) == 0);
-    // A frame with no layout, used by a String whose image has anchored rules: a new layout would
-    // have no room.
+    // A frame with no layout, used by a String that names an anchored set of its image: a new
+    // layout would have no room.
     uint32_t frame = 0;
     REQUIRE(multi_project::add_frame_json(e, multi_project::rect_json("Empty", 300, 300), &frame) ==
             0);
     const std::string blocked = multi_project::compute_text(
-        multi_project::string_member(1, "Anchored", frame, 0, ids.image[2], ids.spool[0]), 2,
-        multi_project::anchored_image_member(ids.image[2]));
+        multi_project::string_member(1, "Anchored", frame, 0, ids.image[2], ids.spool[0], 3000, 1,
+                                     1),
+        2, multi_project::photo_image_member(ids.image[2]),
+        multi_project::anchored_set_member(1, ids.image[2]), 2);
+    REQUIRE(multi_project::add_anchored_set(e, ids.image[2], 1) == 0);
     REQUIRE(set_compute(e, blocked) == 0);
 
     const std::vector<loomora_nail> nails = multi_project::ring_2d(8, 40);

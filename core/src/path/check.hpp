@@ -27,14 +27,16 @@ struct Checked {
     // layout offset. Empty with anchored nails: the job places them.
     format::model::NailTable nails;
     std::size_t start;              // index in nails of the start nail (0 when the request names none)
-    double min_distance_mm;         // layouts.<id>.min_distance_mm, or the rule of the anchored image
+    double min_distance_mm;         // layouts.<id>.min_distance_mm, or the rule of the anchored set
     format::json::Document compute; // compute.json, normalised by the jobs module (image adjustments, research D2)
     std::uint32_t frame = 0;
     std::uint32_t layout = 0;       // the layout of the job, 0 with anchored nails
     std::uint32_t image = 0;
     bool has_string = false;        // the request names a String
     std::uint32_t string_id = 0;
-    bool anchored = false;          // the job places the nails: the image of the String has anchored rules
+    bool anchored = false; // the job places the nails: the String names an anchored set
+    // The rules of the String's set, without "image" (ADR 0048, point 8). Null without a set.
+    format::json::Document anchored_rules;
 };
 
 // The request text with the String it names resolved (spec 014, contracts/c-api.md section 1). The

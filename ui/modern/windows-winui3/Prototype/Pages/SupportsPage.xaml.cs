@@ -80,8 +80,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private string _background = SupportStore.DefaultBackground;
 
     // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
-    // new support until the person types a name, and again when the person empties the name box. A support that is already in
-    // the project keeps its own name. _writtenName is the last name the page itself wrote in the name box: TextChanged is raised
+    // new support until the person types a name, and again when the person empties the name box. A support of the project follows
+    // its shape too while its stored name is that description (NameFollowsShape). _writtenName is the last name the page itself wrote in the name box: TextChanged is raised
     // later, for the page's own writes as for the person's typing, and tells them apart by the text.
     private bool _nameFollowsShape;
     private string _writtenName = string.Empty;
@@ -153,6 +153,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportStage.Readout = StageReadout.SupportSize;
         SupportStage.ReadOnly = true;
         SupportStage.LayoutMode = true;
+        // The stage starts with the state of its check box. JobStage keeps its default off, as the String page uses it.
+        SupportStage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
         SupportStage.LayoutOffsetCommitted += FixedStage_LayoutOffsetCommitted;
         SupportStage.NailingAreaResized += FixedStage_NailingAreaResized;
     }
@@ -397,7 +399,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         SupportShape.ShowShape = true;
         _polyline = support.Polyline;
         SupportShape.SetSpec(support.Spec);
-        _nameFollowsShape = false;
+        _nameFollowsShape = NameFollowsShape(support.Name, support.Spec);
         SetName(support.Name);
         _background = support.Background;
         ShowEditorContent(support.Zones);
@@ -771,6 +773,9 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // The name of the support: the name box, or the description of the shape when the box is empty.
     private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
+
+    // True when a name is the description of its shape, so the person has not typed it and it follows the shape.
+    internal static bool NameFollowsShape(string name, ShapeSpec spec) => name == spec.Description;
 
     // Writes the name box, which is then not taken for a name typed by the person.
     private void SetName(string name)

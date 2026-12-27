@@ -319,6 +319,32 @@ void parse_frame(const Value &root, Frame &fr, const std::string &entry) {
     }
 }
 
+void refuse_foreign_members(const Value &object, const char *const *names, std::size_t count,
+                            const std::string &entry) {
+    for (Value::ConstMemberIterator m = object.MemberBegin(); m != object.MemberEnd(); ++m) {
+        const std::string key(m->name.GetString(), m->name.GetStringLength());
+        int index = 0;
+        if (!lookup_name(names, count, key, index))
+            json::fail(entry, "foreign_member", "member \"" + key + "\" is not allowed here");
+    }
+}
+
+void parse_anchored(const Value &root, AnchoredSet &out, const std::string &entry) {
+    // The members of anchored.json: the whole object is closed (ADR 0028, ADR 0048 point 2).
+    static const char *const kMembers[] = {"id", "name", "image"};
+    refuse_foreign_members(root, kMembers, sizeof(kMembers) / sizeof(kMembers[0]), entry);
+    const Fields f(root, entry, "");
+    AnchoredSet s;
+    s.id = f.u32("id");
+    if (s.id == 0)
+        fail_value(entry, "id must be 1 or more");
+    s.name = f.string("name", kMaxNameBytes); // UTF-8 is checked by the DOM parse
+    s.image = f.u32("image");
+    if (s.image == 0)
+        fail_value(entry, "image must be 1 or more");
+    out = s;
+}
+
 void parse_layout(const Value &root, Layout &out, const std::string &entry) {
     const Fields f(root, entry, "");
     out.id = f.u32("id");

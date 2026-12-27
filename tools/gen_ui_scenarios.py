@@ -141,9 +141,11 @@ NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
 NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
-# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set.
+# The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set, and
+# the String then takes the anchored set NAILS_ANCHORED_SET of its image (string_nail_source).
 NAILS_STRINGS = (("Portrait rectangle", 1, 1, 1), ("Portrait circle", 1, 2, 1), ("Shapes on circle", 2, None, 2))
-# The anchored rules of the solid-shapes image 2 (contracts/compute-json.md, section 1).
+# The anchored set of the solid-shapes image 2: its id, and its rules (contracts/compute-json.md, section 1; ADR 0048).
+NAILS_ANCHORED_SET = 1
 NAILS_ANCHORED = OrderedDict([("placement", "edge"), ("max_nails", 300), ("seed", "0123456789abcdef"),
                               ("min_distance_mm", 5), ("nail_diameter_mm", 2),
                               ("edge", OrderedDict([("detector", "canny"), ("low_threshold", 50), ("high_threshold", 150)]))])
@@ -1123,12 +1125,21 @@ def nails_layout(frame, layout, name, points):
                 doc=OrderedDict([("id", layout), ("name", name), ("frame", frame), ("nail_count", len(nails))]))
 
 
+def string_nail_source(layout):
+    """The member that names the nail source of a String: (layout, None) for a fixed nail set, (None, NAILS_ANCHORED_SET)
+    when the support has no fixed nail set (the String takes the anchored set of its image, ADR 0048)."""
+    return (layout, None) if layout is not None else (None, NAILS_ANCHORED_SET)
+
+
 def string_record(name, frame, layout, image):
-    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, the layout `layout` (None when
-    the support has no fixed nail set), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
+    """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, its nail source (string_nail_source
+    of `layout`), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
     rec = OrderedDict([("name", name), ("frame", frame)])
+    layout, anchored = string_nail_source(layout)
     if layout is not None:
         rec["layout"] = layout
+    if anchored is not None:
+        rec["anchored"] = anchored
     rec["image"] = image
     rec["placement"] = OrderedDict([("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
                                     ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0), ("height", 1.0)]))])
@@ -1155,12 +1166,18 @@ def nails_layout_settings():
     return OrderedDict([("1", OrderedDict(setting, shape=rect)), ("2", OrderedDict(setting, shape=circle))])
 
 
+def nails_anchored_sets():
+    """The top-level anchored object of compute.json of the nails project: the set NAILS_ANCHORED_SET of image 2 with the
+    rules NAILS_ANCHORED (ADR 0048: the rules of a set name their image)."""
+    return OrderedDict([(str(NAILS_ANCHORED_SET), OrderedDict([("image", 2)] + list(NAILS_ANCHORED.items())))])
+
+
 def nails_project_bytes():
     """nails/nails-project.loomora, the project of the scenarios of spec 014: the support NAILS_SUPPORT_A (frame 1, a square of
     NAILS_SUPPORT_MM mm) with the fixed nail sets NAILS_NAILING_AREA_RECT (layout 1, 4 nails) and NAILS_NAILING_AREA_CIRCLE
     (layout 2, NAILS_CIRCLE_NAILS nails), the support NAILS_SUPPORT_B (frame 2, a circle) with no fixed nail set, the images
-    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored rules NAILS_ANCHORED), the Strings of NAILS_STRINGS
-    on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
+    NAILS_IMAGE (a photograph) and NAILS_SOLID (solid shapes, with the anchored set NAILS_ANCHORED_SET of NAILS_ANCHORED), the
+    Strings of NAILS_STRINGS on the spool NAILS_SPOOL, all in compute.json. No result. Built with the entries of the field matrix
     (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
@@ -1184,9 +1201,9 @@ def nails_project_bytes():
     ]
     images = OrderedDict((str(k), OrderedDict([("adjustments", OrderedDict([("type", t)]))]))
                          for k, t in sorted(NAILS_IMAGE_TYPES.items()))
-    images["2"]["anchored"] = NAILS_ANCHORED
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
-                        ("layouts", nails_layout_settings()), ("images", images)])
+                        ("layouts", nails_layout_settings()), ("images", images),
+                        ("anchored", nails_anchored_sets()), ("next_anchored_id", NAILS_ANCHORED_SET + 1)])
     jobs["strings"] = OrderedDict((str(k), with_compute(string_record(name, frame, layout, image)))
                                   for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1))
     jobs["next_string_id"] = len(NAILS_STRINGS) + 1   # greater than every key of strings (contracts/compute-json.md, 1.1)
@@ -1199,7 +1216,7 @@ def nails_project_bytes():
 
 def check_nails_project(data):
     """nails/nails-project.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the counts
-    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored rules of the solid one,
+    of the manifest, the two supports (no fixed nail set on the second), the two images and the anchored set of the solid one,
     the nails of the two fixed nail sets (their points, at least the minimum distance apart), the layout settings, the spool and
     the Strings of compute.json. Returns the number of nails of the two fixed nail sets."""
     label = NAILS_FIXTURES[0]
@@ -1241,16 +1258,24 @@ def check_nails_project(data):
             raise Fail("%s: the layout settings of compute.json are %r" % (label, jobs["layouts"]))
         if "compositions" in jobs or "next_composition_id" in jobs:
             raise Fail("%s: compute.json still holds compositions" % label)
-        found = {k: (s["name"], s["frame"], s.get("layout"), s["image"], tuple(s["spools"])) for k, s in jobs["strings"].items()}
-        want_strings = {str(k): tuple(row) + ((NAILS_SPOOL["id"],),) for k, row in enumerate(NAILS_STRINGS, 1)}
+        found = {k: (s["name"], s["frame"], s.get("layout"), s.get("anchored"), s["image"], tuple(s["spools"]))
+                 for k, s in jobs["strings"].items()}
+        want_strings = {str(k): (name, frame) + string_nail_source(layout) + (image, (NAILS_SPOOL["id"],))
+                        for k, (name, frame, layout, image) in enumerate(NAILS_STRINGS, 1)}
         if found != want_strings or jobs["next_string_id"] != len(NAILS_STRINGS) + 1:
             raise Fail("%s: the Strings are %r, next_string_id %r" % (label, found, jobs["next_string_id"]))
         images = [j("images/%d/image.json" % k) for k in (1, 2)]
         if ([p["name"] for p in images] != [NAILS_IMAGE, NAILS_SOLID]
                 or any(p["width_px"] != NAILS_IMAGE_PX or p["height_px"] != NAILS_IMAGE_PX for p in images)):
             raise Fail("%s: the images are %r" % (label, [p["name"] for p in images]))
-        if jobs["images"]["2"].get("anchored") != NAILS_ANCHORED or "anchored" in jobs["images"]["1"]:
-            raise Fail("%s: the anchored rules of the images are %r" % (label, jobs["images"]))
+        if any("anchored" in part for part in jobs["images"].values()):
+            raise Fail("%s: an image of compute.json still holds anchored rules" % label)
+        if jobs.get("anchored") != nails_anchored_sets() or jobs.get("next_anchored_id") != NAILS_ANCHORED_SET + 1:
+            raise Fail("%s: the anchored sets of compute.json are %r, next_anchored_id %r" % (
+                label, jobs.get("anchored"), jobs.get("next_anchored_id")))
+        item = j("images/2/anchored/%d/anchored.json" % NAILS_ANCHORED_SET)
+        if item.get("id") != NAILS_ANCHORED_SET or item.get("image") != 2 or not item.get("name"):
+            raise Fail("%s: the item of the anchored set is %r" % (label, item))
         types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
         if types != {str(k): t for k, t in NAILS_IMAGE_TYPES.items()}:
             raise Fail("%s: the image types are %r" % (label, types))
@@ -1973,21 +1998,23 @@ NAILS_SCENARIOS = (
     ),
     (
         "images-plus-import",
-        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Source, where Anchored nails shows No anchored "
-        "nails with no choice to make. The title closes the editor at once. Remove in the row menu removes the new image.",
+        "US2 of spec 014, FR-010: the + button imports an image and opens its editor on Source, where Anchored nails shows no choice in its "
+        "Fill list (the placeholder Choose a fill), with no choice to make. The title closes the editor at once. Remove in the row menu "
+        "removes the new image.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
-            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails "
-            "(images.anchored-fill-combo) with no fill chosen: a new image closes with no anchored rules, so the title "
+            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows no choice in its "
+            "Fill list (images.anchored-fill-combo, the placeholder Choose a fill) with no fill chosen: a new image closes with no anchored "
+            "rules, so the title "
             "(shell.page-title-button) closes the editor at once",
             "Remove (images.remove-menu-item) of the row removes the new image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
             "expect_file same-bytes: the import and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"expect": "images.anchored-fill-combo", "value": ""},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
@@ -2000,7 +2027,9 @@ NAILS_SCENARIOS = (
     (
         "images-anchored-rules",
         "US2 of spec 014, FR-013 to FR-015: an Edge fill chosen on a new image fills its maximum with the default 500, an empty maximum "
-        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab.",
+        "keeps the editor open, and a valid maximum is kept with the image on Back. No nail is placed on this sub-tab. The Edge and "
+        "Nails controls stay enabled after a value change (the preview run does not turn them off), and the minimum distance defaults "
+        "to 10 mm.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
@@ -2013,6 +2042,10 @@ NAILS_SCENARIOS = (
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + import_image_steps() + [
             {"set": "images.anchored-fill-combo", "value": "Edge"},
+            {"expect": "images.anchored-min-distance-number", "value": 10, "timeout_ms": 10000},
+            {"set": "images.anchored-diameter-number", "value": 1.2},
+            {"expect_enabled": "images.anchored-diameter-number", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-set-combo", "timeout_ms": 10000},
             {"expect": "images.anchored-max-number", "value": 500},
             {"set": "images.anchored-max-number", "value": ""},
             {"invoke": "shell.page-title-button"},
@@ -2066,8 +2099,8 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "US3 AS2: Portrait circle takes the support Square 50 with its fixed nail set Nailing area 2, and Shapes on circle takes "
             "Circle 200 with the image Shapes, which has anchored nails",
-            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because Circle 200 "
-            "has no fixed nail set",
+            "FR-020: on Shapes on circle the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty, because the image "
+            "Shapes has anchored nails and a String takes one nail source",
             "FR-026: on Shapes on circle, Start (string.start-button) is enabled on the Run sub-tab",
             "expect_file same-bytes: no String is saved by these steps",
         ],
@@ -2118,26 +2151,28 @@ NAILS_SCENARIOS = (
     ),    (
         "images-plus-choice-saved-later",
         "US2 of spec 014, FR-010, with the case of nails-unsaved-image: an image imported with + is kept in the project in memory "
-        "without a save, and the import shows no notice. Its choice made is stored at once, and Back then lists the image. "
+        "without a save, and the import shows no notice. The Fill list has no choice by default (its placeholder Choose a fill). "
+        "The choice made, Edge, is stored at once, and Back then lists the image. "
         "The file on disk keeps its bytes, and the choice shows when the image is edited again.",
         [
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns, and the new image takes "
             "the id %d" % NAILS_IMPORTED_IMAGE,
             "shell.notice-bar is hidden before the import and after it: the Images list is the feedback",
-            "FR-010: the fill shows No anchored nails (images.anchored-fill-combo) by default, and the choice made is stored at once",
+            "FR-010: the Fill list shows no choice by default (images.anchored-fill-combo, its placeholder Choose a fill), and the choice "
+            "made (Edge) is stored at once",
             "expect_file same-bytes: the import and Back change the project in memory only, the file keeps its bytes",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
         open_steps(NAILS_PATH) + [{"expect_absent": "shell.notice-bar"}] + import_image_steps() + [
             {"expect_absent": "shell.notice-bar"},
-            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.edit-menu-item"},
             {"go": "images.tab-anchored"},
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"expect": "images.anchored-fill-combo", "value": "Edge", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
         ],
@@ -2960,7 +2995,7 @@ COVERAGE_SCENARIOS = (
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
-            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled and empty "
+            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is enabled and empty "
             "after the support change, and the set is chosen again after the change back to Square 50",
             "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step "
             "that reads one entry, so they are not checked here (open point, T014)",
@@ -2969,7 +3004,7 @@ COVERAGE_SCENARIOS = (
         string_open_steps(NAILS_PATH, "Portrait circle") + [
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect_disabled": "string.fixed-set-combo"},
+            {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
@@ -3177,7 +3212,8 @@ FIRST_RUN_SCENARIOS = (
         "first-run-flow",
         "The first-run flow of a new project, step by step. New project opens the Supports page on its list. The Rectangle tile adds "
         "the first support, and the page title (shell.page-title-button) returns to the list. The + of the Images tab imports the image: "
-        "its editor opens on Source, Anchored nails shows No anchored nails, and the page title closes the editor. The + of the Spools "
+        "its editor opens on Source, Anchored nails shows the placeholder Choose a fill with no choice made, and the page title closes the "
+        "editor. The + of the Spools "
         "tab starts a spool, and the String tab opens on its list, with no String started. Adding an element never opens the next tab: "
         "each tab is opened from its nav item. The flow starts no add action itself, and nothing is saved.",
         [
@@ -3185,7 +3221,7 @@ FIRST_RUN_SCENARIOS = (
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is added with no zone by its tile (supports.shape-rectangle), the Fixed nails sub-tab (supports.tab-fixed-nails) opens, and the page title (shell.page-title-button) returns to the supports list with no fixed nail set",
-            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows No anchored nails with no choice made",
+            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows the Fill placeholder Choose a fill with no choice made",
             "the Spools tab (shell.nav-spools) is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty. The spool is saved with its default name Spool (spools.save-spool-button)",
             "the String tab (shell.nav-string) opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and no editor is opened, so string.support-combo is absent",
         ],
@@ -3207,7 +3243,7 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
-            {"expect": "images.anchored-fill-combo", "value": "No anchored nails", "timeout_ms": 10000},
+            {"expect": "images.anchored-fill-combo", "value": "", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"go": "shell.nav-spools", "timeout_ms": 10000},
@@ -4486,7 +4522,7 @@ PAGE_SCENARIOS = (
     (
         "images-edit",
         "The Images page adds an image with + (the detection gives its type and mode), and the editor opens "
-        "on Anchored nails, where the scenario chooses No anchored nails before it leaves the editor. A click "
+        "on Anchored nails, where the scenario chooses Edge before it leaves the editor. A click "
         "on its row, or Edit\u2026 in the row menu (the \u2026 button), opens the editor, which replaces the list "
         "inside the page (no dialog, no window). The \u2026 button only opens the menu, and Remove in that menu "
         "deletes the image. A new project imports images/exif-orientation-6.jpg: the row shows the detected "
@@ -4539,7 +4575,7 @@ PAGE_SCENARIOS = (
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
-            {"set": "images.anchored-fill-combo", "value": "No anchored nails"},
+            {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
             {"go": "shell.nav-images"},
@@ -5272,15 +5308,14 @@ PAGE_SCENARIOS = (
     ),
     (
         "support-fixed-nails-set-list",
-        "Spec 014, the Fixed nails dropdown: it is disabled while the support has no fixed nail set, enabled "
-        "while it has one, and + lists and selects the new set at once, with the dropdown enabled. The Name "
-        "field sits under the dropdown, outside the Layout, Size and position and Nails blocks. Nothing is saved: the file "
-        "keeps its bytes.",
+        "Spec 014, the Fixed nails dropdown: it stays enabled with or without a fixed nail set, and + lists and "
+        "selects the new set at once. The Name field sits under the dropdown, outside the Layout, Size and position "
+        "and Nails blocks. Nothing is saved: the file keeps its bytes.",
         [
             "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not "
             "committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 and Nailing area 2, "
             "and the support Circle 200 (id 2) with no fixed nail set",
-            "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
+            "the dropdown supports.fixed-set-combo is enabled on Circle 200 (no set, + not yet pressed), and it is "
             "not editable",
             "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
             "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
@@ -5298,7 +5333,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support2-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
             {"invoke": "supports.fixed-add-set-button"},
             {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
             {"expect_enabled": "supports.fixed-set-combo"},
@@ -5327,7 +5362,7 @@ PAGE_SCENARIOS = (
             "the page title (shell.page-title-button) stores the editor, which has nothing to store, and returns to "
             "the list. The support is the first of the project, so the Images tab opens on its list (FirstRunFlow, "
             "SupportsPage.CloseEditorToList)",
-            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown disabled and "
+            "the saved support has no fixed nail set: its editor on Fixed nails shows the dropdown enabled and "
             "empty (support-fixed-nails-set-list.json)",
         ],
         [],
@@ -5347,7 +5382,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
+            {"expect_enabled": "supports.fixed-set-combo", "timeout_ms": 10000},
         ],
     ),
     (

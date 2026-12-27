@@ -118,7 +118,8 @@ class Context {
     bool accepts(std::int64_t x_um, std::int64_t y_um) const;
 
     // True when (x_um, y_um) is at least the minimum distance away from the outline of the support,
-    // the physical edge before the clip to the nailing area.
+    // the physical edge before the clip to the nailing area. Always true when
+    // params.support_edge_rule is false.
     bool clear_of_edge(std::int64_t x_um, std::int64_t y_um) const;
 
     // Keeps a nail of the given NailKind at (x_um, y_um), in generation order. The caller checks

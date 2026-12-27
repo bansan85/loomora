@@ -4,10 +4,10 @@
 // nails (ImagesPage.Anchored.cs). Each change is stored when its control commits it (Enter, lost focus, a toggle, a
 // selection, the release of a slider), in the order of the changes (CommitAsync). A refused value is not stored: its
 // reason is shown and the control keeps the value. There is no OK.
-// "+" opens the editor of the new image on Anchored nails with no fill chosen. The editor is left only once a fill or
-// "No anchored nails" is chosen (spec 014 FR-010), so the refusal shows until then.
+// "+" opens the editor of the new image on Anchored nails with no fill chosen (spec 014 FR-010). The editor is left as before.
 // The title returns to the list, and so does a tab change that leaves the page. Both store the commits that wait first.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -95,10 +95,14 @@ public sealed partial class ImagesPage
         MaxNailsBox.Minimum = MaxNailsMinimum;
         MaxNailsBox.Maximum = MaxNailsMaximum;
         AutomationProperties.SetHelpText(MaxNailsBox, MaxNailsHint);
+        // The decimal spin steps of the nail diameter and the minimum distance (SpinStep).
+        SpinStep.Attach(DiameterBox, 0.1m, Anchored_ValueChanged);
+        SpinStep.Attach(MinDistanceBox, 0.1m, Anchored_ValueChanged);
         // Wired in code, after the XAML is loaded: a handler set in the XAML runs while the groups are being
         // created, when the other group does not exist yet (its IsExpanded="True" would throw on load).
         NailsSection.Expanding += AnchoredGroup_Expanding;
         FillOptionsSection.Expanding += AnchoredGroup_Expanding;
+        AnchoredSetBox.Loaded += (_, _) => HookSetNameBox();
         WireSliders();
     }
 
@@ -142,19 +146,23 @@ public sealed partial class ImagesPage
     // The editor opens on Source, for a new image as for an image of the list.
     internal static Tab StartTab() => Tab.Source;
 
-    // The fill the Fill list shows first: the stored one, else No anchored nails (a new image, or an image with no rules).
-    internal static string OpeningFill(string? storedFill) => storedFill ?? NoAnchoredFill;
-
     private static Visibility VisibleIf(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     // ---- the two views ----
 
-    // Opens the editor on an image of the list. Nothing opens while editing is blocked.
-    private void OpenEditor(ImageItem image)
+    // Opens the editor on an image of the list. Nothing opens while editing is blocked. The project editor is opened first: the anchored
+    // nail sets are read from it (JobsEntry.AnchoredSetsOf), and a project opened from its file has none until its first edit. When it
+    // cannot be opened (a light project), the editor opens with the reason shown, and its sets are not listed.
+    private async void OpenEditor(ImageItem image)
     {
         if (Blocked() != null)
             return;
         _resetNotice = null;
+        _setId = null;
+        SessionResult ensured = await Session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            Notice.Error("Edit of \"" + image.Name + "\"", ensured.Reason, "The anchored nail sets of the image are not listed.",
+                         "Open the full project to see them.");
         ShowEditorOf(image.Id, StartTab(), newImage: false);
     }
 
@@ -166,8 +174,7 @@ public sealed partial class ImagesPage
         EditedImage? edited = LoadEditorOf(id, tab, newImage);
         if (edited == null)
             return false;
-        ShowAnchoredChoices(id, TypeToken(edited.Current.Type), OpeningFill(_rules?.Fill.Placement));
-        ShowAnchoredFields();
+        ShowAnchoredSetLayout();
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
         ShellWindow.Current?.RefreshHeader();
@@ -200,7 +207,11 @@ public sealed partial class ImagesPage
         _choosing = false;
         _tab = tab;
         _editingNew = newImage;
-        _rules = JobsEntry.AnchoredRulesOf(Session, id);
+        // The sets of the image are read again. The chosen set stays when the image still holds it, else the first set is chosen.
+        _sets = OwnSets(JobsEntry.AnchoredSetsOf(Session), id);
+        if (_sets.All(set => set.Id != _setId))
+            _setId = _sets.FirstOrDefault()?.Id;
+        _rules = ChosenRules();
         _geometry = JobsEntry.ImageGeometryOf(Session, id);
         _adjustments = JobsEntry.ImageAdjustmentsOf(Session, id);
         Quietly(() =>
@@ -217,6 +228,7 @@ public sealed partial class ImagesPage
     {
         ShowCustomisation();
         ShowAnchoredValues();
+        ShowAnchoredSetNames();
         ShowWidth(facts);
         ApplyEditorState();
         RefreshPreview();
@@ -248,6 +260,7 @@ public sealed partial class ImagesPage
         _resetNotice = null;
         _editingNew = false;
         _previewSource = null;
+        SetStageImage(null, null);
         _anchoredShown = null;
         DrawAnchoredPreview();
         EditorScroll.Visibility = Visibility.Collapsed;
@@ -276,17 +289,26 @@ public sealed partial class ImagesPage
     public string? SubWindowName =>
         EditorScroll.Visibility != Visibility.Visible ? null : _editingNew ? ImportLabel : EditLabel;
 
-    // The state of the controls follows the reason editing is blocked (read-only project, another operation), and the
-    // problem shown is the first reason a change cannot be stored.
+    // The reason the editor's controls are off: no project, a read-only project, or an import or removal of this page.
+    // The session's busy flag is not a reason: a placement preview of the anchored nails sets it while it runs, and disabling
+    // the focused control would lose the focus. The stores still wait behind the preview (they run one after the other) and are
+    // refused while another operation holds the session (RunStoreAsync uses Blocked).
+    internal static string? EditOffReason(bool hasProject, string? readOnlyReason, bool working) =>
+        !hasProject ? NoProjectReason : readOnlyReason ?? (working ? BusyReason : null);
+
+    // The state of the controls follows a read-only project, an import or removal of this page, or no project. The busy flag of
+    // the session does not count (see EditOffReason). The problem shown is the first reason a change cannot be stored.
     private void ApplyEditorState()
     {
-        string? reason = Blocked();
+        string? reason = EditOffReason(Session.HasProject, ReadOnly.Reason(Session), _working);
+        IReadOnlyList<string> users = UsersOfChosenSet();
         string? nameProblem = NameProblem(EditNameBox.Text);
         string? choiceProblem = AnchoredProblem();
         string? widthProblem = WidthProblem(WidthCmBox.Value);
         SetTextOrCollapse(EditProblemText, nameProblem ?? _replaceProblem ?? choiceProblem ?? widthProblem ?? string.Empty);
         SetTextOrCollapse(EditNoticeText, _resetNotice ?? string.Empty);
         SetTextOrCollapse(EditImageText, _replacedFile == null ? string.Empty : "New image: " + _replacedFile);
+        SetTextOrCollapse(AnchoredSetNoteText, SetUsersNote(CurrentSetName(), users));
 
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
@@ -294,8 +316,13 @@ public sealed partial class ImagesPage
         foreach (Control control in CustomisationControls())
             control.IsEnabled = reason == null;
         ThresholdSlider.IsEnabled = reason == null && ThresholdCheck.IsChecked == true;
+        AnchoredSetBox.IsEnabled = SetBoxEnabled(_sets.Count, reason);
+        AnchoredAddSetButton.IsEnabled = reason == null;
+        AnchoredRemoveSetButton.IsEnabled = reason == null && _setId != null;
+        WidthCmBox.IsEnabled = reason == null;
+        // A set that a String uses is read only, its fields included. Its name stays editable, as a fixed nail set that a String uses.
         foreach (Control control in AnchoredControls())
-            control.IsEnabled = reason == null;
+            control.IsEnabled = reason == null && users.Count == 0;
         ShowSubTab();
     }
 
@@ -305,6 +332,7 @@ public sealed partial class ImagesPage
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
         CustomisationPanel.Visibility = VisibleIf(_tab == Tab.Customisation);
         AnchoredPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
+        WidthPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         Quietly(() => EditTabBar.SelectedItem = _tab switch
         {
             Tab.Customisation => TabCustomisation,
@@ -351,9 +379,9 @@ public sealed partial class ImagesPage
     // is stored when it is selected.
     private async void EditType_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_quiet || _edited is not { } edited)
+        if (_quiet || _edited == null)
             return;
-        ShowAnchoredChoices(edited.Facts.Id, TypeToken(TagOf(EditTypeBox)), CurrentFill());
+        ShowAnchoredChoices(TypeToken(TagOf(EditTypeBox)), CurrentFill());
         ApplyEditorState();
         await CommitAsync(StoreTypeAsync);
     }
@@ -529,11 +557,12 @@ public sealed partial class ImagesPage
             return true;
         uint id = edited.Facts.Id;
         string type = TypeToken(choice.Type);
-        (SessionResult result, string? problem, string? resetFrom) = await JobsEntry.SetImageTypeAsync(Session, id, type);
+        (SessionResult result, string? problem, IReadOnlyList<AnchoredReset> resets) =
+            await JobsEntry.SetImageTypeAsync(Session, id, type);
         if (!result.Succeeded)
             return Refused(result, problem, operation, result.Unchanged, "Try again.");
-        if (resetFrom != null)
-            ShowFillReset(id, type, resetFrom);
+        if (resets.Count > 0)
+            ShowFillReset(id, type, resets);
         return true;
     }
 

@@ -6,8 +6,10 @@
 //
 // Rules and codes (every one is an error unless noted):
 //   ref.missing                  a layout's frame, a result's frame, layout, image or spool, an entry
-//                                named by an item (thumbnail, source, target, settings), or a step's
-//                                nail that does not exist
+//                                named by an item (thumbnail, source, target, settings), an anchored
+//                                set's image, or a step's nail that does not exist
+//   anchored.duplicate_name      a name used by two anchored sets of one image. The later set is
+//                                named
 //   ref.layout_of_other_frame    a result whose layout belongs to another frame; a layout stored under
 //                                a frame folder but declaring another frame
 //   ref.spool_not_selected       a step that uses a spool index outside the result's spool selection
@@ -26,8 +28,11 @@
 #define LOOMORA_FORMAT_VALIDATE_VALIDATOR_HPP
 
 #include <cstdint>
+#include <map>
+#include <set>
 #include <vector>
 
+#include "format/model/anchored.hpp"
 #include "format/report.hpp"
 
 namespace loomora {
@@ -37,6 +42,13 @@ class ProjectReader;
 
 // Adds the issues of the cross-item rules to `report`.
 void validate_semantic(const ProjectReader &reader, Report &report);
+
+// The rules of the anchored nail sets that need the images (ADR 0048): the image of each set is in
+// `image_ids`, and a name is unique among the sets of its image. `sets` is keyed by set identifier.
+// Each issue names the entry of its set. The editor calls it before a save
+// (ProjectEditor::check_ready).
+void check_anchored_sets(const std::map<std::uint32_t, model::AnchoredSet> &sets,
+                         const std::set<std::uint32_t> &image_ids, Report &report);
 
 // The counts the threshold warnings (FR-025) are made of. The reader fills it from an opened
 // project, the writer from the editor, so a file gives the same warnings when it is opened and when
