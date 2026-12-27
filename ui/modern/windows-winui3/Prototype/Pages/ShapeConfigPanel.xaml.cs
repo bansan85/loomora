@@ -71,6 +71,9 @@ internal sealed partial class ShapeConfigPanel : UserControl
         _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
         _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
         _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
+        // The spin arrows stop at the rule's bounds. FieldGate.Add leaves a box unbounded, so the bounds are set after it.
+        CornerBox.Minimum = ShapeFieldRules.CornerPercent.Minimum;
+        CornerBox.Maximum = ShapeFieldRules.CornerPercent.Maximum;
         _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
     }
 
