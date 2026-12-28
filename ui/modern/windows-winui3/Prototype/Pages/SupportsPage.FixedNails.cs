@@ -291,7 +291,7 @@ public sealed partial class SupportsPage
             {
                 FixedSetBox.Items.Clear();
                 foreach ((object key, string name) in listed)
-                    FixedSetBox.Items.Add(EntryOf(key, name, new TextBlock { Text = name }, null, null));
+                    FixedSetBox.Items.Add(EntryOf(key, name, name, null, null));
                 _listedSets = listed;
             }
             SelectEntry(FixedSetBox, !_setOpen ? null : _setId is int id ? id : NewSetKey);
@@ -1180,7 +1180,8 @@ public sealed partial class SupportsPage
     // ---- dropdown entries and thumbnails ----
 
     // The entry of a dropdown: its key, its accessible name, its content, and a disabled entry with its reason as help text.
-    private static ComboBoxItem EntryOf(object key, string name, UIElement content, string? automationId, string? disabledReason)
+    // A string content is the text that an editable dropdown shows in its box once the entry is chosen.
+    private static ComboBoxItem EntryOf(object key, string name, object content, string? automationId, string? disabledReason)
     {
         var item = new ComboBoxItem { Tag = key, Content = content, IsEnabled = disabledReason == null };
         AutomationProperties.SetName(item, name);

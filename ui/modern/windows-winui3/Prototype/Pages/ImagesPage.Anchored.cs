@@ -681,10 +681,10 @@ public sealed partial class ImagesPage
         });
     }
 
-    // An entry of the dropdown of the sets: the identifier of the set as its tag, and its name, which is its accessible name too.
+    // An entry of the dropdown of the sets: the identifier of the set as its tag, and its name, which is its accessible name too and the text the box shows once chosen.
     private static ComboBoxItem SetEntry(uint id, string name)
     {
-        var item = new ComboBoxItem { Tag = id, Content = new TextBlock { Text = name } };
+        var item = new ComboBoxItem { Tag = id, Content = name };
         AutomationProperties.SetName(item, name);
         return item;
     }
