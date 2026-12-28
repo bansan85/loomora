@@ -50,6 +50,7 @@ public sealed partial class StringPage
         if (ticket != _stageTicket)
             return;
         ShowPlacement();
+        ShowNoNailZone();
         await RefreshPreviewAsync();
     }
 
@@ -67,12 +68,13 @@ public sealed partial class StringPage
     // The reason of the anchored nails shown in RefusalText, so that a later answer clears only its own line.
     private string? _anchoredRefusal;
 
-    // Asks for the anchored nails again. The run in progress is cancelled, and the next run reads the String when it starts. Nothing
-    // is drawn here: a run draws its nails, or the reason they are not placed.
+    // Asks for the anchored nails again. The run in progress is cancelled, and the next run reads the String when it starts. The no-nail
+    // zone is set here too, as it is cut from the placement, which may have changed. A run draws its nails, or the reason they are not placed.
     private void RefreshAnchoredNails()
     {
         _anchoredCancel.Cancel();
         _anchoredCancel = new CancellationTokenSource();
+        ShowNoNailZone();
         if (_anchoredQueued)
             return;
         _anchoredQueued = true;
@@ -158,5 +160,45 @@ public sealed partial class StringPage
             return;
         _anchoredRefusal = reason;
         ShowRefusal(reason);
+    }
+
+    // ---- the no-nail zone ----
+
+    // Sets the no-nail zone of the stage: the area its nails cannot leave, with the minimum distance of the set that places them
+    // (StringStage.NoNailAreaOf). Without an area the zone is cleared. A photograph needs the canvas of its image: the page clears
+    // the canvas when the image changes, so the zone waits for the canvas that ShowStageAsync reads.
+    private void ShowNoNailZone()
+    {
+        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
+        string? type = _imageId is uint picture ? JobsEntry.ImageType(Session, picture) : null;
+        NoNailArea kind = StringStage.NoNailAreaOf(new NoNailRefs(frame?.Id, _imageId, type, _fixedSetId, _anchoredSetId));
+        SupportOutlineMm? area = null;
+        double minDistanceMm = 0;
+        if (kind == NoNailArea.NailingArea && _fixedSetId is uint set)
+            (area, minDistanceMm) = FixedZoneOf(set);
+        else if (kind == NoNailArea.ImageRectangle && frame != null && _anchoredSetId is uint anchored)
+            (area, minDistanceMm) = PhotographZoneOf(frame, anchored);
+        Stage.SetLayoutNoNailArea(area, minDistanceMm);
+    }
+
+    // The nailing area of a fixed set at the offset of the set, and its minimum distance. No area when the set is not in the project.
+    private (SupportOutlineMm? Area, double MinDistanceMm) FixedZoneOf(uint set)
+    {
+        LayoutInfo? layout = _layouts.Find(item => item.Id == set);
+        if (layout == null)
+            return (null, 0);
+        ShapeSpec? spec = Fixed.ShapeOfFixedSet((int)set);
+        return (StringStage.FixedAreaOf(spec, layout.Offset), Fixed.OptionsOfFixedSet((int)set).MinDistanceMm);
+    }
+
+    // The image rectangle of a photograph as the stage places it, and the minimum distance of its anchored set. No area while the
+    // canvas of the image is not read, or while the anchored set has no rules.
+    private (SupportOutlineMm? Area, double MinDistanceMm) PhotographZoneOf(FrameInfo frame, uint anchored)
+    {
+        if (_canvas is not { } canvas || JobsEntry.AnchoredRulesOf(Session, anchored) is not { } rules)
+            return (null, 0);
+        SupportOutlineMm? area = StringStage.ImageRectangleMm(_placement, canvas,
+            JobStage.SupportExtentMm(StringStage.StageOutlineOf(frame)));
+        return (area, rules.MinDistanceMm);
     }
 }
