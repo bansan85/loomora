@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -186,18 +187,20 @@ public sealed partial class StringPage
 
     // Fills the anchored nail set dropdown: No nails, then the sets of the chosen image, the chosen one selected. The dropdown is
     // always shown. Its placeholder shows the reason of AnchoredSetReason, and its enabled state comes from ApplyEditableState.
+    // The No nails entry is disabled with its reason (AnchoredNoNailsReason) as tooltip and help text.
     private void ShowAnchoredSetBox()
     {
         NailFacts facts = CurrentNailFacts();
         IReadOnlyList<AnchoredSet> sets = AnchoredSetsOfImage(_imageId);
         int selected = StringNailRules.AnchoredShowsNoNails(facts, CurrentNailChoice()) ? 0 : -1;
+        string? noNailsReason = StringNailRules.AnchoredNoNailsReason(facts);
         Quietly(() =>
         {
             AnchoredSetBox.Items.Clear();
-            AnchoredSetBox.Items.Add(new ComboBoxItem
-            {
-                Content = NoNailsText, Tag = NoNailsTag, IsEnabled = StringNailRules.AnchoredNoNailsEnabled(facts),
-            });
+            var noNails = new ComboBoxItem { Content = NoNailsText, Tag = NoNailsTag, IsEnabled = noNailsReason == null };
+            ToolTipService.SetToolTip(noNails, noNailsReason);
+            AutomationProperties.SetHelpText(noNails, noNailsReason ?? string.Empty);
+            AnchoredSetBox.Items.Add(noNails);
             for (int i = 0; i < sets.Count; i++)
             {
                 AnchoredSet set = sets[i];

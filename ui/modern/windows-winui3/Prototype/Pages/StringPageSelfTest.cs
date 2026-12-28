@@ -38,6 +38,7 @@ internal static class StringPageSelfTest
         CheckAnchoredBoxWhenNoSet(failures);
         CheckSolidImageTakesAnchoredSet(failures);
         CheckSolidImageWithoutAnchoredSetRefused(failures);
+        CheckAnchoredNoNailsReason(failures);
         CheckSoleSupportAndImage(failures);
         CheckAnchoredCountText(failures);
         CheckStageOrientation(failures);
@@ -355,6 +356,21 @@ internal static class StringPageSelfTest
             "a solid shape image with several anchored sets must be refused until one of them is chosen");
         Expect(failures, StringNailRules.RefusalOf(solidOneAnchored, new NailChoice(7, null)) == StringNailRules.AnchoredNeededReason,
             "a solid shape image with an anchored set available must be refused when a fixed nail set is chosen");
+    }
+
+    // The disabled No nails entry of the anchored dropdown gives its reason: the solid shape reason for a solid image, the
+    // no fixed set reason for a support with no fixed set. An enabled entry has no reason.
+    private static void CheckAnchoredNoNailsReason(List<string> failures)
+    {
+        var solid = Facts(new uint[] { 7 }, new uint[] { 4 }, solid: true);
+        var noFixed = Facts(Array.Empty<uint>(), new uint[] { 4 });
+        var fixedSet = Facts(new uint[] { 3 }, new uint[] { 4 });
+        Expect(failures, StringNailRules.AnchoredNoNailsReason(solid) == StringNailRules.SolidFixedReason,
+            "the No nails entry of a solid shape image must give the solid shape reason");
+        Expect(failures, StringNailRules.AnchoredNoNailsReason(noFixed) == StringNailRules.NoFixedSetReason,
+            "the No nails entry of a support with no fixed set must give the no fixed set reason");
+        Expect(failures, StringNailRules.AnchoredNoNailsReason(fixedSet) == null,
+            "an enabled No nails entry of the anchored dropdown must give no reason");
     }
 
     // A new String starts with the support or the image of the project when the project has exactly one of them.
