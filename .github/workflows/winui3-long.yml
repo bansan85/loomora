@@ -5,7 +5,7 @@
 # sources with the symbol LOOMORA_UI_TEST_DOUBLE: it is an x64 build of the net11 target by design of tools/build.py), then
 #   large-project                     a project of 100,000 nails and 5,000,000 steps, 30 minutes allowed
 #   lossy-double                      the roundtrip matrix once per field, on the double
-#   fallbacks, compute-engine-auto-cpu, compute-engine-forced-gpu-refused
+#   fallbacks, string-engine-auto-cpu, string-engine-forced-gpu-refused
 #                                     the scenarios with a "double_env" key, run on the double with their switches
 # through `tools/run_ui_tests.py`. winui3.yml runs every other scenario on each push.
 #
@@ -76,7 +76,7 @@ jobs:
           status=0
           python tools/run_ui_tests.py large-project --exe "$exe" --double-exe "$double" --timeout 1800 --log-dir "$logs" || status=1
           python tools/run_ui_tests.py lossy-double --exe "$exe" --double-exe "$double" --timeout 1500 --log-dir "$logs" || status=1
-          python tools/run_ui_tests.py fallbacks compute-engine-auto-cpu compute-engine-forced-gpu-refused \
+          python tools/run_ui_tests.py fallbacks string-engine-auto-cpu string-engine-forced-gpu-refused \
             --exe "$exe" --double-exe "$double" --timeout 600 --log-dir "$logs" || status=1
           exit $status
       - name: Upload the logs
