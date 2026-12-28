@@ -672,14 +672,14 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     REQUIRE(basic_project::create(&e) == 0);
     uint32_t image = 0;
     REQUIRE(basic_project::add_image(e, &image) == 0);
-    const std::string head =
-        "{\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
-        "\"height_px\":8";
+    const std::string start =
+        "{\"name\":\"Portrait\",\"shape\":\"circle\",\"width_px\":8,\"height_px\":8";
+    const std::string head = start + ",\"color_mode\":\"bw\"";
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
                                         (head + ",\"width_cm\":3}").c_str(), 0) == 0);
     // A JSON without the member keeps the stored width, as a rename or a colour mode change does.
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
-                                        (head + ",\"color_mode\":\"gray\"}").c_str(), 0) == 0);
+                                        (start + ",\"color_mode\":\"gray\"}").c_str(), 0) == 0);
     {
         const Reopened r(e);
         double cm = 0;
