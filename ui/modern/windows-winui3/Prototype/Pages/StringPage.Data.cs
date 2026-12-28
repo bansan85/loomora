@@ -342,6 +342,7 @@ public sealed partial class StringPage
             return;
         if (Stage.Geometry is StringGeometry geometry && _canvas is (int Width, int Height) canvas)
             _placement = StringStage.PlacementOf(geometry, canvas, Stage.ImageBoxSize);
+        RefreshAnchoredNails();
         ApplyState();
     }
 

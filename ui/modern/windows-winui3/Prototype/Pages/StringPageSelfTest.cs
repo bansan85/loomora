@@ -1,8 +1,9 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
-// the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list and the image
-// shown under a path. The order, stage and image checks build a page without a window, the others need no UI.
+// the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list, the anchored
+// nails of the stage and the image shown under a path. The order, stage and image checks build a page without a window, the others
+// need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -54,6 +55,10 @@ internal static class StringPageSelfTest
         CheckOneStage(failures);
         CheckShowStringsBox(failures);
         CheckImageShownWithPath(failures);
+        CheckAnchoredNailsSource(failures);
+        CheckAnchoredNailsLayout(failures);
+        CheckCoverGray(failures);
+        CheckAnchoredRequestBox(failures);
     }
 
     // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
@@ -70,6 +75,76 @@ internal static class StringPageSelfTest
         stage.SetPath(new PathView(strings, null, null, 0, 1, null));
         Expect(failures, image.Visibility == Microsoft.UI.Xaml.Visibility.Visible,
             "the image must stay visible when a path is drawn on the stage");
+    }
+
+    // The anchored nails show on the String stage only when the String holds an anchored set and no fixed set, with an image and a
+    // support to place them on.
+    private static void CheckAnchoredNailsSource(List<string> failures)
+    {
+        AnchoredSource? shown = StringStage.AnchoredSourceOf(3, null, 7, 5);
+        Expect(failures, shown is { Set: 3, Image: 7, Support: 5 },
+            "a String with an anchored set, an image and a support must show its anchored nails");
+        Expect(failures, StringStage.AnchoredSourceOf(null, null, 7, 5) == null,
+            "a String without an anchored set must show no anchored nail");
+        Expect(failures, StringStage.AnchoredSourceOf(3, 4, 7, 5) == null,
+            "a String with a fixed nail set must show no anchored nail");
+        Expect(failures, StringStage.AnchoredSourceOf(3, null, null, 5) == null,
+            "a String without an image must show no anchored nail");
+        Expect(failures, StringStage.AnchoredSourceOf(3, null, 7, null) == null,
+            "a String without a support must show no anchored nail");
+    }
+
+    // A nail of a run is drawn as a fixed nail is: its id, its centre in mm and its diameter, in the order of the run.
+    private static void CheckAnchoredNailsLayout(List<string> failures)
+    {
+        var nails = new[]
+        {
+            new Native.LoomoraNail { Id = 3, X = 1.5, Y = -2, Diameter = 4 },
+            new Native.LoomoraNail { Id = 4, X = 0, Y = 7.25, Diameter = 4 },
+        };
+        List<LayoutNailMm> layout = StringStage.LayoutNailsOf(nails);
+        Expect(failures, layout.Count == 2, "every nail of an anchored run must be drawn");
+        Expect(failures, layout.Count == 2 && layout[0] == new LayoutNailMm(3, 1.5, -2, 4) && layout[1] == new LayoutNailMm(4, 0, 7.25, 4),
+            "an anchored nail must keep its id, its centre in mm and its diameter");
+    }
+
+    // The gray of a target is cut to the proportions of the support box, centred, so the run does not stretch it over the box. A gray
+    // of the box's proportions keeps all its pixels.
+    private static void CheckCoverGray(List<string> failures)
+    {
+        var wide = new PlacementGray(new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 }, 4, 2);
+        PlacementGray cut = StringStage.CoverGrayOf(wide, 1, 1);
+        Expect(failures, cut.Width == 2 && cut.Height == 2 && cut.Luma.SequenceEqual(new byte[] { 1, 2, 5, 6 }),
+            "a gray wider than its box must keep the centred columns of the box's proportions");
+
+        var tall = new PlacementGray(new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 }, 2, 4);
+        PlacementGray upright = StringStage.CoverGrayOf(tall, 1, 1);
+        Expect(failures, upright.Width == 2 && upright.Height == 2 && upright.Luma.SequenceEqual(new byte[] { 2, 3, 4, 5 }),
+            "a gray taller than its box must keep the centred rows of the box's proportions");
+
+        var square = new PlacementGray(new byte[16], 4, 4);
+        for (int i = 0; i < square.Luma.Length; i++)
+            square.Luma[i] = (byte)i;
+        PlacementGray band = StringStage.CoverGrayOf(square, 2, 1);
+        Expect(failures, band.Width == 4 && band.Height == 2 && band.Luma.SequenceEqual(new byte[] { 4, 5, 6, 7, 8, 9, 10, 11 }),
+            "a gray of 4 by 4 over a box of 2 by 1 must keep its middle two rows");
+
+        PlacementGray same = StringStage.CoverGrayOf(wide, 2, 1);
+        Expect(failures, same.Width == 4 && same.Height == 2 && same.Luma.SequenceEqual(wide.Luma),
+            "a gray of the box's proportions must keep all its pixels");
+    }
+
+    // The request of an anchored run is placed in the box of its support, on its outline, with the gray it is given.
+    private static void CheckAnchoredRequestBox(List<string> failures)
+    {
+        var frame = new FrameInfo(5, "Rectangle", false, 40, 20, new double[] { -20, -10, 20, -10, 20, 10, -20, 10 }, "#4A90D9", "{}");
+        var rules = new AnchoredRules(ComputeNailsParams.Default with { Placement = JobsEntry.PlacementEdge }, 2, 1.5);
+        var gray = new PlacementGray(new byte[4], 2, 2);
+        PlacementRequest request = StringStage.AnchoredRequestOf(rules, frame, 7, null, gray);
+        Expect(failures, Near(request.WidthMm, 40) && Near(request.HeightMm, 20),
+            "an anchored run must be placed in the box of its support");
+        Expect(failures, request.Outline.SequenceEqual(frame.Outline) && ReferenceEquals(request.Gray, gray),
+            "an anchored run must use the outline of its support and the gray it is given");
     }
 
     // The Show strings box sits under the stage. It starts checked and disabled, as no path is computed when the editor opens.
