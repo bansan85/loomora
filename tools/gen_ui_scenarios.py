@@ -2267,6 +2267,9 @@ ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unus
                      "string-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("string-engine-gpu-unusable", "string-engine-auto-cpu")
+# The engine scenarios that run on the software adapter (WARP), which the test runner installs (UiTest/GpuReportSeam.cs),
+# so that they run on a machine without a graphics card.
+SOFTWARE_GPU_SCENARIOS = ("string-engine-gpu-usable", "string-engine-forced-gpu-refused")
 # The scenarios that need a build with the GPU engine: the runner skips them, with the reason, on a build without it.
 GPU_ENGINE_SCENARIOS = ("string-engine-gpu-usable",)
 def string_open_steps(path, name):
@@ -2387,8 +2390,9 @@ def string_engine_forced_gpu_refused():
                    "contracts/ui-compute-path-engine.md, Failure at Start, on the Parameters sub-tab of spec 014): the refusal "
                    "shows under the engine control, Start stays enabled, and CPU runs.")
     assumptions = [
-        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
-        "limit, data-model.md) and not the capability.",
+        "the scenario key gpu_report is software, as in string-engine-gpu-usable.json: the GPU is usable on any machine (WARP), "
+        "a hosted runner without a graphics card included, so the refusal is the fit of the project (single buffer limit, "
+        "data-model.md) and not the capability.",
         "the key double_env sets LOOMORA_TEST_GPU_MEMORY_BYTES to 9500000000 on the test-double build: a GPU request is "
         "checked and created with that memory (PathComputationSession.AvailableFor), so the job takes the standard level "
         "whatever the host has. The standard level of this project needs 9,150,254,848 bytes (Job::estimate_bytes), so "
@@ -2877,7 +2881,7 @@ def gen_string():
     out = {}
     for name, description, assumptions, files, steps in STRING_SCENARIOS:
         gpu_report = ("unusable" if name in UNUSABLE_GPU_SCENARIOS
-                      else "software" if name in GPU_ENGINE_SCENARIOS else None)
+                      else "software" if name in SOFTWARE_GPU_SCENARIOS else None)
         requires = "gpu-engine" if name in GPU_ENGINE_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
                                                           ENGINE_DOUBLE_ENV.get(name), requires))
