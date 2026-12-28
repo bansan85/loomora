@@ -1,8 +1,8 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
-// the order of the rail, the rail beside the stage, the one stage of the sub-tabs and the parts of a row of the list. The order
-// and stage checks build a page without a window, the others need no UI.
+// the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list and the image
+// shown under a path. The order, stage and image checks build a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -53,6 +53,23 @@ internal static class StringPageSelfTest
         CheckStageEditableOnTabs(failures);
         CheckOneStage(failures);
         CheckShowStringsBox(failures);
+        CheckImageShownWithPath(failures);
+    }
+
+    // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
+    private static void CheckImageShownWithPath(List<string> failures)
+    {
+        var page = new StringPage();
+        if (page.FindName("Stage") is not JobStage stage
+            || stage.FindName("ImageBorder") is not Microsoft.UI.Xaml.Controls.Border image)
+        {
+            failures.Add("string page, the stage and its image border must exist");
+            return;
+        }
+        var strings = new List<(double Ax, double Ay, double Bx, double By)> { (0, 0, 10, 10) };
+        stage.SetPath(new PathView(strings, null, null, 0, 1, null));
+        Expect(failures, image.Visibility == Microsoft.UI.Xaml.Visibility.Visible,
+            "the image must stay visible when a path is drawn on the stage");
     }
 
     // The Show strings box sits under the stage. It starts checked and disabled, as no path is computed when the editor opens.

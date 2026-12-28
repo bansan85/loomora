@@ -907,8 +907,6 @@ public sealed partial class JobStage : UserControl
         TargetImage.Height = height * view;
         Canvas.SetLeft(TargetImage, cx + left * view);
         Canvas.SetTop(TargetImage, cy + top * view);
-        // The result of the Compute path (ResultShown) is the support fill with the strings over it: the image is not drawn there.
-        ImageBorder.Visibility = ResultShown ? Visibility.Collapsed : Visibility.Visible;
         // The outline of the image (LayoutMode): its handles scale it, and it is hidden while its size is not known.
         if (OutlineBounds() is { } outline)
         {
