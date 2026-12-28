@@ -1,7 +1,8 @@
-// The stage of the Data sub-tab (JobStage in LayoutMode): the support outline filled with its colour, the nails of the chosen
-// fixed nail set, and the image with its placement. No anchored nail is drawn before a run. The stage keeps the rulers, the zoom,
-// the pan and the image handles of the Nails stage. A drag or a key of the image changes the placement, which is saved with the
-// String. The nails do not move on their own: the fixed nails stay with their support (ADR 0046, point 4).
+// The stage of the String editor (JobStage in LayoutMode), shared by the three sub-tabs: the support outline filled with its
+// colour, the nails of the chosen fixed nail set, and the image with its placement. The path of the job is drawn over them.
+// No anchored nail is drawn before a run. The stage keeps the rulers, the zoom, the pan and the image handles of the Nails stage.
+// A drag or a key of the image changes the placement, which is saved with the String. The nails do not move on their own: the
+// fixed nails stay with their support (ADR 0046, point 4).
 using System;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
@@ -27,11 +28,13 @@ public sealed partial class StringPage
 
     private void Stage_GeometryChanged(object? sender, EventArgs e) => PlacementChanged();
 
-    // Draws the support and its fixed nail set, then the image with the placement of the String. A call overtaken by a later
-    // one is dropped, so the stage shows the last choice only.
+    // Draws the stage: the support and its fixed nail set, the image with the placement of the String, then the path of the job
+    // (RefreshPreviewAsync). The stage is read-only on Run (StageEditable). A call overtaken by a later one is dropped, so the
+    // stage shows the last choice only.
     private async Task ShowStageAsync()
     {
         int ticket = ++_stageTicket;
+        Stage.ReadOnly = !StageEditable(_tab);
         FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
         LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
         Stage.SetSupportColour(frame?.Background);
@@ -40,7 +43,9 @@ public sealed partial class StringPage
             return;
         _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement,
                                                    () => ticket == _stageTicket);
-        if (ticket == _stageTicket)
-            ShowPlacement();
+        if (ticket != _stageTicket)
+            return;
+        ShowPlacement();
+        await RefreshPreviewAsync();
     }
 }

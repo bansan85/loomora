@@ -1,7 +1,8 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
-// the order of the rail and the parts of a row of the list. The order check builds a page without a window, the others need no UI.
+// the order of the rail, the rail beside the stage, the one stage of the sub-tabs and the parts of a row of the list. The order
+// and stage checks build a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -48,6 +49,38 @@ internal static class StringPageSelfTest
         CheckTypedLimitsKept(failures);
         CheckAnchoredBlockAfterImage(failures);
         CheckStringRows(failures);
+        CheckRailBesideStage(failures);
+        CheckStageEditableOnTabs(failures);
+        CheckOneStage(failures);
+    }
+
+    // The rail stands beside the stage from a page of 960 px, and goes under it on a narrower page, as the Supports editor does.
+    // The rail is 340 px wide.
+    private static void CheckRailBesideStage(List<string> failures)
+    {
+        Expect(failures, StringPage.RailWidth == 340, "the rail of the String editor must be 340 px wide");
+        Expect(failures, StringPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
+        Expect(failures, !StringPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
+        Expect(failures, StringPage.RailBesideStageAt(ShellWindow.DefaultWidth - ShellWindow.NavPaneOpenWidth),
+            "the default window must leave a page of 960 px beside the open navigation pane");
+    }
+
+    // The one stage is editable on Data and Parameters, and read-only on Run, where the path is only looked at.
+    private static void CheckStageEditableOnTabs(List<string> failures)
+    {
+        Expect(failures, StringPage.StageEditable(StringPage.Tab.Data), "the stage must be editable on the Data sub-tab");
+        Expect(failures, StringPage.StageEditable(StringPage.Tab.Parameters), "the stage must be editable on the Parameters sub-tab");
+        Expect(failures, !StringPage.StageEditable(StringPage.Tab.Run), "the stage must be read-only on the Run sub-tab");
+    }
+
+    // One stage serves the three sub-tabs: the stage of the Run sub-tab and its preview box are gone.
+    private static void CheckOneStage(List<string> failures)
+    {
+        var page = new StringPage();
+        Expect(failures, page.FindName("PathStage") == null && page.FindName("SinglePreview") == null,
+            "the String editor must have one stage: no path stage and no preview box on the Run sub-tab");
+        Expect(failures, page.FindName("Stage") is JobStage { StageId: "string.stage" },
+            "the one stage of the String editor must keep the id string.stage");
     }
 
     // A row of the String list finds its support and its image in the lists of the project. A String whose support or image is
@@ -99,7 +132,7 @@ internal static class StringPageSelfTest
     private static void CheckAnchoredBlockAfterImage(List<string> failures)
     {
         var page = new StringPage();
-        if (page.FindName("Rail") is not Microsoft.UI.Xaml.Controls.StackPanel rail
+        if (page.FindName("DataPanel") is not Microsoft.UI.Xaml.Controls.StackPanel rail
             || page.FindName("ImageBox") is not Microsoft.UI.Xaml.Controls.ComboBox image
             || page.FindName("ResetPlacementButton") is not Microsoft.UI.Xaml.Controls.Button reset
             || page.FindName("AnchoredSetTitle") is not Microsoft.UI.Xaml.Controls.TextBlock title

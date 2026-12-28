@@ -53,8 +53,8 @@
     </Page.Resources>
 
     <!-- The String tab (spec 014, contracts/ui.md section 4). Two views: the list of the Strings, and the editor of one String with
-         three sub-tabs, Data, Parameters and Run. Data holds the stage and its rail: wide, they sit side by side; narrow, the rail goes
-         under the stage. Parameters and Run take the page width. -->
+         three sub-tabs, Data, Parameters and Run. The editor holds one stage and, beside it, the rail of the chosen sub-tab. Wide,
+         they sit side by side. Narrow, the rail goes under the stage. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -107,15 +107,35 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- The editor. Its header (the three sub-tabs) is at the top. Below it, the panel of the chosen sub-tab. The title of the
-                 page returns to the list. -->
-            <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,0,24,24" RowSpacing="12">
+            <!-- The editor, as the Supports editor lays its workbench out: the stage of the String on the left, and beside it the
+                 sub-tabs over the rail they show. The same stage and the same rail serve the three sub-tabs. Narrow, the rail goes
+                 under the stage (ApplyLayout). Each part has its own row and column, so nothing overlaps. -->
+            <Grid x:Name="WizardPanel" Visibility="Collapsed" Padding="24,0,24,24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="RailColumn" Width="340" />
+                </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Grid.Row="0" Spacing="12">
-                    <SelectorBar x:Name="TabBar" SelectionChanged="TabBar_SelectionChanged"
+
+                <!-- The stage of the String, shared by the three sub-tabs: 560 px high. -->
+                <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="560" />
+                    </Grid.RowDefinitions>
+                    <local:JobStage x:Name="Stage" />
+                </Grid>
+
+                <!-- The sub-tabs, above the rail of the chosen sub-tab. -->
+                <Grid x:Name="RailHost" Grid.Row="1" Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <SelectorBar x:Name="TabBar" Grid.Row="0" HorizontalAlignment="Left"
+                                 SelectionChanged="TabBar_SelectionChanged"
                                  AutomationProperties.Name="String tabs"
                                  AutomationProperties.AutomationId="string.subtabs">
                         <SelectorBarItem x:Name="TabData" Text="Data" Tag="0"
@@ -128,22 +148,13 @@
                                          AutomationProperties.Name="Run"
                                          AutomationProperties.AutomationId="string.tab-run" />
                     </SelectorBar>
-                </StackPanel>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <Grid>
-                        <!-- Data: the name, the support, the fixed nail set, the image, the placement and the spools, with the stage. -->
-                        <Grid x:Name="DataPanel" ColumnSpacing="24" RowSpacing="24" Visibility="Collapsed">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition x:Name="RailColumn" Width="340" />
-                            </Grid.ColumnDefinitions>
-                            <Grid x:Name="StageHost" Grid.Column="0" VerticalAlignment="Top" Height="560">
-                                <local:JobStage x:Name="Stage" />
-                            </Grid>
-                            <ScrollViewer x:Name="RailScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel x:Name="Rail" Spacing="16" Margin="0,0,12,0">
+                    <!-- The rail of the chosen sub-tab: one panel per sub-tab, one of them shown. -->
+                    <ScrollViewer x:Name="RailScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <Grid x:Name="RailPanels">
+                        <!-- Data: the name, the support, the fixed nail set, the image, the placement and the spools. -->
+                        <StackPanel x:Name="DataPanel" Spacing="16" Margin="0,0,12,0" Visibility="Collapsed">
                                     <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the String"
                                              TextChanged="NameBox_TextChanged"
                                              AutomationProperties.Name="Name of the String"
@@ -209,12 +220,10 @@
                                                    AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool chosen."
                                                    AutomationProperties.AutomationId="string.opacity-number" />
                                     </Border>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Grid>
+                        </StackPanel>
 
                         <!-- Parameters: the compute parameters of the String (the Compute path page's panel). -->
-                <StackPanel x:Name="ParamsPanel" Spacing="20" Visibility="Collapsed">
+                <StackPanel x:Name="ParamsPanel" Spacing="20" Margin="0,0,12,0" Visibility="Collapsed">
                     <!-- A vector run: the fill is the motif of the anchored nail set, so no fill control is shown. -->
                     <TextBlock x:Name="VectorFillText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                AutomationProperties.AutomationId="string.vector-fill-text" />
@@ -402,8 +411,8 @@
                     </Expander>
                 </StackPanel>
 
-                        <!-- Run: the result name, the job, Start, Stop and Save computation, the progress and the preview. -->
-                        <StackPanel x:Name="RunPanel" Spacing="20" Visibility="Collapsed">
+                        <!-- Run: the result name, the job, Start, Stop and Save computation, the progress and the layer. The path is drawn on the stage. -->
+                        <StackPanel x:Name="RunPanel" Spacing="20" Margin="0,0,12,0" Visibility="Collapsed">
                             <StackPanel Spacing="16">
                         <TextBlock Text="The job" Style="{ThemeResource SubtitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level2" />
@@ -466,16 +475,7 @@
                             AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines."
                             AutomationProperties.AutomationId="string.layer-slider" />
 
-                <!-- One preview, or the two orders side by side when they are compared (the comparison panels are still placeholders).
-                         The single preview is the stage of the Data sub-tab, read-only: the support, the fixed nail set, the rulers and the
-                         image of the String, and the path once computed. -->
-                    <Border x:Name="SinglePreview" Style="{StaticResource Card}" AutomationProperties.Name="Preview">
-                        <local:JobStage x:Name="PathStage" Width="560" Height="560" HorizontalAlignment="Left"
-                                        ViewIdPrefix="string"
-                                        AutomationProperties.Name="Preview of the String and the path"
-                                        AutomationProperties.AutomationId="string.path-stage" />
-                    </Border>
-
+                    <!-- The two orders, side by side when they are compared (placeholders). The path of the String is on the stage. -->
                     <Grid x:Name="ComparePreviews" ColumnSpacing="12" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -519,8 +519,9 @@
                                    AutomationProperties.AutomationId="string.residual-text" />
                     </StackPanel>
                         </StackPanel>
-                    </Grid>
-                </ScrollViewer>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
