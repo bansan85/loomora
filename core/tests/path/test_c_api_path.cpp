@@ -1165,7 +1165,12 @@ TEST_CASE("vector request: the solid-shapes type is read from the image of the S
     }
     SECTION("a solid-shapes image is read as solid: its String needs an anchored set") {
         compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
-        REQUIRE(store_compute(editor, compute) == 0);
+        // loomora_jobs_validate refuses this String (string.solid_needs_anchored), so the text is
+        // stored as it is: the path job reads a file that holds it.
+        CHECK(store_compute(editor, compute) == LOOMORA_ERR_INVALID_ITEM);
+        REQUIRE(loomora_editor_set_compute(editor,
+                                           reinterpret_cast<const uint8_t *>(compute.data()),
+                                           compute.size()) == 0);
         loomora_project *project = nullptr;
         REQUIRE(save_and_open(editor, dir.file("solid.loomora"), &project));
         loomora_editor_close(editor);

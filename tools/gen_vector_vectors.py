@@ -17,7 +17,9 @@ Rules, written apart from the C++ backend (spec 010 FR-002, FR-003, FR-005, FR-0
 R-07, R-08, R-10, D5):
   - Admissible string: two different nails, a centre distance of at least the layout minimum distance, a segment
     that lies inside the shape or on its outline (1 um tolerance), and no other nail within the nail radius plus
-    half the string diameter plus 1 um of the segment (spec 006 FR-002, D6). Exact integer and Fraction arithmetic.
+    half the string diameter plus 1 um of at least one of the segments the string can follow: the tangents of the
+    end nails, one per pair of winding directions (spec 006 FR-002, D4 and D6). Their ends are rounded to um, and the
+    other tests use exact integer and Fraction arithmetic.
   - Corner nails: the sharp corners of the outlines, traced from the 100 pixel gray raster of the test scene
     (threshold 128, the pixel walk of the vector run, the turn test with an arm of 4 pixels and 30 degrees). A
     corner is a nail unless it is strictly nearer than the minimum distance to a motif nail or to an earlier kept
@@ -212,10 +214,35 @@ def segment_in_shape(a, b, image):
     return True
 
 
+def tangent_segments(a, b):
+    """The segments a string from nail a to nail b can follow (spec 006 D4 and D6).
+
+    Both circles have the radius of the nail plus half the string diameter. Each pair of winding directions gives
+    one tangent: equal directions an external one, opposite directions an internal one, which needs the circles apart.
+    """
+    radius = NAIL_DIAMETER_UM // 2 + STRING_DIAMETER_UM // 2
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    distance = math.sqrt(dx * dx + dy * dy)
+    ux, uy = dx / distance, dy / distance
+    for first, second in itertools.product((1, -1), repeat=2):
+        sign = 1 if first == second else -1
+        offset = 0 if first == second else 2 * radius
+        length2 = distance * distance - offset * offset
+        if length2 <= 0:
+            continue
+        k = offset / distance
+        h = first * math.sqrt(length2) / distance
+        mx, my = k * ux - h * uy, k * uy + h * ux
+        yield ((a[0] + round_um(radius * mx), a[1] + round_um(radius * my)),
+               (b[0] + round_um(sign * radius * mx), b[1] + round_um(sign * radius * my)))
+
+
 def blocked(a, b, nails):
-    """True when another nail lies within the widened string ab (spec 006 FR-002, D6)."""
+    """True when another nail lies within the widening of every segment of the string ab (spec 006 FR-002, D6)."""
     limit = (NAIL_DIAMETER_UM // 2 + STRING_DIAMETER_UM // 2 + MARGIN_UM) ** 2
-    return any(dist2_point_segment(p, a, b) < limit for p in nails if p != a and p != b)
+    others = [p for p in nails if p != a and p != b]
+    return all(any(dist2_point_segment(p, start, end) < limit for p in others)
+               for start, end in tangent_segments(a, b))
 
 
 def admissible(a, b, image, nails):
@@ -818,7 +845,8 @@ def build_document():
             "strings": "unordered pairs of nail indices, each pair sorted, the list sorted",
             "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, centre distance at "
                              "least min_distance_um, segment inside the shape or on its outline (tolerance_um), "
-                             "no other nail within nail radius + string radius + blocking_margin_um of the segment. "
+                             "no other nail within nail radius + string radius + blocking_margin_um of at least one "
+                             "tangent segment of the end nails, one per pair of winding directions. "
                              "A motif nail strictly nearer than min_distance_um to the support outline (the unclipped "
                              "100 mm frame) is dropped first, with the strings that end on it",
             "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer "

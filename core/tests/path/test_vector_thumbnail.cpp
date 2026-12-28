@@ -117,7 +117,8 @@ const char *const kImageText = "{\"name\":\"Image\",\"color_mode\":\"color\",\"s
 std::string compute_text(const fx::Ids &ids) {
     const std::string layout = u_text(ids.layout);
     const std::string image = u_text(ids.image);
-    return "{\"version\":1,\"layouts\":{\"" + layout +
+    // next_anchored_id is the saved counter of the anchored set 1 that the project adds.
+    return "{\"version\":1,\"next_anchored_id\":2,\"layouts\":{\"" + layout +
            "\":{\"min_distance_mm\":2,\"nail_diameter_mm\":2}},"
            "\"images\":{\"" +
            image +

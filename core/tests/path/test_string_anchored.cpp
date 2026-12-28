@@ -1,8 +1,8 @@
 // Anchored String (spec 014, contracts/c-api.md sections 1 and 2, research R1 to R4, R11): the path
 // job places the nails of an anchored String in its prepare phase, inside the frame outline and
 // outside its exclusion zones, and the result stores them. Written test first, through the public C
-// API. The vector run of an anchored String is tested through path::Job, because the C API refuses
-// it (check_vector_run). Tagged [anchored].
+// API. The vector run of an anchored String is tested through path::Job, which gives access to its
+// vector input and its placed nails. Tagged [anchored].
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -19,8 +19,9 @@
 
 #include "../../include/loomora.h"
 #include "../format/fs_test_util.hpp"
-#include "fixtures/reference_project.hpp"
 #include "c_api_project_reader_handle.hpp"
+#include "fixtures/reference_project.hpp"
+#include "path/check.hpp"
 #include "path/job.hpp"
 #include "placement/motif.hpp"
 #include "placement/placement.hpp"
@@ -206,12 +207,15 @@ std::string motif_compute(const path_reference::Ids &ids, unsigned max_nails,
         "\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}");
 }
 
-// anchored_compute with the density fill: the Edge object becomes a blue-noise density at 20 %.
+// anchored_compute with the density fill on a photograph (a density fill is refused on solid
+// shapes): the Edge object becomes a blue-noise density at 20 %.
 std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
                             unsigned min_distance_mm) {
     const std::string text = anchored_compute(ids, max_nails, min_distance_mm);
+    const std::string photograph =
+        replace_text(text, "\"type\":\"solid_shapes\"", "\"type\":\"photograph\"");
     const std::string placed =
-        replace_text(text, "\"placement\":\"edge\"", "\"placement\":\"density\"");
+        replace_text(photograph, "\"placement\":\"edge\"", "\"placement\":\"density\"");
     return replace_text(
         placed, "\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}",
         "\"density\":{\"method\":\"blue_noise\",\"percent\":20}");
@@ -894,21 +898,44 @@ std::vector<std::uint8_t> square_rgba() {
     return px;
 }
 
-// anchored_compute with the eulerian_path pattern in place of the hatching motif of motif_compute.
-std::string eulerian_compute(const path_reference::Ids &ids, unsigned max_nails,
-                             unsigned min_distance_mm) {
-    return replace_text(motif_compute(ids, max_nails, min_distance_mm),
-                        "\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}",
-                        "\"pattern\":\"eulerian_path\"");
+// The compute text of a vector String: `base` with the mode vector and the String's fill `fill`, a
+// member text such as "\"fill_pattern\":\"hatching\"". The motif of the set is the one of
+// `base`. The line limit lets the whole pattern be drawn.
+std::string vector_compute(const std::string &base, const std::string &fill) {
+    const std::string vector = replace_text(base, "\"mode\":\"photo\"", "\"mode\":\"vector\"");
+    const std::string unlimited =
+        replace_text(vector, "\"line_count\":10,", "\"line_count\":10000,");
+    return replace_text(unlimited, "\"fill_pattern\":\"none\"", fill);
 }
 
-// Creates the vector job of the request `request` on `target`, with 1 GiB available. The C API
-// refuses a vector run on an anchored String, so the job is created by path::Job::create.
+// A vector String with the fill hatching, on the set of the hatching motif (5 mm steps).
+std::string vector_hatching_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                    unsigned min_distance_mm) {
+    return vector_compute(motif_compute(ids, max_nails, min_distance_mm),
+                          "\"fill_pattern\":\"hatching\"");
+}
+
+// A vector String with the fill eulerian_path, on a set with the eulerian_path motif.
+std::string vector_eulerian_compute(const path_reference::Ids &ids, unsigned max_nails,
+                                    unsigned min_distance_mm) {
+    const std::string motif =
+        replace_text(motif_compute(ids, max_nails, min_distance_mm),
+                     "\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}",
+                     "\"pattern\":\"eulerian_path\"");
+    return vector_compute(motif, "\"fill_pattern\":\"eulerian_path\"");
+}
+
+// Creates the job of the String 1, a vector String, on `target`, with 1 GiB available. The job is
+// created by path::Job::create, which gives access to its vector input and its placed nails. The
+// request takes the members of the String first, as the C API does.
 std::unique_ptr<loomora::path::Job> vector_job_of(const loomora_project *project,
-                                                  const std::string &request,
                                                   const std::vector<std::uint8_t> &target) {
     char msg[512];
     std::memset(msg, 0, sizeof msg);
+    const std::string string_request = "{\"string\":1}";
+    std::string request;
+    REQUIRE(loomora::path::resolve_string(*project->reader, string_request.c_str(),
+                                          string_request.size(), &request, msg, sizeof msg) == 0);
     std::unique_ptr<loomora::path::Job> job;
     REQUIRE(loomora::path::Job::create(*project->reader, request.c_str(), request.size(),
                                        &target[0], kTargetSide, kTargetSide, kAvailableBytes, &job,
@@ -935,9 +962,9 @@ TEST_CASE("test_anchored_motif_feeds_vector_run", "[anchored]") {
     fstest::ScratchDir dir("anchored-vector-motif");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored(dir.file("vector-motif.loomora"), 200, 2, &ids, &project, true));
-    const std::string request = "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"hatching\"}";
-    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, disk_rgba());
+    REQUIRE(open_anchored_with(dir.file("vector-motif.loomora"), vector_hatching_compute, 1, 200, 2,
+                               &ids, &project));
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, disk_rgba());
 
     // The vector input holds the hatching motif of the anchored set, with its 5 mm step.
     CHECK(job->vector_input().has_motif);
@@ -956,9 +983,9 @@ TEST_CASE("test_anchored_corner_nail_takes_no_part_in_hatching", "[anchored]") {
     fstest::ScratchDir dir("anchored-vector-corner");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored(dir.file("vector-corner.loomora"), 200, 2, &ids, &project, true));
-    const std::string request = "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"hatching\"}";
-    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, square_rgba());
+    REQUIRE(open_anchored_with(dir.file("vector-corner.loomora"), vector_hatching_compute, 1, 200,
+                               2, &ids, &project));
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, square_rgba());
     run_vector_job(*job);
     REQUIRE(job->placement_failure().empty());
 
@@ -997,11 +1024,9 @@ TEST_CASE("test_anchored_eulerian_places_outline_nails", "[anchored]") {
     fstest::ScratchDir dir("anchored-vector-eulerian");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored_with(dir.file("vector-eulerian.loomora"), eulerian_compute, 1, 200, 2,
-                               &ids, &project));
-    const std::string request =
-        "{\"string\":1,\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\"}";
-    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, request, disk_rgba());
+    REQUIRE(open_anchored_with(dir.file("vector-eulerian.loomora"), vector_eulerian_compute, 1, 200,
+                               2, &ids, &project));
+    std::unique_ptr<loomora::path::Job> job = vector_job_of(project, disk_rgba());
     CHECK(job->vector_input().motif.pattern == loomora::placement::MotifPattern::kEulerianPath);
     run_vector_job(*job);
     CHECK(job->placement_failure().empty());
@@ -1022,20 +1047,6 @@ TEST_CASE("test_anchored_eulerian_places_outline_nails", "[anchored]") {
 // ---- The vector fill of an anchored String is the pattern of its set (owner rule) ----
 
 namespace {
-
-// The compute text of a vector String: `base` with the mode vector and the String's fill `fill`, a member text such as
-// "\"fill_pattern\":\"hatching\"". The motif of the set is the one of `base`.
-std::string vector_compute(const std::string &base, const std::string &fill) {
-    return replace_text(replace_text(base, "\"mode\":\"photo\"", "\"mode\":\"vector\""),
-                        "\"fill_pattern\":\"none\"", fill);
-}
-
-// A vector String with the fill hatching, on the set of the hatching motif (5 mm steps).
-std::string vector_hatching_compute(const path_reference::Ids &ids, unsigned max_nails,
-                                    unsigned min_distance_mm) {
-    return vector_compute(motif_compute(ids, max_nails, min_distance_mm),
-                          "\"fill_pattern\":\"hatching\"");
-}
 
 // A vector String with the fill polygonal_patterns, on the set of the hatching motif.
 std::string vector_polygonal_compute(const path_reference::Ids &ids, unsigned max_nails,

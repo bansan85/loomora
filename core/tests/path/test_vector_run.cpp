@@ -77,7 +77,7 @@ const double kSideMm = 100.0;
 const double kSquareHalfMm = 25.0;      // the 50 mm square of the quickstart
 const double kFrameHalfMm = 50.0;       // the 100 mm frame: its outline is the support edge
 const double kEdgeSquareHalfMm = 49.0;  // 1 mm from the support edge, under the minimum distance
-const double kClearSquareHalfMm = 47.5; // 2.5 mm from the support edge, over the minimum distance
+const double kClearSquareHalfMm = 47.0; // 3 mm from the support edge, over the minimum distance
 const double kMinDistanceMm = 2.0;      // the layout minimum distance of every case (quickstart Q-1)
 const double kToleranceMm = 0.001;      // 1 um (R-13)
 const std::uint32_t kContourNails = 40; // the outline nails of a contour layout (spec US1, scenario 1)
@@ -475,7 +475,9 @@ std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photo
     if (max_nails != 0)
         limits += ",\"max_nails\":" + u_text(max_nails);
     const std::string type = photograph ? "photograph" : "solid_shapes";
-    return "{\"version\":1,\"layouts\":{\"" + layout + "\":{" + limits +
+    // The saved counter of the anchored set 1 that build_project adds to a solid shape image.
+    const std::string next_set = photograph ? "" : "\"next_anchored_id\":2,";
+    return "{\"version\":1," + next_set + "\"layouts\":{\"" + layout + "\":{" + limits +
            "}},"
            "\"images\":{\"" +
            image +
@@ -1382,23 +1384,31 @@ TEST_CASE("test_contour_run_returns_added_nails", "[path]") {
 }
 
 // The owner rule of every placement: a contour-run candidate closer than the minimum distance to
-// the support edge is not kept. The candidates lie on the outline of the shape, 1 mm from the
-// support edge, so none is added.
+// the support edge is not kept. The right side of the shape lies 1 mm from the support edge, so no
+// nail is added on it. The other sides are clear, so the run still draws strings.
 TEST_CASE("test_contour_run_refuses_candidate_on_support_edge", "[path]") {
     fstest::ScratchDir dir("vector-run-support-edge");
-    const Scene scene = square_scene(kEdgeSquareHalfMm);
+    const Scene scene = solid_scene(
+        "near-edge", std::vector<Ring>(1, box_ring(-kClearSquareHalfMm, -kClearSquareHalfMm,
+                                                   kEdgeSquareHalfMm, kClearSquareHalfMm)));
     Setup setup(scene);
     setup.contour = ring_nails(square_ring(kSquareHalfMm), kContourNails, 0.0);
     std::unique_ptr<Project> project = make_project(setup, dir.file("support-edge.loomora"));
     std::unique_ptr<Run> run =
         run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     const Outcome &o = run->outcome;
-    CHECK(o.added.empty());
+    REQUIRE(!o.added.empty());
+    for (std::size_t k = 0; k < o.added.size(); ++k) {
+        const loomora_point p = o.nails[o.added[k]];
+        INFO("added nail " << o.added[k]);
+        const double edge_mm = kFrameHalfMm - std::max(std::fabs(p.x), std::fabs(p.y));
+        CHECK(edge_mm >= kMinDistanceMm - kToleranceMm);
+    }
     CHECK(o.left_out > 0);
     check_outcome(o, scene.rings);
 }
 
-// A candidate at least the minimum distance from the support edge is kept. The shape lies 2.5 mm
+// A candidate at least the minimum distance from the support edge is kept. The shape lies 3 mm
 // from the edge, so its candidates are kept.
 TEST_CASE("test_contour_run_keeps_candidate_clear_of_support_edge", "[path]") {
     fstest::ScratchDir dir("vector-run-clear-edge");

@@ -153,6 +153,8 @@ int bench_vector(const std::string &path) {
     std::string compute = fx::compute_json(ids);
     const std::string photograph = "\"type\":\"photograph\"";
     compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
+    // The saved counter of the set added above.
+    compute.insert(1, "\"next_anchored_id\":2,");
     if (fx::set_compute_text(editor, compute) != 0 || fx::save_project(editor, path.c_str()) != 0) {
         std::fprintf(stderr, "bench_path vector: the project could not be written to %s\n", path.c_str());
         loomora_editor_close(editor);
