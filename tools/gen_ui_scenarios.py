@@ -4057,7 +4057,9 @@ PAGE_SCENARIOS = (
             {"set": "spools.name-box", "value": "Spool 2 renamed"},
             {"set": "spools.length-number", "value": 250},
             {"invoke": "spools.save-spool-button"},
-            {"expect_absent": "spools.name-box", "timeout_ms": 30000},
+            # the save ends after the click: expect_absent does not wait for a control to go, so wait for the list first
+            {"expect": "spools.add-spool-button", "timeout_ms": 30000},
+            {"expect_absent": "spools.name-box", "timeout_ms": 1000},
             {"go": "shell.nav-supports"},
             {
                 "expect_list": "supports.support-list",
