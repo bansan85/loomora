@@ -617,7 +617,7 @@ internal static class SupportsPageSelfTest
 
     // The fields of a set stand in two blocks of the Fixed nails rail. Layout holds the shape, the fill, the placement and Combine
     // with outline. Size and position holds the grid spacing, the shape panel (with the diameter and the other shape sizes) and X
-    // and Y. The page is built without a window, so the check reads the XAML tree through the parents of the fields.
+    // and Y. The page is built without a window, so the check reads the XAML tree from each block down (XamlChecks.Holds).
     private static void CheckFixedBlocks(List<string> failures)
     {
         var page = new SupportsPage();
@@ -628,9 +628,9 @@ internal static class SupportsPageSelfTest
             return;
         }
         foreach (string name in new[] { "FixedAreaBox", "FixedFillBox", "FixedPlacementBox", "FixedOutlineBox" })
-            Expect(failures, InPanel(page.FindName(name), layoutRows), name + " must be in the Layout block");
+            Expect(failures, XamlChecks.Holds(layoutRows, page.FindName(name)), name + " must be in the Layout block");
         foreach (string name in new[] { "FixedGridSpacingBox", "FixedAreaShape", "FixedOffsetXBox", "FixedOffsetYBox" })
-            Expect(failures, InPanel(page.FindName(name), sizeRows), name + " must be in the Size and position block");
+            Expect(failures, XamlChecks.Holds(sizeRows, page.FindName(name)), name + " must be in the Size and position block");
         Expect(failures, page.FindName("FixedAreaShape") is ShapeConfigPanel shape
                          && FindById(shape, "supports.fixed-area-diameter-number") != null,
             "the Diameter field must be in the shape panel of the Size and position block");
@@ -674,17 +674,6 @@ internal static class SupportsPageSelfTest
         nails.IsChecked = false;
         Expect(failures, page.DraftOf(support) == shown,
             "the view options must not change the draft of the fixed nail set, so they are not stored");
-    }
-
-    // True when the parents of the element, through FrameworkElement.Parent, reach the panel.
-    private static bool InPanel(object? element, DependencyObject panel)
-    {
-        for (DependencyObject? node = element as DependencyObject; node != null; node = (node as FrameworkElement)?.Parent)
-        {
-            if (node == panel)
-                return true;
-        }
-        return false;
     }
 
     // The element of the visual tree under the root that has the automation id, or null.
