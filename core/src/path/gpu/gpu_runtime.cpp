@@ -72,6 +72,10 @@ ClockSeam system_clock() {
     return seam;
 }
 
+bool is_software_adapter(bool flagged_software, std::uint32_t vendor_id, std::uint32_t device_id) {
+    return flagged_software || (vendor_id == 0x1414 && device_id == 0x8c);
+}
+
 #if LOOMORA_HAS_GPU_ENGINE
 
 namespace {
@@ -581,7 +585,8 @@ bool describe_adapter(IDXGIAdapter1 *adapter, AdapterInfo *info) {
     }
     info->adapter = adapter;
     info->name = utf8_of(desc.Description);
-    info->software = (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0;
+    info->software = is_software_adapter((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0,
+                                         desc.VendorId, desc.DeviceId);
     info->dedicated_bytes = static_cast<std::uint64_t>(desc.DedicatedVideoMemory);
     return true;
 }

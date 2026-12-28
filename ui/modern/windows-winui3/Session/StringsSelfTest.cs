@@ -52,6 +52,10 @@ internal static class StringsSelfTest
         Expect(failures, request["result_name"]?.GetValue<string>() == "Bird", "the request must carry the result name of the String");
         foreach (string member in new[] { "composition", "frame", "layout", "anchored", "image" })
             Expect(failures, !request.ContainsKey(member), "the request must not carry " + member);
+        Expect(failures, !request.ContainsKey("gpu_adapter"), "the request must leave the GPU adapter to the core");
+        JsonNode? software = JsonNode.Parse(JobsEntry.RequestText(null, SampleString(3, 5), "software"));
+        Expect(failures, software?["gpu_adapter"]?.GetValue<string>() == "software",
+            "the request must name the GPU adapter it is given");
     }
 
     // A String written into compute.json reads back as it was written, with a layout, with an anchored set and with neither,

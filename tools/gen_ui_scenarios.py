@@ -1661,7 +1661,8 @@ def check_warned_spools(data):
 # ---- scenario text -------------------------------------------------------------------------------
 def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None, requires=None,
                    timeout_s=None):
-    """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
+    """The scenario text. gpu_report "unusable" or "software" adds the key that makes the UI test runner install that GPU
+    report (UiTest/GpuReportSeam.cs).
     double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them.
     requires (a requirement name, "gpu-engine") adds the key that the runner checks against the build (run_ui_tests.py).
     timeout_s (seconds) adds the key that gives the scenario its own timeout instead of the runner's default.
@@ -2285,8 +2286,11 @@ def string_engine_gpu_usable():
                    "chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU "
                    "and the time.")
     assumptions = [
-        "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
-        "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the scenario key gpu_report is software: the test runner installs a usable report of the software adapter (WARP, "
+        "Microsoft Basic Render Driver) and the run names it, so the GPU engine runs on any machine, a hosted runner "
+        "without a graphics card included (spec 009, research D9 and D12). The hardware adapter is the subject of the "
+        "hardware tests of the core.",
+        "the run asks for 50 lines (string.lines-number): WARP draws a few lines per second on a small machine.",
         "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to "
         "this tool: each expect checks the fixed part of the text with contains.",
         "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
@@ -2306,6 +2310,7 @@ def string_engine_gpu_usable():
         {"set": "string.engine-combo", "value": "GPU"},
         {"expect": "string.engine-combo", "value": "GPU"},
         {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"set": "string.lines-number", "value": 50},
         {"go": "string.tab-run"},
         {"expect_enabled": "string.start-button"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
@@ -2871,7 +2876,8 @@ def gen_string():
     """The String scenarios (spec 014) and the engine scenarios of spec 009 on the String tab, as {file name: (file count, text)}."""
     out = {}
     for name, description, assumptions, files, steps in STRING_SCENARIOS:
-        gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        gpu_report = ("unusable" if name in UNUSABLE_GPU_SCENARIOS
+                      else "software" if name in GPU_ENGINE_SCENARIOS else None)
         requires = "gpu-engine" if name in GPU_ENGINE_SCENARIOS else None
         out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
                                                           ENGINE_DOUBLE_ENV.get(name), requires))

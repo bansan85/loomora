@@ -1,9 +1,11 @@
 {
   "name": "string-engine-gpu-usable",
   "description": "String tab engine control with a usable GPU (spec 009, US2, on the Parameters sub-tab of spec 014): Auto chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU and the time.",
+  "gpu_report": "software",
   "requires": "gpu-engine",
   "assumptions": [
-    "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+    "the scenario key gpu_report is software: the test runner installs a usable report of the software adapter (WARP, Microsoft Basic Render Driver) and the run names it, so the GPU engine runs on any machine, a hosted runner without a graphics card included (spec 009, research D9 and D12). The hardware adapter is the subject of the hardware tests of the core.",
+    "the run asks for 50 lines (string.lines-number): WARP draws a few lines per second on a small machine.",
     "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to this tool: each expect checks the fixed part of the text with contains.",
     "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s timeout covers the shader compile (0.1 to 1 s).",
     "the String PATH_STRING of the fixture path-reference.loomora is selected on the String list, then its Parameters sub-tab opens the Quality and engine section (string.quality-and-engine-section, collapsed by default), which holds the engine control (string.engine-combo) and its line (string.engine-text). Start is on the Run sub-tab.",
@@ -28,6 +30,7 @@
     {"set": "string.engine-combo", "value": "GPU"},
     {"expect": "string.engine-combo", "value": "GPU"},
     {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+    {"set": "string.lines-number", "value": 50},
     {"go": "string.tab-run"},
     {"expect_enabled": "string.start-button"},
     {"invoke": "string.start-button", "timeout_ms": 10000},

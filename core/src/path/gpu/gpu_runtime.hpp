@@ -56,6 +56,11 @@ struct AdapterInfo {
     std::uint64_t dedicated_bytes;
 };
 
+// True when the adapter is rendered by the CPU (WARP): DXGI flags it as software, or it has the
+// vendor and device ids of the Microsoft Basic Render Driver. On a machine with no display driver,
+// the primary adapter has these ids and no flag.
+bool is_software_adapter(bool flagged_software, std::uint32_t vendor_id, std::uint32_t device_id);
+
 // Adapter at index of the factory, in the order of research D9: high performance first. Returns
 // false when index is past the last adapter or its description cannot be read, and then writes
 // nothing to info. On success the caller owns info->adapter.
