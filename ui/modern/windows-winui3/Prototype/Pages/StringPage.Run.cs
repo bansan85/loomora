@@ -122,17 +122,15 @@ public sealed partial class StringPage
         if (PathStage == null)
             return;
         PathStage.SetStringLines((int)Math.Round(e.NewValue));
-        UpdateLayer();
     }
 
-    // The slider runs over the lines of the path shown (FollowPathLayer); without a path, over the lines of the job.
+    // Sets the range of the layer slider: the lines of the path shown (FollowPathLayer); without a path, the lines of the job.
     private void UpdateLayer()
     {
-        if (LinesBox == null || LayerSlider == null || LayerText == null)
+        if (LinesBox == null || LayerSlider == null)
             return;
         double total = _pathLines > 0 ? _pathLines : (double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value)));
         LayerSlider.Maximum = total;
-        LayerText.Text = "Layer " + Math.Round(LayerSlider.Value) + " of " + total + ", nothing is computed.";
     }
 
     private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
@@ -180,8 +178,13 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason and
-    // the resolution, and the progress bar.
+    // The run uses a lower resolution than the one chosen when its level is above the chosen one: the memory limit lowers it.
+    // The chosen index is clamped to the resolutions, as the resolution box is read.
+    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
+        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
+
+    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason, the notice
+    // of a lower resolution, and the progress bar.
     private void UpdateProgress()
     {
         if (ProgressPhaseText == null || LinesBox == null)
@@ -212,10 +215,9 @@ public sealed partial class StringPage
         ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
         ProgressReasonText.Text = job.Error ?? StopText(job);
 
-        int requested = Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1);
-        ProgressLevelText.Text = job.Level > requested
+        ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
             ? "Lower resolution used: memory is limited"
-            : "Resolution: " + Resolutions[Math.Clamp((int)job.Level, 0, Resolutions.Length - 1)].Replace('_', ' ');
+            : string.Empty;
 
         double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
         ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
@@ -365,13 +367,13 @@ public sealed partial class StringPage
         UpdateJob();
     }
 
-    // The summary of the String, why Start computation is disabled (the reason is shown under the button), the state of Save
-    // computation, the source image, and the anchored count. Each change of the editor ends here.
+    // The summary of the String, why Start computation is disabled (its help text, and the text under it), the state of Save
+    // computation, and the anchored count. Each change of the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
         StartButton.IsEnabled = _editing && reason == null;
-        ReadyText.Text = reason ?? string.Empty;
+        ReadyText.Text = ReadyTextOf(reason);
         AutomationProperties.SetHelpText(StartButton, reason ?? "Starts the computation of the path with the chosen inputs.");
         string? saveReason = SaveRefusal(PathComputationSession.Shared);
         SaveResultButton.IsEnabled = _editing && saveReason == null;
@@ -379,7 +381,6 @@ public sealed partial class StringPage
         string? support = _supports.Find(item => item.Id == _supportId)?.Name;
         string image = _images.FirstOrDefault(item => item.Id == _imageId)?.Name ?? "no image";
         JobText.Text = "String " + NameBox.Text + " on " + (support ?? "no support") + ", image " + image + ".";
-        SourceText.Text = "Image: " + image;
         UpdateStringDiameter();
         UpdateEngine();
         UpdateAnchoredCount();
@@ -400,6 +401,12 @@ public sealed partial class StringPage
         AnchoredCountBox.Text = AnchoredCountText(placed, rules.Fill.Count);
     }
 
+    // The refusal of a run in progress. Start computation gives it as its help text, and ReadyTextOf keeps it out of the text.
+    internal const string RunningRefusal = "A computation is already running";
+
+    // The text under Start computation: the refusal, empty for a run in progress (the help text of the button gives that reason).
+    internal static string ReadyTextOf(string? refusal) => refusal == RunningRefusal ? string.Empty : refusal ?? string.Empty;
+
     // Why a run cannot start: the project, the read-only state, a run in progress, then the String's own reason (StartRefusalOf).
     // An engine refusal is shown under the engine control instead, and Start stays enabled.
     private string? StartRefusal()
@@ -409,7 +416,7 @@ public sealed partial class StringPage
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
         if (PathComputationSession.Shared.IsRunning)
-            return "A computation is already running";
+            return RunningRefusal;
         return StartRefusalOf(CurrentStartState());
     }
 

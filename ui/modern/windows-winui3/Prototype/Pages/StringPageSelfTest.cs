@@ -26,6 +26,8 @@ internal static class StringPageSelfTest
         CheckTabs(failures);
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
+        CheckReadyTextOfRun(failures);
+        CheckLowerResolutionUsed(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
         CheckNoNailsKeepsOtherSet(failures);
@@ -154,6 +156,36 @@ internal static class StringPageSelfTest
             "a String with refused parameters must give the refusal verbatim before the nail source");
         Expect(failures, StringPage.StartRefusalOf(complete with { NailSourceRefusal = AnchoredNeededReason }) == AnchoredNeededReason,
             "a String with no nail source must give the reason of the nail source");
+    }
+
+    // The text under Start computation is the reason it is refused, except for a run in progress: the help text of the disabled
+    // button gives that reason.
+    private static void CheckReadyTextOfRun(List<string> failures)
+    {
+        Expect(failures, StringPage.ReadyTextOf(StringPage.RunningRefusal) == string.Empty,
+            "a run in progress must leave the text under Start computation empty");
+        Expect(failures, StringPage.ReadyTextOf(NameReason) == NameReason,
+            "a refusal other than a run in progress must show under Start computation");
+        Expect(failures, StringPage.ReadyTextOf(null) == string.Empty,
+            "a String with no refusal must leave the text under Start computation empty");
+    }
+
+    // The notice of a lower resolution shows when the run uses a higher level than the one chosen: level 0 is the standard
+    // resolution, and each higher level is lower. A chosen index outside the list counts as the nearest entry.
+    private static void CheckLowerResolutionUsed(List<string> failures)
+    {
+        Expect(failures, !StringPage.LowerResolutionUsed(0, 0),
+            "a run at the standard resolution with the standard choice must give no notice");
+        Expect(failures, StringPage.LowerResolutionUsed(2, 0),
+            "a run at the low memory level with the standard choice must give the notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(1, 1),
+            "a run at the chosen level must give no notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(0, 2),
+            "a run at a higher resolution than the one chosen must give no notice");
+        Expect(failures, StringPage.LowerResolutionUsed(1, -1),
+            "no choice counts as the standard resolution, so a run at a lower level must give the notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(2, 5),
+            "a choice past the list counts as its last entry, so a run at that entry must give no notice");
     }
 
     // The anchored sets of an image: each set of the image, in the order of the project. A set of another image is not listed.
