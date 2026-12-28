@@ -940,8 +940,8 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
                 : loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
-        // A forced GPU probes its adapter here and caches the report, so that validate gives the reason of a
-        // refused creation. No other call caches the report of the software adapter.
+        // A forced GPU probes its adapter here and caches the report, so that validate gives the
+        // reason of a refused creation. No other call caches the report of the software adapter.
         if (rq.engine == loomora::path::kEngineGpu) {
             const loomora::path::gpu::AdapterKind kind = adapter_kind_of(rq.gpu_adapter);
             known_report().store(kind, gpu_runtime().capability(kind));
