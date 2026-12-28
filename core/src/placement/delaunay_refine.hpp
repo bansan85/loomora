@@ -56,10 +56,10 @@ struct DelaunayInput {
     bool contour_domain = false;
     std::vector<ShapeLoop> shape_loops;
     std::function<bool(const PointUm &)> shape_inside;
-    // Outline member (interior fill): false drops the vertices on the outer ring from the nails,
-    // within 1 micrometre. They still constrain the triangulation, so the interior keeps its
-    // triangles, and they take no place in the minimum distance either. Only the outer ring: the
-    // contours of the exclusion zones stay nails.
+    // False drops the vertices on the outer ring from the nails, within 1 micrometre. They still
+    // constrain the triangulation, so the interior keeps its triangles, and they take no place in
+    // the minimum distance either. Only the outer ring: the contours of the exclusion zones stay
+    // nails.
     bool outline_nails = true;
     // Node rule (minimum distance to the outer contour): true when a vertex may be a nail.
     // A refused vertex is dropped before the spacing check, so it blocks no other vertex.

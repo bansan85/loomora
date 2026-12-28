@@ -433,17 +433,17 @@ DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_u
 
 // The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
 // whose radii follow the density field (rule R7), sized by the field through target_size_um. The
-// refinement refuses the nodes that clear rejects (the distance to the outer contour). Then the
-// nodes closer than the minimum distance to a node kept before are dropped, in generation order.
+// refinement refuses the nodes that clear rejects. Then the nodes closer than the minimum distance
+// to a node kept before are dropped, in generation order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field,
                                        const FrameBox &frame, std::int64_t spacing_um,
                                        std::int64_t min_distance_um, std::uint64_t seed,
                                        std::uint64_t &dropped, const ShapeDomain *shape,
-                                       std::uint64_t &constraint_dropped, bool outline_nails,
+                                       std::uint64_t &constraint_dropped,
                                        const std::function<bool(const PointUm &)> &clear) {
     DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
-    input.outline_nails = outline_nails;
+    input.outline_nails = false; // mesh_placement samples the outline itself
     input.node_accepts = clear;
     // The contour mode (ADR 0036): the nails lie in the solid shape, and its outline is a constraint of the triangulation.
     if (shape != NULL) {
@@ -629,12 +629,36 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 return out;
             }
             out.dropped_min_distance = 0;
-            // The outline nails of the interior fill come only with the outline member; the contour
-            // mode keeps them.
-            out.nails =
+            // With the outline member, one nail every spacing along the outline comes first, as in
+            // the adaptive grid, and no vertex lies closer than the spacing to one of them. The
+            // contour mode takes the vertices of its contours.
+            std::uint64_t refused = 0;
+            DistanceGrid kept(min_distance_um);
+            DistanceGrid near_outline(std::max(out.spacing_um, min_distance_um));
+            if (params.outline && !contours) {
+                const std::vector<ShapeLoop> loops(1, ShapeLoop{outer_contour_um(support), true});
+                const LoopRules rules = {out.spacing_um,
+                                         [](const PointUm &) -> std::uint32_t {
+                                             return static_cast<std::uint32_t>(kKindBoundary);
+                                         },
+                                         clear, attempt};
+                if (!add_loop_nails(loops, rules, kept, out.nails, refused)) {
+                    out.cancelled = true;
+                    return out;
+                }
+                for (std::size_t i = 0; i < out.nails.size(); ++i)
+                    near_outline.insert(out.nails[i].x_um, out.nails[i].y_um,
+                                        static_cast<std::uint32_t>(i));
+            }
+            const auto gives_way = [&clear, &near_outline](const PointUm &p) {
+                return clear(p) && near_outline.accepts(p.x, p.y);
+            };
+            const std::vector<PlacedNail> vertices =
                 delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
                                out.dropped_min_distance, contours ? &shape : NULL,
-                               out.dropped_constraint_sides, contours || params.outline, clear);
+                               out.dropped_constraint_sides, gives_way);
+            out.nails.insert(out.nails.end(), vertices.begin(), vertices.end());
+            out.dropped_min_distance += refused;
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
         if (out.nails.size() <= static_cast<std::size_t>(params.count))

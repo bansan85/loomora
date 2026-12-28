@@ -56,7 +56,9 @@ std::string params_of(const Project &p, const std::string &placement, const std:
            ",\"placement\":\"" + placement + "\"" + top + "," + method + kCommonMembers;
 }
 
-// The outcome of loomora_placement_run on the 200 mm square outline, with no image (gray NULL).
+// The outcome of loomora_placement_run on a 400 mm square support, with no image (gray NULL). The
+// support is 100 mm wider than the nailing area on every side, so the outline nails of the nailing
+// area are clear of the support edge (spec 008, FR-004).
 struct Outcome {
     int32_t rc;
     std::string field;
@@ -64,11 +66,12 @@ struct Outcome {
 };
 
 Outcome run_no_image(loomora_editor *e, const std::string &params) {
-    const loomora_point square[4] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
+    const loomora_point square[4] = {
+        {-200.0, -200.0}, {200.0, -200.0}, {200.0, 200.0}, {-200.0, 200.0}};
     loomora_placement_input in = loomora_placement_input();
     in.params_json = params.c_str();
-    in.width_mm = 200.0;
-    in.height_mm = 200.0;
+    in.width_mm = 400.0;
+    in.height_mm = 400.0;
     in.outline = square;
     in.outline_count = 4;
     Outcome o;
@@ -227,7 +230,9 @@ TEST_CASE("nailing-area-only grid: outline true places the grid by Delaunay and 
     REQUIRE(o.handle != NULL);
     const std::vector<loomora_nail> nails = nails_of(o.handle);
     CHECK(nails.size() > 0u);
-    // The nailing area is 200 by 100 mm: its outline is the rectangle |x| = 100 or |y| = 50.
+    // The nailing area is 200 by 100 mm: its outline is the rectangle |x| = 100 or |y| = 50, 600 mm
+    // long, so one nail every 20 mm (the grid spacing) gives 30 nails on it. The other nails give
+    // way to them: no two nails are closer than the grid spacing (spec 005, FR-011).
     size_t on_outline = 0;
     for (size_t k = 0; k < nails.size(); ++k) {
         CHECK(std::fabs(nails[k].x) <= 100.011);
@@ -236,7 +241,9 @@ TEST_CASE("nailing-area-only grid: outline true places the grid by Delaunay and 
             std::fabs(std::fabs(nails[k].y) - 50.0) <= 0.011)
             ++on_outline;
     }
-    CHECK(on_outline > 0u);
+    CHECK(on_outline == 30u);
+    CHECK(nails.size() > on_outline);
+    check_min_distance(nails, 20.0);
     loomora_placement_free(o.handle);
 }
 
