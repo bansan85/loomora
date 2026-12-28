@@ -122,17 +122,15 @@ public sealed partial class StringPage
         if (PathStage == null)
             return;
         PathStage.SetStringLines((int)Math.Round(e.NewValue));
-        UpdateLayer();
     }
 
-    // The slider runs over the lines of the path shown (FollowPathLayer); without a path, over the lines of the job.
+    // Sets the range of the layer slider: the lines of the path shown (FollowPathLayer); without a path, the lines of the job.
     private void UpdateLayer()
     {
-        if (LinesBox == null || LayerSlider == null || LayerText == null)
+        if (LinesBox == null || LayerSlider == null)
             return;
         double total = _pathLines > 0 ? _pathLines : (double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value)));
         LayerSlider.Maximum = total;
-        LayerText.Text = "Layer " + Math.Round(LayerSlider.Value) + " of " + total + ", nothing is computed.";
     }
 
     private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
@@ -366,7 +364,7 @@ public sealed partial class StringPage
     }
 
     // The summary of the String, why Start computation is disabled (its help text, and the text under it), the state of Save
-    // computation, the source image, and the anchored count. Each change of the editor ends here.
+    // computation, and the anchored count. Each change of the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
@@ -379,7 +377,6 @@ public sealed partial class StringPage
         string? support = _supports.Find(item => item.Id == _supportId)?.Name;
         string image = _images.FirstOrDefault(item => item.Id == _imageId)?.Name ?? "no image";
         JobText.Text = "String " + NameBox.Text + " on " + (support ?? "no support") + ", image " + image + ".";
-        SourceText.Text = "Image: " + image;
         UpdateStringDiameter();
         UpdateEngine();
         UpdateAnchoredCount();

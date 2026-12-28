@@ -437,38 +437,12 @@
                                    AutomationProperties.AutomationId="string.progress-level" />
                     </StackPanel>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource Card}" MinHeight="120"
-                                AutomationProperties.Name="Source tile">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Source" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock x:Name="SourceText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                    AutomationProperties.AutomationId="string.source-text" />
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="1" Style="{StaticResource Card}" MinHeight="120"
-                                AutomationProperties.Name="Target tile">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Target" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Not computed" Style="{StaticResource Hint}" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
                     <!-- Layer: the weaving seen up to a line. Its maximum is the number of lines. -->
-                    <StackPanel Spacing="8">
-                        <Slider x:Name="LayerSlider" Header="Layer" Minimum="0" Maximum="3000" Value="0" StepFrequency="1"
-                                ValueChanged="LayerSlider_ValueChanged"
-                                AutomationProperties.Name="Layer"
-                                AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines."
-                                AutomationProperties.AutomationId="string.layer-slider" />
-                        <TextBlock x:Name="LayerText" Style="{StaticResource Hint}"
-                            AutomationProperties.AutomationId="string.layer-text" />
-                    </StackPanel>
+                    <Slider x:Name="LayerSlider" Header="Layer" Minimum="0" Maximum="3000" Value="0" StepFrequency="1"
+                            ValueChanged="LayerSlider_ValueChanged"
+                            AutomationProperties.Name="Layer"
+                            AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines."
+                            AutomationProperties.AutomationId="string.layer-slider" />
 
                 <!-- One preview, or the two orders side by side when they are compared (the comparison panels are still placeholders).
                          The single preview is the stage of the Data sub-tab, read-only: the support, the fixed nail set, the rulers and the
