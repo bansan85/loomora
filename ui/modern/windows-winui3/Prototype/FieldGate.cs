@@ -31,9 +31,11 @@ internal sealed class FieldGate
     }
 
     // Takes the text typed in a number box into its Value, as its commit does. A value that changes is set, a text that is not a
-    // number sets NaN.
+    // number sets NaN. A collapsed box keeps its Value: nobody types in it, and its Text stays empty until it is first shown.
     internal static void TakeTypedText(NumberBox box)
     {
+        if (IsCollapsed(box))
+            return;
         double typed = TypedValue(box.Text);
         if (!typed.Equals(box.Value))
             box.Value = typed;
@@ -62,6 +64,17 @@ internal sealed class FieldGate
             first ??= problem;
         }
         return first;
+    }
+
+    // True when the element or one of its ancestors is collapsed.
+    private static bool IsCollapsed(DependencyObject element)
+    {
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed })
+                return true;
+        }
+        return false;
     }
 
     private static bool IsShown(NumberBox box, Border frame)
