@@ -203,8 +203,10 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
     // An anchored set goes with its image (ADR 0048 point 9: deleting an image deletes its sets).
     for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = r.anchored().begin();
          it != r.anchored().end(); ++it)
-        if (images.count(it->second.set.image) != 0)
+        if (images.count(it->second.set.image) != 0) {
             anchored_[it->first] = it->second.set;
+            anchored_kept_.insert(it->first);
+        }
     for (std::map<std::uint32_t, ResultRecord>::const_iterator it = r.results().begin(); it != r.results().end();
          ++it) {
         if (results.count(it->first) == 0)

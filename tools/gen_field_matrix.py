@@ -2880,16 +2880,17 @@ def run_check(args):
 
 # ---- main --------------------------------------------------------------------------------------------------------
 
-def write_loomora(path, entries):
+def write_loomora(path, entries, compresslevel=None):
     """Writes one project (name -> spec, as assemble() returns it) with zipfile only: the mimetype first and
-    stored, the other entries deflated, fixed timestamps, so the same matrix gives the same bytes."""
+    stored, the other entries deflated at `compresslevel` (None: the zlib default), fixed timestamps, so the same
+    matrix gives the same bytes."""
     with zipfile.ZipFile(path, "w") as zf:
         for name, spec in entries.items():
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             info.compress_type = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
-            zf.writestr(info, materialize(spec))
+            zf.writestr(info, materialize(spec), compresslevel=compresslevel)
 
 
 def build_files(directory):
@@ -2899,7 +2900,10 @@ def build_files(directory):
     The reader rejects next_id 4294967296 (it reads a manifest `next_id` as a u32, the schema allows up to
     4294967296), which a project holding an item of identifier 4294967295 needs: so every <variant>.loomora uses
     4294967294 for the matrix identifier 4294967295 (and next_id 4294967295, the "no identifier left" value), and
-    matrix-max-id.loomora is the base matrix as it is, with 4294967295 (the test field_matrix.id_max)."""
+    matrix-max-id.loomora is the base matrix as it is, with 4294967295 (the test field_matrix.id_max).
+
+    The deflate level is 0, which the writer of the application never uses: a save that compresses an unchanged entry
+    again, in place of copying its bytes, gives other bytes whatever the zlib of this Python."""
     if not os.path.isdir(directory):
         os.makedirs(directory)
     written = []
@@ -2919,7 +2923,7 @@ def build_files(directory):
                 if only_matrix and name != "matrix":
                     continue
                 path = os.path.join(directory, name + suffix + ".loomora")
-                write_loomora(path, assemble(model, **kw))
+                write_loomora(path, assemble(model, **kw), compresslevel=0)
                 written.append(path)
     finally:
         FIXED_IDS["max"] = saved

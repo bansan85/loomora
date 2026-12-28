@@ -530,6 +530,7 @@ std::uint32_t ProjectEditor::add_anchored(std::uint32_t image, const std::string
                      "next_anchored_id of compute.json is not above the identifiers of the sets");
     const std::string stored = with_next_anchored_id(text, static_cast<std::uint64_t>(set.id) + 1);
     anchored_[set.id] = set;
+    anchored_kept_.erase(set.id);
     compute_ = Blob();
     compute_.bytes.assign(stored.begin(), stored.end());
     has_compute_ = true;
@@ -544,6 +545,7 @@ void ProjectEditor::anchored_rename(std::uint32_t set, const std::string &name) 
     renamed.name = name;
     check_anchored_name(anchored_, renamed);
     it->second = renamed;
+    anchored_kept_.erase(set);
 }
 
 std::uint32_t ProjectEditor::add_image(const model::Image &image, const ByteSpan &source, const ByteSpan &target,
@@ -781,8 +783,10 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base) : base_(
         results_[it->first] = sr;
     }
     for (std::map<std::uint32_t, AnchoredRecord>::const_iterator it = r.anchored().begin();
-         it != r.anchored().end(); ++it)
+         it != r.anchored().end(); ++it) {
         anchored_[it->first] = it->second.set;
+        anchored_kept_.insert(it->first);
+    }
     const std::vector<ZipEntry> &entries = r.zip().entries();
     for (std::size_t i = 0; i < entries.size(); ++i)
         if (classify_entry(entries[i].name).role == kRoleUnknown)
