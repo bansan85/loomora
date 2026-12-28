@@ -2,8 +2,8 @@
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
 // the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list, the anchored
-// nails of the stage, the key that keeps them, the image shown under a path and the no-nail zone of the stage. The order, stage
-// and image checks build a page without a window, the others need no UI.
+// nails of the stage, the key that keeps them, the image shown under a path, the no-nail zone of the stage and the rings of a solid
+// shape. The order, stage and image checks build a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -61,6 +61,8 @@ internal static class StringPageSelfTest
         CheckCoverGray(failures);
         CheckAnchoredRequestBox(failures);
         CheckNoNailAreaChoice(failures);
+        CheckSolidRingAreas(failures);
+        CheckSolidHoleOutOfZone(failures);
         CheckFixedAreaMovedByOffset(failures);
         CheckImageRectangle(failures);
         CheckAnchoredRunKey(failures);
@@ -198,8 +200,8 @@ internal static class StringPageSelfTest
             "an anchored run must use the outline of its support and the gray it is given");
     }
 
-    // The no-nail zone of a String is cut from the nailing area of its fixed set, from the image rectangle of a photograph with an anchored
-    // set, and from nothing else: a solid shape, no image, no support or no set gives none.
+    // The no-nail zone of a String is cut from the nailing area of its fixed set, from the image rectangle of a photograph or the solid
+    // shapes of a solid-shape image with an anchored set, and from nothing else: no image, no support or no set gives none.
     private static void CheckNoNailAreaChoice(List<string> failures)
     {
         Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, null, 3, null)) == NoNailArea.NailingArea,
@@ -210,8 +212,10 @@ internal static class StringPageSelfTest
             "a String with a fixed nail set must cut its no-nail zone from the nailing area, not from the image");
         Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "photograph", null, 3)) == NoNailArea.ImageRectangle,
             "a photograph with an anchored set must cut its no-nail zone from the image rectangle");
-        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "solid_shapes", null, 3)) == NoNailArea.None,
-            "a solid-shape image must give no no-nail zone");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "solid_shapes", null, 3)) == NoNailArea.SolidShapes,
+            "a solid-shape image with an anchored set must cut its no-nail zone from its solid shapes");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "solid_shapes", null, null)) == NoNailArea.None,
+            "a solid-shape image with no anchored set must give no no-nail zone");
         Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, null, null, 3)) == NoNailArea.None,
             "an image of unknown type must give no no-nail zone");
         Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, null, null, 3, null)) == NoNailArea.None,
@@ -221,6 +225,55 @@ internal static class StringPageSelfTest
         Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "photograph", null, null)) == NoNailArea.None,
             "a String with neither a fixed nor an anchored nail set must give no no-nail zone");
     }
+
+    // The rings of a solid shape are one area each, so a hole is an area of its own. A ring that runs past the points, has fewer than three
+    // points or has an unknown kind refuses all the rings, and a solid image with no ring has no areas.
+    private static void CheckSolidRingAreas(List<string> failures)
+    {
+        var points = new List<(double X, double Y)>
+        {
+            (-10, -10), (10, -10), (10, 10), (-10, 10), (-9, -1), (-9, 1), (-7, 1), (-7, -1),
+        };
+        List<SupportOutlineMm>? areas = StringStage.RingAreasOf(points, new List<(long, long, int)> { (0, 4, 1), (4, 4, 2) });
+        Expect(failures, areas is { Count: 2 } && areas[0].Points.Count == 4 && areas[1].Points.Count == 4,
+            "a solid shape with a hole must give one area for its outer ring and one area for its hole");
+        Expect(failures, StringStage.RingAreasOf(points, new List<(long, long, int)> { (0, 4, 3) }) == null,
+            "a ring of an unknown kind must refuse the rings of the solid shapes");
+        Expect(failures, StringStage.RingAreasOf(points, new List<(long, long, int)> { (0, 2, 1) }) == null,
+            "a ring of fewer than three points must refuse the rings of the solid shapes");
+        Expect(failures, StringStage.RingAreasOf(points, new List<(long, long, int)> { (6, 4, 1) }) == null,
+            "a ring that runs past the points must refuse the rings of the solid shapes");
+        Expect(failures, StringStage.RingAreasOf(points, new List<(long, long, int)>()) is { Count: 0 },
+            "a solid image with no solid shape must give no areas, and no refusal");
+    }
+
+    // The zone of a solid shape leaves its hole out: a centre inside the hole is not in the zone, and the cells around it are. The
+    // minimum distance is 3 mm, so the hole lies in the band along the outline.
+    private static void CheckSolidHoleOutOfZone(List<string> failures)
+    {
+        var support = new SupportOutlineMm(new[] { (-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0) });
+        var shape = new List<SupportOutlineMm>
+        {
+            new(new[] { (-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0) }),
+            new(new[] { (-9.0, -1.0), (-9.0, 1.0), (-7.0, 1.0), (-7.0, -1.0) }),
+        };
+        const double minDistance = 3;
+        Expect(failures, NoNailZone.Contains(support, shape, minDistance, -9.5, 0),
+            "a centre in the solid part of a shape, near its outline, must be in the zone");
+        Expect(failures, !NoNailZone.Contains(support, shape, minDistance, -8, 0),
+            "a centre inside the hole of a shape must not be in the zone");
+        Expect(failures, NoNailZone.Contains(support, shape, minDistance, -8, 5),
+            "a centre beside the hole, in the solid part of a shape, must be in the zone");
+        var window = (Left: -10.0, Bottom: -10.0, Right: 10.0, Top: 10.0);
+        IReadOnlyList<(double X, double Y, double Width, double Height)> cells =
+            NoNailZone.Rectangles(support, shape, minDistance, 1, window);
+        Expect(failures, !Covers(cells, -8.5, -0.5) && Covers(cells, -9.5, -0.5) && Covers(cells, -8.5, 5.5),
+            "the zone cut from a solid shape must leave its hole out and keep the solid cells near the outline");
+    }
+
+    // Whether a rectangle of the zone holds the point (x, y) strictly inside it.
+    private static bool Covers(IReadOnlyList<(double X, double Y, double Width, double Height)> rectangles, double x, double y) =>
+        rectangles.Any(r => r.X < x && x < r.X + r.Width && r.Y < y && y < r.Y + r.Height);
 
     // The nailing area of a fixed set is its shape moved by the offset of the set, and a set with no shape has none.
     private static void CheckFixedAreaMovedByOffset(List<string> failures)

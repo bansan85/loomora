@@ -12,7 +12,13 @@ internal static class NoNailZone
     // Whether a nail centre at (x, y) lies in the zone: inside the nailing area and the support, and closer than minDistanceMm to
     // the outline. A centre at exactly the minimum distance is allowed, so it is not in the zone.
     internal static bool Contains(SupportOutlineMm outline, SupportOutlineMm area, double minDistanceMm, double x, double y) =>
-        area.Contains(x, y) && outline.Contains(x, y) && DistanceToOutline(outline, x, y) < minDistanceMm;
+        Contains(outline, new[] { area }, minDistanceMm, x, y);
+
+    // The same test for an area of several rings (a solid shape and its holes): a centre is in the area when an odd number of the rings
+    // holds it, the even-odd rule.
+    internal static bool Contains(SupportOutlineMm outline, IReadOnlyList<SupportOutlineMm> areas, double minDistanceMm,
+                                  double x, double y) =>
+        areas.Count(area => area.Contains(x, y)) % 2 == 1 && outline.Contains(x, y) && DistanceToOutline(outline, x, y) < minDistanceMm;
 
     // The area moved by an offset in mm, its shape kept.
     internal static SupportOutlineMm Moved(SupportOutlineMm area, (double X, double Y) offset) =>
@@ -27,13 +33,21 @@ internal static class NoNailZone
     // minimum distance of an edge, are sorted disjoint ranges whose intersection is the zone of the row.
     internal static IReadOnlyList<(double X, double Y, double Width, double Height)> Rectangles(
         SupportOutlineMm outline, SupportOutlineMm area, double minDistanceMm, double cellMm,
+        (double Left, double Bottom, double Right, double Top) window) =>
+        Rectangles(outline, new[] { area }, minDistanceMm, cellMm, window);
+
+    // The same zone for an area of several rings (a solid shape and its holes), cut with the even-odd rule over all the rings.
+    internal static IReadOnlyList<(double X, double Y, double Width, double Height)> Rectangles(
+        SupportOutlineMm outline, IReadOnlyList<SupportOutlineMm> areas, double minDistanceMm, double cellMm,
         (double Left, double Bottom, double Right, double Top) window)
     {
         var rectangles = new List<(double X, double Y, double Width, double Height)>();
-        if (outline.Points.Count < 3 || area.Points.Count < 3 || minDistanceMm <= 0 || !(cellMm > 0))
+        (double X, double Y)[][] areaRings = areas.Select(area => area.Points.ToArray()).ToArray();
+        (double X, double Y)[] areaPoints = areaRings.SelectMany(ring => ring).ToArray();
+        if (outline.Points.Count < 3 || areaPoints.Length < 3 || minDistanceMm <= 0 || !(cellMm > 0))
             return rectangles;
         (double X, double Y)[] outlinePoints = outline.Points.ToArray();
-        (double X, double Y)[] areaPoints = area.Points.ToArray();
+        (double X, double Y)[][] outlineRings = { outlinePoints };
         double left = Math.Max(areaPoints.Min(p => p.X), outlinePoints.Min(p => p.X));
         double bottom = Math.Max(areaPoints.Min(p => p.Y), outlinePoints.Min(p => p.Y));
         double right = Math.Min(areaPoints.Max(p => p.X), outlinePoints.Max(p => p.X));
@@ -55,8 +69,8 @@ internal static class NoNailZone
             // No edge of the outline reaches this row: no cell of it is closer than the minimum distance.
             if (nearEdges.Count == 0)
                 continue;
-            Crossings(areaPoints, y, areaCrossings);
-            Crossings(outlinePoints, y, outlineCrossings);
+            Crossings(areaRings, y, areaCrossings);
+            Crossings(outlineRings, y, outlineCrossings);
             var inside = Intersect(InsideCells(areaCrossings, left, cellMm), InsideCells(outlineCrossings, left, cellMm));
             var zone = Intersect(inside, BandCells(outlinePoints, nearEdges, y, minDistanceMm, left, cellMm));
             foreach ((int from, int to) in Joined(zone))
@@ -200,16 +214,20 @@ internal static class NoNailZone
         return joined;
     }
 
-    // The x of each crossing of the line at y with an edge of a closed polygon, computed as Contains computes it.
-    private static void Crossings((double X, double Y)[] points, double y, List<double> crossings)
+    // The x of each crossing of the line at y with an edge of the closed polygons, computed as Contains computes it. The crossings of all
+    // the polygons are listed together, so the sorted pairs of crossings give the even-odd cells of all of them.
+    private static void Crossings((double X, double Y)[][] polygons, double y, List<double> crossings)
     {
         crossings.Clear();
-        for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+        foreach ((double X, double Y)[] points in polygons)
         {
-            (double xi, double yi) = points[i];
-            (double xj, double yj) = points[j];
-            if ((yi > y) != (yj > y))
-                crossings.Add((xj - xi) * (y - yi) / (yj - yi) + xi);
+            for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+            {
+                (double xi, double yi) = points[i];
+                (double xj, double yj) = points[j];
+                if ((yi > y) != (yj > y))
+                    crossings.Add((xj - xi) * (y - yi) / (yj - yi) + xi);
+            }
         }
     }
 

@@ -101,8 +101,8 @@ public sealed partial class JobStage : UserControl
     private SupportOutlineMm? _outline;
     // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
     private SupportOutlineMm? _nailingArea;
-    // The area the no-nail zone is cut from, as the page placed it (SetLayoutNoNailArea). Null: the nailing area at the layout offset.
-    private SupportOutlineMm? _noNailArea;
+    // The areas the no-nail zone is cut from, as the page placed them (SetLayoutNoNailArea). Null: the nailing area at the layout offset.
+    private IReadOnlyList<SupportOutlineMm>? _noNailArea;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
     // The minimum distance of the nails from the outline, in mm (LayoutMinDistanceMm).
     private double _minDistanceMm;
@@ -421,12 +421,12 @@ public sealed partial class JobStage : UserControl
         RequestRender(RenderLayout);
     }
 
-    // Sets the area the no-nail zone is cut from, in mm from the centre of the support as the page places it, and the minimum distance
-    // of the nails (LayoutMinDistanceMm). The area is drawn where it is given, without the layout offset. Null takes the nailing area at
-    // the layout offset again.
-    public void SetLayoutNoNailArea(SupportOutlineMm? area, double minDistanceMm)
+    // Sets the areas the no-nail zone is cut from, in mm from the centre of the support as the page places them, and the minimum distance
+    // of the nails (LayoutMinDistanceMm). The rings of one solid shape are several areas, cut with the even-odd rule. The areas are drawn
+    // where they are given, without the layout offset. Null takes the nailing area at the layout offset again.
+    public void SetLayoutNoNailArea(IReadOnlyList<SupportOutlineMm>? areas, double minDistanceMm)
     {
-        _noNailArea = area;
+        _noNailArea = areas;
         _minDistanceMm = minDistanceMm;
         RequestRender(RenderNoNailZone);
     }
@@ -1140,14 +1140,16 @@ public sealed partial class JobStage : UserControl
     // minimum distance is zero.
     private void RenderNoNailZone()
     {
-        SupportOutlineMm? placed = _noNailArea ?? (DrawnArea() is { } area ? NoNailZone.Moved(area, _offset) : null);
-        if (!_layoutMode || _outline is not { } outline || placed is not { } zoneArea)
+        IReadOnlyList<SupportOutlineMm>? placed = _noNailArea
+            ?? (DrawnArea() is { } area ? new[] { NoNailZone.Moved(area, _offset) } : null);
+        if (!_layoutMode || _outline is not { } outline || placed is not { } zoneAreas)
         {
             NoNailZonePath.Visibility = Visibility.Collapsed;
             return;
         }
         var zone = new GeometryGroup();
-        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, zoneArea, _minDistanceMm, 1 / MmScale, VisibleMm()))
+        foreach ((double x, double y, double width, double height) in
+                 NoNailZone.Rectangles(outline, zoneAreas, _minDistanceMm, 1 / MmScale, VisibleMm()))
         {
             Point topLeft = ToStage(x, y + height);
             Point bottomRight = ToStage(x + width, y);

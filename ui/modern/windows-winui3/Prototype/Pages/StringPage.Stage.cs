@@ -166,6 +166,8 @@ public sealed partial class StringPage
         {
             RgbaImage target = await StringStage.TargetAsync(Session, source.Image, geometry, adjustments, placement);
             PlacementGray gray = StringStage.CoverGrayOf(ImagesPage.PlacementGrayOf(target, ImagesPage.PlacementMaxSide), width, height);
+            if (StringStage.NoNailAreaOf(new NoNailRefs(frame.Id, source.Image, type, null, source.Set)) == NoNailArea.SolidShapes)
+                await ShowSolidZoneAsync(key, gray, width, height, cancel);
             SessionResult ensured = await Session.EnsureEditorAsync();
             if (cancel.IsCancellationRequested)
                 return;
@@ -227,21 +229,65 @@ public sealed partial class StringPage
 
     // ---- the no-nail zone ----
 
+    // The rings of the solid shapes of the last run that read them, with the key of that run. Null when that read was refused or failed.
+    private (AnchoredRunKey Key, List<SupportOutlineMm> Rings)? _solidShown;
+
     // Sets the no-nail zone of the stage: the area its nails cannot leave, with the minimum distance of the set that places them
     // (StringStage.NoNailAreaOf). Without an area the zone is cleared. A photograph needs the canvas of its image: the page clears
-    // the canvas when the image changes, so the zone waits for the canvas that ShowStageAsync reads.
+    // the canvas when the image changes, so the zone waits for the canvas that ShowStageAsync reads. A solid-shape image takes the rings
+    // its run read for the inputs now shown.
     private void ShowNoNailZone()
     {
         FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
         string? type = _imageId is uint picture ? JobsEntry.ImageType(Session, picture) : null;
         NoNailArea kind = StringStage.NoNailAreaOf(new NoNailRefs(frame?.Id, _imageId, type, _fixedSetId, _anchoredSetId));
         SupportOutlineMm? area = null;
+        IReadOnlyList<SupportOutlineMm>? rings = null;
         double minDistanceMm = 0;
         if (kind == NoNailArea.NailingArea && _fixedSetId is uint set)
             (area, minDistanceMm) = FixedZoneOf(set);
         else if (kind == NoNailArea.ImageRectangle && frame != null && _anchoredSetId is uint anchored)
             (area, minDistanceMm) = PhotographZoneOf(frame, anchored);
-        Stage.SetLayoutNoNailArea(area, minDistanceMm);
+        else if (kind == NoNailArea.SolidShapes && _anchoredSetId is uint solid)
+            (rings, minDistanceMm) = SolidZoneOf(solid);
+        Stage.SetLayoutNoNailArea(area == null ? rings : new[] { area }, minDistanceMm);
+    }
+
+    // The rings of the solid shapes of the String and the minimum distance of its anchored set. No rings while the run of the inputs now
+    // shown has not read them, or while the anchored set has no rules.
+    private (IReadOnlyList<SupportOutlineMm>? Rings, double MinDistanceMm) SolidZoneOf(uint anchored)
+    {
+        if (_solidShown is not { } shown || !StringStage.SameAnchoredRun(shown.Key, CurrentAnchoredKey())
+            || JobsEntry.AnchoredRulesOf(Session, anchored) is not { } rules)
+            return (null, 0);
+        return (shown.Rings, rules.MinDistanceMm);
+    }
+
+    // Reads the solid shapes of the gray of a run off the UI thread, keeps them with the key of the run, and draws the zone. A read that is
+    // refused or fails clears the zone and is logged. The anchored nails of the run do not depend on it, so the refusal line keeps its text.
+    private async Task ShowSolidZoneAsync(AnchoredRunKey key, PlacementGray gray, double widthMm, double heightMm, CancellationToken cancel)
+    {
+        List<SupportOutlineMm>? rings;
+        try
+        {
+            rings = await Task.Run(() => StringStage.SolidAreasOf(gray, widthMm, heightMm));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("loomora: reading the solid shapes of String " + (_stringId?.ToString() ?? "new") + " failed: " + ex);
+            rings = null;
+        }
+        if (cancel.IsCancellationRequested)
+            return;
+        if (rings == null)
+        {
+            _solidShown = null;
+            Console.Error.WriteLine("loomora: the solid shapes of String " + (_stringId?.ToString() ?? "new")
+                                    + " could not be read: the no-nail zone is cleared.");
+        }
+        else
+            _solidShown = (key, rings);
+        ShowNoNailZone();
     }
 
     // The nailing area of a fixed set at the offset of the set, and its minimum distance. No area when the set is not in the project.
