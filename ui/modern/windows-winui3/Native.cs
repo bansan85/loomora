@@ -614,6 +614,15 @@ internal static unsafe partial class Native
         internal double X, Y;
     }
 
+    // loomora_solid_ring (loomora_placement.h): a ring of loomora_placement_solid_shapes, as the index of its first point, its point count
+    // and its kind (LOOMORA_RING_OUTER 1 or LOOMORA_RING_HOLE 2).
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraSolidRing
+    {
+        internal nuint First, Count;
+        internal int Kind;
+    }
+
     // loomora_placement_input (loomora_placement.h): the caller keeps every array alive during the call.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LoomoraPlacementInput
@@ -653,6 +662,15 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_placement_free")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial void PlacementFree(nint placement);
+
+    // loomora_placement_solid_shapes (loomora_placement.h): the outer rings and the holes of the solid shapes of a gray raster, in mm from
+    // the centre of the box. A call with NULL buffers and capacity 0 measures them (LOOMORA_ERR_CAPACITY sets the counts), then a call
+    // with buffers of those sizes fills them. Traces the whole raster on each call.
+    [LibraryImport(Library, EntryPoint = "loomora_placement_solid_shapes")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PlacementSolidShapes(byte* gray, uint grayWidth, uint grayHeight, nuint grayLen, double widthMm,
+                                                     double heightMm, LoomoraPoint* points, nuint capPoints, LoomoraSolidRing* rings,
+                                                     nuint capRings, nuint* pointCount, nuint* ringCount);
 
     // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of an image
     // as RGBA, row 0 at the top, from 0 to 255.

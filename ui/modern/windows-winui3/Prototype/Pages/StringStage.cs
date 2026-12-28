@@ -4,6 +4,7 @@
 // placement are here too, and so are the parts of the anchored run that need no page.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -13,8 +14,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 // The anchored nails of a String: the anchored set whose rules place them, the image of the String and its support.
 internal sealed record AnchoredSource(uint Set, uint Image, uint Support);
 
-// The area a no-nail zone is cut from: the nailing area of a fixed set, the image rectangle of a photograph, or none.
-internal enum NoNailArea { None, NailingArea, ImageRectangle }
+// The area a no-nail zone is cut from: the nailing area of a fixed set, the image rectangle of a photograph, the solid shapes of a
+// solid-shape image, or none.
+internal enum NoNailArea { None, NailingArea, ImageRectangle, SolidShapes }
 
 // The parts of a String that choose the area of its no-nail zone: its support, its image and the type of the image, and its fixed
 // and anchored nail sets.
@@ -158,19 +160,73 @@ internal static class StringStage
 
     // ---- the no-nail zone ----
 
-    // The type token of a photograph (images.<id>.adjustments.type).
+    // The type tokens of a photograph and of a solid-shape image (images.<id>.adjustments.type).
     private const string PhotographToken = "photograph";
+    private const string SolidShapesToken = "solid_shapes";
+
+    // The kinds of a ring of loomora_placement_solid_shapes (LOOMORA_RING_OUTER, LOOMORA_RING_HOLE).
+    private const int RingOuter = 1;
+    private const int RingHole = 2;
 
     // The area the no-nail zone of a String is cut from. A String with no support or no image has none. A fixed nail set takes its
-    // nailing area whatever the kind of the image. Without one, an anchored set takes the image rectangle of a photograph.
-    // shortcut: a solid-shape image gives no zone, until the core computes the area of a solid shape.
+    // nailing area whatever the kind of the image. Without one, an anchored set takes the image rectangle of a photograph or the solid
+    // shapes of a solid-shape image.
     internal static NoNailArea NoNailAreaOf(NoNailRefs refs)
     {
         if (refs.Support == null || refs.Image == null)
             return NoNailArea.None;
         if (refs.FixedSet != null)
             return NoNailArea.NailingArea;
-        return refs.AnchoredSet != null && refs.ImageType == PhotographToken ? NoNailArea.ImageRectangle : NoNailArea.None;
+        if (refs.AnchoredSet == null)
+            return NoNailArea.None;
+        if (refs.ImageType == PhotographToken)
+            return NoNailArea.ImageRectangle;
+        return refs.ImageType == SolidShapesToken ? NoNailArea.SolidShapes : NoNailArea.None;
+    }
+
+    // The areas of the rings of loomora_placement_solid_shapes, in mm from the centre of the box: the points, and the rings as the index
+    // of their first point, their point count and their kind. Each ring is one area, so the zone cuts the areas with the even-odd rule and
+    // a hole lies outside its shape. Null when a ring has fewer than three points, runs past the points, or has an unknown kind.
+    internal static List<SupportOutlineMm>? RingAreasOf(List<(double X, double Y)> points, List<(long First, long Count, int Kind)> rings)
+    {
+        var areas = new List<SupportOutlineMm>(rings.Count);
+        foreach ((long first, long count, int kind) in rings)
+        {
+            bool known = kind == RingOuter || kind == RingHole;
+            bool fits = first >= 0 && count >= 3 && first <= points.Count && count <= points.Count - first;
+            if (!known || !fits)
+                return null;
+            areas.Add(new SupportOutlineMm(points.GetRange((int)first, (int)count)));
+        }
+        return areas;
+    }
+
+    // The solid shapes of a gray raster as the areas of the no-nail zone, in mm from the centre of the box (y up). The core
+    // traces the whole raster on each call: the first call measures the shapes, the second fills buffers of the measured sizes.
+    // Null when the core refuses the raster or fails. Call it off the UI thread.
+    internal static unsafe List<SupportOutlineMm>? SolidAreasOf(PlacementGray gray, double widthMm, double heightMm)
+    {
+        nuint pointCount = 0;
+        nuint ringCount = 0;
+        fixed (byte* luma = gray.Luma)
+        {
+            int code = Native.PlacementSolidShapes(luma, (uint)gray.Width, (uint)gray.Height, (nuint)gray.Luma.Length, widthMm, heightMm,
+                                                   null, 0, null, 0, &pointCount, &ringCount);
+            if (code == 0 && pointCount == 0)
+                return new List<SupportOutlineMm>();
+            if (code != Native.ErrCapacity)
+                return null;
+            var points = new Native.LoomoraPoint[(int)pointCount];
+            var rings = new Native.LoomoraSolidRing[(int)ringCount];
+            fixed (Native.LoomoraPoint* pointBuffer = points)
+            fixed (Native.LoomoraSolidRing* ringBuffer = rings)
+                code = Native.PlacementSolidShapes(luma, (uint)gray.Width, (uint)gray.Height, (nuint)gray.Luma.Length, widthMm, heightMm,
+                                                   pointBuffer, pointCount, ringBuffer, ringCount, &pointCount, &ringCount);
+            if (code != 0)
+                return null;
+            return RingAreasOf(points.Select(p => (p.X, p.Y)).ToList(),
+                               rings.Select(r => ((long)r.First, (long)r.Count, r.Kind)).ToList());
+        }
     }
 
     // The nailing area of a fixed set as the stage places it: its shape moved by the offset of the set. Null when the set keeps no shape.
