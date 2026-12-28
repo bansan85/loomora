@@ -475,7 +475,9 @@ std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photo
     if (max_nails != 0)
         limits += ",\"max_nails\":" + u_text(max_nails);
     const std::string type = photograph ? "photograph" : "solid_shapes";
-    return "{\"version\":1,\"layouts\":{\"" + layout + "\":{" + limits +
+    // The saved counter of the anchored set 1 that build_project adds to a solid shape image.
+    const std::string next_set = photograph ? "" : "\"next_anchored_id\":2,";
+    return "{\"version\":1," + next_set + "\"layouts\":{\"" + layout + "\":{" + limits +
            "}},"
            "\"images\":{\"" +
            image +
