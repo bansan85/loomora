@@ -1,7 +1,7 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
-// anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String
-// and the order of the rail. The order check builds a page without a window, the others need no UI.
+// anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
+// the order of the rail and the parts of a row of the list. The order check builds a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -44,7 +44,52 @@ internal static class StringPageSelfTest
         CheckStartNailNeedsFixedSet(failures);
         CheckTypedLimitsKept(failures);
         CheckAnchoredBlockAfterImage(failures);
+        CheckStringRows(failures);
     }
+
+    // A row of the String list finds its support and its image in the lists of the project. A String whose support or image is
+    // missing keeps its row with its name, and draws only the parts that exist: the outline of the support and the thumbnail.
+    private static void CheckStringRows(List<string> failures)
+    {
+        var outline = new double[] { -100, -100, 100, -100, 100, 100, -100, 100 };
+        var support = new SupportItem(5, "Circle", false, new ShapeSpec("Circle", 200, 200, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), "{}", "#4A90D9", outline);
+        var blank = new SupportItem(6, "Blank", false, new ShapeSpec("Blank", 200, 200, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), "{}", "#4A90D9", Array.Empty<double>());
+        var photo = new ImageItem(7, "Photo", "PNG");
+        var supports = new[] { support, blank };
+        var images = new[] { photo };
+
+        StringRow whole = StringRow.Of(RowString(3, 5, 7), supports, images);
+        Expect(failures, whole.Support == support && whole.Image == photo,
+            "a String row must find its support and its image in the lists of the project");
+        Expect(failures, whole.Outline is { Count: 4 },
+            "a String row must draw the outline of its support, as the Supports rows do");
+        Expect(failures, whole.Name == "Test" && whole.ToString() == "Test",
+            "the only text of a String row must be the name of the String");
+        Expect(failures, whole.ActionsId == "string.string3-actions-button",
+            "the menu button of a String row must have the id string.string<N>-actions-button");
+        Expect(failures, whole.ActionsName == "Edit or delete Test",
+            "the menu button of a String row must be named Edit or delete <name>");
+
+        StringRow noSupport = StringRow.Of(RowString(3, 42, 7), supports, images);
+        Expect(failures, noSupport.Support == null && noSupport.Outline == null && noSupport.Image == photo,
+            "a String whose support is missing must keep its row and draw no outline");
+        StringRow noImage = StringRow.Of(RowString(3, 5, 42), supports, images);
+        Expect(failures, noImage.Image == null && noImage.Thumbnail == null && noImage.Outline is { Count: 4 },
+            "a String whose image is missing must keep its row and draw its support outline only");
+        StringRow noOutline = StringRow.Of(RowString(3, 6, 7), supports, images);
+        Expect(failures, noOutline.Outline == null && noOutline.Thumbnail == null,
+            "a support without an outline must draw no outline, and an image without a thumbnail no thumbnail");
+        StringRow neither = StringRow.Of(RowString(3, 42, 42), Array.Empty<SupportItem>(), Array.Empty<ImageItem>());
+        Expect(failures, neither.Outline == null && neither.Thumbnail == null && neither.Name == "Test",
+            "a String with neither a support nor an image must keep its row with its name only");
+    }
+
+    // A String named Test, on the support and the image given, with no nails and no spool.
+    private static StringParams RowString(uint id, uint frame, uint image) => new StringParams(id, "Test", frame, null, null, image,
+        new StringPlacement(100, new PlacementPoint(0, 0), new PlacementCrop(0, 0, 1, 1)), Array.Empty<uint>(),
+        ComputePathParams.Default, string.Empty);
 
     // The anchored nails follow the image on the rail, because the image is picked first: the rail holds the image and its reset
     // button, then the anchored nails block, then the spools.

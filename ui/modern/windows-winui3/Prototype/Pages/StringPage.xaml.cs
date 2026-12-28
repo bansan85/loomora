@@ -14,6 +14,8 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -212,12 +214,13 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ApplyState();
     }
 
-    // Shows the rows of the Strings. The selection is cleared, so choosing a row again opens it.
+    // Shows a row for each String, with its support and its image. The selection is cleared, so choosing a row again opens it.
     private void ShowStringList()
     {
+        List<StringRow> rows = _strings.Select(stored => StringRow.Of(stored, _supports, _images)).ToList();
         Quietly(() =>
         {
-            StringList.ItemsSource = _strings.ToList();
+            StringList.ItemsSource = rows;
             StringList.SelectedItem = null;
         });
     }
@@ -231,15 +234,42 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
 
     private void StringList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_loading && StringList.SelectedItem is StringParams stored)
-            OpenString(stored);
+        if (!_loading && StringList.SelectedItem is StringRow row)
+            OpenString(row.Stored);
     }
 
     // The accessible name of a row is the name of its String.
     private void StringList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
-        if (!args.InRecycleQueue && args.Item is StringParams stored)
-            AutomationProperties.SetName(args.ItemContainer, stored.Name);
+        if (!args.InRecycleQueue && args.Item is StringRow row)
+            AutomationProperties.SetName(args.ItemContainer, row.Name);
+    }
+
+    // The "…" button of a row opens its menu.
+    private void StringActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: StringRow row } anchor)
+            ShowMenu(anchor, row.Stored);
+    }
+
+    // A press on the "…" button is not a click on its row, which would open the String too.
+    private void StringActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // The menu of a row: Edit… opens the editor of its String, as a click on the row does, and Delete deletes the String.
+    private void ShowMenu(FrameworkElement anchor, StringParams stored)
+    {
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenString(stored);
+        var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetName(delete, "Delete");
+        delete.Click += async (sender, args) => await DeleteAsync(stored);
+
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(delete);
+        flyout.ShowAt(anchor);
     }
 
     private void Add_Click(object sender, RoutedEventArgs e) => StartNew();
@@ -320,7 +350,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // Renames the String chosen in the list, after the person types its new name. The core checks the name (unique, 1 to 256).
     private async void Rename_Click(object sender, RoutedEventArgs e)
     {
-        if (StringList.SelectedItem is not StringParams stored)
+        if (StringList.SelectedItem is not StringRow { Stored: var stored })
             return;
         var box = new TextBox { Text = stored.Name };
         AutomationProperties.SetName(box, "New name of the String");
@@ -341,15 +371,19 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ReloadStrings();
     }
 
-    // Deletes the String chosen in the list. Its results stay (spec FR-043).
-    private async void Delete_Click(object sender, RoutedEventArgs e)
+    // Deletes a String from its row menu or from the selected row. Its results stay (spec FR-043).
+    private async Task DeleteAsync(StringParams stored)
     {
-        if (StringList.SelectedItem is not StringParams stored)
-            return;
         (SessionResult result, string? problem) = await JobsEntry.DeleteStringAsync(Session, stored.Id);
         if (!result.Succeeded && !result.Cancelled)
             ShowRefusal(problem ?? result.Reason);
         ReloadStrings();
+    }
+
+    private async void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (StringList.SelectedItem is StringRow { Stored: var stored })
+            await DeleteAsync(stored);
     }
 
     // Reads the Strings again and shows the list.
@@ -419,8 +453,8 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ShellWindow.Current?.RefreshHeader();
         ShowTabBar();
         AddButton.IsEnabled = !_editing && Session.HasProject;
-        RenameButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
-        DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringParams;
+        RenameButton.IsEnabled = !_editing && StringList.SelectedItem is StringRow;
+        DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringRow;
         ApplyEditableState();
         ShowProblem();
         ShowNailProblem();
