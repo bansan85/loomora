@@ -335,11 +335,9 @@ public sealed partial class StringPage
 
     private void UpdateCompare()
     {
-        if (CompareCheck == null || SinglePreview == null || ComparePreviews == null)
+        if (CompareCheck == null || ComparePreviews == null)
             return;
-        bool compare = CompareCheck.IsChecked == true;
-        SinglePreview.Visibility = Show(!compare);
-        ComparePreviews.Visibility = Show(compare);
+        ComparePreviews.Visibility = Show(CompareCheck.IsChecked == true);
     }
 
     // ---- saving ----

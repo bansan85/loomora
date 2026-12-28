@@ -2,7 +2,7 @@
 // three sub-tabs, Data, Parameters and Run. The page holds no rule of placement, exclusivity, deletion, default lines or length:
 // those come from the core through JobsEntry and FixedNailsSession. This file holds the list, the tabs and the state.
 // StringPage.Data.cs holds Data, StringPage.Parameters.cs holds Parameters, StringPage.Run.cs holds Run, and StringPage.Stage.cs
-// draws the stage of Data.
+// draws the stage that the three sub-tabs share.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -34,6 +34,9 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     private const string SpoolReason = "Choose a spool first.";
     private const string Unchanged = "The project is unchanged.";
     private const double TwoColumnsMinWidth = 960;
+
+    // The width (px) of the rail beside the stage: the rail of the Supports editor.
+    internal const double RailWidth = 340;
 
     // The sub-tabs in their order. The order is the Tag of the SelectorBarItem.
     internal enum Tab
@@ -95,7 +98,6 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     private readonly DispatcherQueueTimer _validateTimer;
     private bool _previewBusy;
     private bool _previewAgain;
-    private int _previewTicket;
     private int _validationTicket;
 
     // The lines of the path the layer runs over (0: no path is shown), and the String of that path.
@@ -372,15 +374,12 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
             ShowTab((Tab)number);
     }
 
-    // Shows a sub-tab. A sub-tab change saves nothing (contracts/ui.md section 4).
+    // Shows a sub-tab. A sub-tab change saves nothing (contracts/ui.md section 4). The stage is shared: it is drawn again with the
+    // mode of the sub-tab (ShowStageAsync).
     private void ShowTab(Tab tab)
     {
         _tab = tab;
-        if (tab == Tab.Data)
-            _ = ShowStageAsync();
-        // The preview of the run shows the support and the image of the String as they are now (its path is kept by RefreshPreviewAsync).
-        if (tab == Tab.Run)
-            _ = UpdatePreviewAsync();
+        _ = ShowStageAsync();
         ApplyState();
     }
 
@@ -398,18 +397,20 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the state of the controls ----
 
-    // Two columns from the page width TwoColumnsMinWidth. Below it the rail goes under the stage.
+    // Places the stage and the rail of the editor. Beside the stage the rail is RailWidth px wide, in the second column. Under the
+    // stage, the stage takes the first row and the rail the second, both as wide as the editor.
     private void ApplyLayout(double width)
     {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        RailColumn.Width = twoColumns ? new GridLength(340) : new GridLength(0);
-        DataPanel.ColumnSpacing = twoColumns ? 24 : 0;
+        bool besideStage = RailBesideStageAt(width);
+        RailColumn.Width = besideStage ? new GridLength(RailWidth) : new GridLength(0);
+        WizardPanel.ColumnSpacing = besideStage ? 24 : 0;
+        WizardPanel.RowSpacing = besideStage ? 0 : 12;
         Grid.SetColumn(StageHost, 0);
-        Grid.SetColumnSpan(StageHost, twoColumns ? 1 : 2);
-        Grid.SetRow(StageHost, twoColumns ? 1 : 0);
-        Grid.SetColumn(RailScroll, twoColumns ? 1 : 0);
-        Grid.SetColumnSpan(RailScroll, twoColumns ? 1 : 2);
-        Grid.SetRow(RailScroll, 1);
+        Grid.SetColumnSpan(StageHost, besideStage ? 1 : 2);
+        Grid.SetRow(StageHost, besideStage ? 1 : 0);
+        Grid.SetColumn(RailHost, besideStage ? 1 : 0);
+        Grid.SetColumnSpan(RailHost, besideStage ? 1 : 2);
+        Grid.SetRow(RailHost, 1);
     }
 
     // Sets the views and the actions from the state: the list or the editor, the sub-tab shown, and what the actions may do.
@@ -504,6 +505,12 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
 
     // The image a new String starts with: the only one of the project, or none.
     internal static uint? SoleImageId(IReadOnlyList<ImageItem> images) => images.Count == 1 ? (uint?)images[0].Id : null;
+
+    // Whether the rail stands beside the stage on a page of this width (px). Narrower, the rail goes under the stage.
+    internal static bool RailBesideStageAt(double pageWidth) => pageWidth >= TwoColumnsMinWidth;
+
+    // The stage is editable on Data and Parameters. Run only shows the path, so its stage is read-only.
+    internal static bool StageEditable(Tab tab) => tab != Tab.Run;
 
     // The anchored count of the run: "Anchored nails placed: <n> of <max>", with the numbers as they are.
     internal static string AnchoredCountText(int placed, int max) =>

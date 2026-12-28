@@ -1,7 +1,8 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
-// the order of the rail and the parts of a row of the list. The order check builds a page without a window, the others need no UI.
+// the order of the rail, the rail beside the stage, the one stage of the sub-tabs and the parts of a row of the list. The order
+// and stage checks build a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -48,6 +49,60 @@ internal static class StringPageSelfTest
         CheckTypedLimitsKept(failures);
         CheckAnchoredBlockAfterImage(failures);
         CheckStringRows(failures);
+        CheckRailBesideStage(failures);
+        CheckStageEditableOnTabs(failures);
+        CheckOneStage(failures);
+        CheckShowStringsBox(failures);
+    }
+
+    // The Show strings box sits under the stage. It starts checked and disabled, as no path is computed when the editor opens.
+    private static void CheckShowStringsBox(List<string> failures)
+    {
+        var page = new StringPage();
+        if (page.FindName("ShowStringsBox") is not Microsoft.UI.Xaml.Controls.CheckBox box)
+        {
+            failures.Add("string page, the Show strings check box must exist on the page");
+            return;
+        }
+        Expect(failures, box.IsChecked == true && !box.IsEnabled,
+            "the Show strings check box must start checked and disabled, as no path is computed yet");
+        Expect(failures, (string?)box.Content == "Show strings"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(box) == "Show strings",
+            "the Show strings check box must be labelled and named Show strings");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(box) == "string.show-strings-check",
+            "the Show strings check box must have the id string.show-strings-check");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetHelpText(box)
+                         == "Shows or hides the strings over the image, to check them against the original image.",
+            "the Show strings check box must explain what it shows, in its help text");
+    }
+
+    // The rail stands beside the stage from a page of 960 px, and goes under it on a narrower page, as the Supports editor does.
+    // The rail is 340 px wide.
+    private static void CheckRailBesideStage(List<string> failures)
+    {
+        Expect(failures, StringPage.RailWidth == 340, "the rail of the String editor must be 340 px wide");
+        Expect(failures, StringPage.RailBesideStageAt(960), "the rail must stand beside the stage on a page of 960 px");
+        Expect(failures, !StringPage.RailBesideStageAt(959.5), "the rail must go under the stage on a page narrower than 960 px");
+        Expect(failures, StringPage.RailBesideStageAt(ShellWindow.DefaultWidth - ShellWindow.NavPaneOpenWidth),
+            "the default window must leave a page of 960 px beside the open navigation pane");
+    }
+
+    // The one stage is editable on Data and Parameters, and read-only on Run, where the path is only looked at.
+    private static void CheckStageEditableOnTabs(List<string> failures)
+    {
+        Expect(failures, StringPage.StageEditable(StringPage.Tab.Data), "the stage must be editable on the Data sub-tab");
+        Expect(failures, StringPage.StageEditable(StringPage.Tab.Parameters), "the stage must be editable on the Parameters sub-tab");
+        Expect(failures, !StringPage.StageEditable(StringPage.Tab.Run), "the stage must be read-only on the Run sub-tab");
+    }
+
+    // One stage serves the three sub-tabs: the stage of the Run sub-tab and its preview box are gone.
+    private static void CheckOneStage(List<string> failures)
+    {
+        var page = new StringPage();
+        Expect(failures, page.FindName("PathStage") == null && page.FindName("SinglePreview") == null,
+            "the String editor must have one stage: no path stage and no preview box on the Run sub-tab");
+        Expect(failures, page.FindName("Stage") is JobStage { StageId: "string.stage" },
+            "the one stage of the String editor must keep the id string.stage");
     }
 
     // A row of the String list finds its support and its image in the lists of the project. A String whose support or image is
@@ -94,29 +149,30 @@ internal static class StringPageSelfTest
         new StringPlacement(100, new PlacementPoint(0, 0), new PlacementCrop(0, 0, 1, 1)), Array.Empty<uint>(),
         ComputePathParams.Default, string.Empty);
 
-    // The anchored nails follow the image on the rail, because the image is picked first: the rail holds the image and its reset
-    // button, then the anchored nails block, then the spools.
+    // The anchored nails follow the image on the rail, because the image is picked first: the rail holds the image, then the
+    // anchored nails block, then the image x and y, the reset button and the spools.
     private static void CheckAnchoredBlockAfterImage(List<string> failures)
     {
         var page = new StringPage();
-        if (page.FindName("Rail") is not Microsoft.UI.Xaml.Controls.StackPanel rail
+        if (page.FindName("DataPanel") is not Microsoft.UI.Xaml.Controls.StackPanel rail
             || page.FindName("ImageBox") is not Microsoft.UI.Xaml.Controls.ComboBox image
-            || page.FindName("ResetPlacementButton") is not Microsoft.UI.Xaml.Controls.Button reset
             || page.FindName("AnchoredSetTitle") is not Microsoft.UI.Xaml.Controls.TextBlock title
             || page.FindName("AnchoredSetBox") is not Microsoft.UI.Xaml.Controls.ComboBox set
             || page.FindName("NailProblemText") is not Microsoft.UI.Xaml.Controls.TextBlock problem
+            || page.FindName("ImagePositionRow") is not Microsoft.UI.Xaml.Controls.StackPanel position
+            || page.FindName("ResetPlacementButton") is not Microsoft.UI.Xaml.Controls.Button reset
             || page.FindName("SpoolPicker") is not Microsoft.UI.Xaml.Controls.ListView spools)
         {
-            failures.Add("string page, the rail, the image, the reset button, the anchored nails block and the spools must exist on the page");
+            failures.Add("string page, the rail, the image, the anchored nails block, the image x and y, the reset button and the spools must exist on the page");
             return;
         }
         List<Microsoft.UI.Xaml.UIElement> children = rail.Children.ToList();
-        var order = new Microsoft.UI.Xaml.UIElement[] { image, reset, title, set, problem, spools };
+        var order = new Microsoft.UI.Xaml.UIElement[] { image, title, set, problem, position, reset, spools };
         int[] indexes = order.Select(child => children.IndexOf(child)).ToArray();
         bool found = indexes.All(index => index >= 0);
         bool inOrder = indexes.Zip(indexes.Skip(1), (before, after) => before < after).All(ok => ok);
         Expect(failures, found && inOrder,
-               "the rail must hold the image, its reset button, the anchored nails title, set and problem text, then the spools, in this order");
+               "the rail must hold the image, the anchored nails title, set and problem text, the image x and y, the reset button and the spools, in this order");
     }
 
     // A new String keeps the maximum length and the line count the person typed when its support, image or spool changes. A field the

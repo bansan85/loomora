@@ -21,14 +21,11 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class StringPage
 {
-    // Sets the run: the preview stage (read only, as the Data stage is drawn), the timers of the preview and of the validation,
-    // and the hooks of the job and of the graphics card, which the page holds while it is loaded.
+    // Sets the run: the click that opens the path viewer, the timers of the preview and of the validation, and the hooks of the
+    // job and of the graphics card, which the page holds while it is loaded.
     private void ConfigureRun()
     {
-        PathStage.LayoutMode = true;
-        PathStage.ReadOnly = true;
-        PathStage.StoredOf = (geometry, canvas) => StringStage.PlacementOf(geometry, canvas, PathStage.ImageBoxSize);
-        PathStage.PathOpened += PathStage_PathOpened;
+        Stage.PathOpened += Stage_PathOpened;
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
         _previewTimer.Tick += (sender, e) => _ = RefreshPreviewAsync();
         _validateTimer.Interval = TimeSpan.FromMilliseconds(200);
@@ -49,7 +46,7 @@ public sealed partial class StringPage
             GpuInfo.Shared.Check();
             UpdateGpuItem();
             UpdateProgress();
-            _ = UpdatePreviewAsync();
+            _ = ShowStageAsync();
         };
         Unloaded += (sender, e) =>
         {
@@ -64,25 +61,12 @@ public sealed partial class StringPage
         UpdateCompare();
     }
 
-    // The preview of the run: the support and the fixed nail set as the Data stage draws them, the image with the placement of the
-    // String, then the path of the job over them (RefreshPreviewAsync). A call overtaken by a later one is dropped.
-    private async Task UpdatePreviewAsync()
-    {
-        int ticket = ++_previewTicket;
-        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
-        LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
-        PathStage.SetSupportColour(frame?.Background);
-        await StringStage.ShowSupportAsync(PathStage, Session, frame, layout, () => ticket == _previewTicket);
-        if (ticket != _previewTicket)
-            return;
-        await StringStage.ShowImageAsync(PathStage, Session, _imageId, _geometry, _adjustments, _placement,
-                                         () => ticket == _previewTicket);
-        if (ticket == _previewTicket)
-            await RefreshPreviewAsync();
-    }
+    // The Show strings box shows or hides the path strings. Nothing is stored: the path is drawn again.
+    private void ShowStringsBox_Click(object sender, RoutedEventArgs e) => _ = RefreshPreviewAsync();
 
     // The strings of the job drawn over the support of the String: the segments the core computes, in the order of its steps (the
-    // strings drawn so far while a run goes on). Only for the String the job was started for. A call while one is running is done after it.
+    // strings drawn so far while a run goes on). Only for the String the job was started for. A call while one is running is done
+    // after it. A click on the drawing opens the path viewer on Run, once the job is finished.
     private async Task RefreshPreviewAsync()
     {
         if (_previewBusy)
@@ -94,16 +78,18 @@ public sealed partial class StringPage
         try
         {
             PathComputationSession job = PathComputationSession.Shared;
-            // A click on the drawing opens the viewer only once the job is finished: the drawing at computation size is the whole path.
-            PathStage.CanOpenPath = job.IsDone;
+            Stage.CanOpenPath = job.IsDone && _tab == Tab.Run;
             (double Ax, double Ay, double Bx, double By)[]? segments = await job.SegmentsAsync();
             if (segments == null || job.JobString != _stringId)
             {
-                PathStage.SetPath(null);
+                ShowStringsBox.IsEnabled = false;
+                Stage.SetPath(null);
                 FollowPathLayer(null, 0);
                 return;
             }
-            PathStage.SetPath(PathViewOf(job, segments));
+            // The Show strings box hides the strings only: the layer still follows the lines of the path.
+            ShowStringsBox.IsEnabled = true;
+            Stage.SetPath(ShowStringsBox.IsChecked == true ? PathViewOf(job, segments) : null);
             FollowPathLayer(job.JobString, segments.Length);
         }
         finally
@@ -119,9 +105,9 @@ public sealed partial class StringPage
 
     private void LayerSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (PathStage == null)
+        if (Stage == null)
             return;
-        PathStage.SetStringLines((int)Math.Round(e.NewValue));
+        Stage.SetStringLines((int)Math.Round(e.NewValue));
     }
 
     // Sets the range of the layer slider: the lines of the path shown (FollowPathLayer); without a path, the lines of the job.
@@ -263,7 +249,7 @@ public sealed partial class StringPage
 
     // A click on the drawing of the path opens the path viewer: the drawing at the computation size (its PNG, from the job), over the
     // window. The download of the viewer saves that PNG. A finished job only (CanOpenPath).
-    private async void PathStage_PathOpened(object? sender, EventArgs e)
+    private async void Stage_PathOpened(object? sender, EventArgs e)
     {
         byte[]? png = await PathComputationSession.Shared.CanvasPngAsync();
         if (png == null)
