@@ -17,8 +17,9 @@ GROUP_IDS = {
     go.Layer.STRINGS: "level-3-strings",
     go.Layer.SPOOL: "spool",
 }
-# The attributes that place a drawing on the canvas. The pin head radius is left out: the heads grow when the nails are highlighted.
-GEOMETRY = r'\b(?:d|points|x|y|width|height|x1|y1|x2|y2|cx|cy)="[^"]*"'
+# The attributes that place a drawing on the canvas. The pin head radius and the stroke width are left out: both
+# grow when a layer is highlighted. The lookbehind keeps `stroke-width` from matching as `width`.
+GEOMETRY = r'(?<![\w-])(?:d|points|x|y|width|height|x1|y1|x2|y2|cx|cy)="[^"]*"'
 
 
 def group_of(svg: str, group_id: str) -> str:

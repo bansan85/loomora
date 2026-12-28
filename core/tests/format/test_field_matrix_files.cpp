@@ -56,6 +56,21 @@ IdMaps reference_ids() {
 
 std::string reference(const std::string &variant) { return std::string(FMT_FIELD_MATRIX_DIR) + "/" + variant + ".loomora"; }
 
+// What the reference file of `variant` holds. Its image 4294967295 is written as 4294967294 while
+// compute.json keeps 4294967295, so it has no item of an anchored set of that image (anchored_items
+// in tools/gen_field_matrix.py). matrix-max-id.loomora holds such an item.
+Entries reference_entries(const std::string &variant) {
+    Entries entries = Matrix::get().entries(variant);
+    const std::string prefix = "images/4294967295/anchored/";
+    for (Entries::iterator it = entries.begin(); it != entries.end();) {
+        if (it->first.compare(0, prefix.size(), prefix) == 0)
+            entries.erase(it++);
+        else
+            ++it;
+    }
+    return remap(entries, reference_ids());
+}
+
 const char *const kVariants[] = {"matrix",           "text-combining",      "text-emoji",
                                  "text-spaces",      "text-longest",        "min",
                                  "max",              "jobs-empty",          "empty",
@@ -223,7 +238,7 @@ TEST_CASE("field_matrix.reference_files", "[field_matrix][files]") {
         const std::string variant = kVariants[v];
         SECTION(variant) {
             const std::string path = reference(variant);
-            const Entries want = remap(Matrix::get().entries(variant), reference_ids());
+            const Entries want = reference_entries(variant);
             // The reader gives back exactly what the generator wrote, with the identifiers of the matrix.
             {
                 Opened o(path);

@@ -201,6 +201,7 @@ class Builder {
         add_anchored_sets();
         for (std::size_t i = 0; i < added[LOOMORA_KIND_RESULT].size(); ++i)
             add_result(added[LOOMORA_KIND_RESULT][i]);
+        set_export();
         for (int k = 0; k < 5; ++k) {
             std::vector<std::uint32_t> order;
             const Value &o = man["order"][names[k]];
@@ -301,9 +302,13 @@ class Builder {
         if (doc.HasMember("target"))
             target = spec(doc["target"]["entry"].GetString()).bytes;
         const Bytes thumb = spec(doc["thumbnail"]["entry"].GetString()).bytes;
-        const std::string json = std::string("{\"name\":") + dump(doc["name"]) + ",\"color_mode\":" + dump(doc["color_mode"]) +
-                                 ",\"shape\":" + dump(doc["shape"]) + ",\"width_px\":" + dump(doc["width_px"]) +
-                                 ",\"height_px\":" + dump(doc["height_px"]) + "}";
+        std::string json =
+            std::string("{\"name\":") + dump(doc["name"]) +
+            ",\"color_mode\":" + dump(doc["color_mode"]) + ",\"shape\":" + dump(doc["shape"]) +
+            ",\"width_px\":" + dump(doc["width_px"]) + ",\"height_px\":" + dump(doc["height_px"]);
+        if (doc.HasMember("width_cm"))
+            json += ",\"width_cm\":" + dump(doc["width_cm"]);
+        json += "}";
         std::uint32_t id = 0;
         INFO("add_image of the matrix image " << matrix_id << ": " << json << ", source " << source.size() << " bytes, target " << target.size()
                                               << " bytes, thumbnail " << thumb.size() << " bytes");
@@ -347,6 +352,7 @@ class Builder {
         d.RemoveMember("steps");
         d.RemoveMember("thumbnail");
         d.RemoveMember("settings");
+        d.RemoveMember("bookmarks"); // set after the add call, which holds the steps they name
         const Sequence seq = decode_sequence(spec(base + "sequence.bin").bytes);
         const Bytes thumb = spec(base + "thumb.png").bytes;
         std::string settings;
@@ -357,10 +363,24 @@ class Builder {
         REQUIRE(loomora_editor_add_result(e_, json.c_str(), seq.steps.empty() ? nullptr : &seq.steps[0], seq.steps.size(), &thumb[0],
                                           thumb.size(), settings.empty() ? nullptr : settings.c_str(), &id) == 0);
         ids_.kind[LOOMORA_KIND_RESULT][matrix_id] = id;
+        if (doc.HasMember("bookmarks"))
+            REQUIRE(loomora_editor_set_result_bookmarks(e_, id, dump(doc["bookmarks"]).c_str()) ==
+                    0);
         return id;
     }
 
   private:
+    // The export settings of the manifest, after the results: `checked` names their identifiers in
+    // the project.
+    void set_export() {
+        if (!manifest_->HasMember("export"))
+            return;
+        Document d;
+        d.CopyFrom((*manifest_)["export"], d.GetAllocator());
+        map_checked_results(d, ids_);
+        REQUIRE(loomora_editor_set_export(e_, dump(d).c_str()) == 0);
+    }
+
     // One anchored set per entry images/<image>/anchored/<set>/anchored.json (ADR 0048), after the
     // images.
     void add_anchored_sets() {

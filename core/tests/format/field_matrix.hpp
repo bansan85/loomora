@@ -333,6 +333,16 @@ inline void map_entry_member(Value &obj, const char *key, const IdMaps &ids, Doc
     }
 }
 
+// The checked results of the export settings `settings` (manifest.json "export") with the
+// identifiers `ids`.
+inline void map_checked_results(Value &settings, const IdMaps &ids) {
+    if (!settings.HasMember("transfer"))
+        return;
+    Value &checked = settings["transfer"]["checked"];
+    for (Value::ValueIterator i = checked.Begin(); i != checked.End(); ++i)
+        i->SetUint(ids.get(LOOMORA_KIND_RESULT, i->GetUint()));
+}
+
 // The expected entries of a project whose identifiers are `ids` (see the top of this file).
 inline Entries remap(const Entries &in, const IdMaps &ids) {
     Entries out;
@@ -388,6 +398,8 @@ inline Entries remap(const Entries &in, const IdMaps &ids) {
                     }
                     d["next_id"][nexts[k]].SetUint(top + 1);
                 }
+                if (d.HasMember("export"))
+                    map_checked_results(d["export"], ids);
             }
             s.bytes = to_bytes(dump(d));
         }

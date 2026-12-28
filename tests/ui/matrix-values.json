@@ -351,7 +351,7 @@
       {
         "id": 4294967295,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
-        "steps": 200,
+        "steps": 256,
         "spools": 3,
         "three_d": false
       },
@@ -771,6 +771,82 @@
     "manifest.entries.*.sha256": {
       "class": "derived",
       "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.export": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.safety_margin_percent": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.feed_rate": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.transfer": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.transfer.profile": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.transfer.results": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.transfer.checked": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.transfer.checked[]": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template.paper": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template.output": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template.printer": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template.margin_mm": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.template.overlap_mm": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.nail_file": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.nail_file.format": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.nail_file.feed_rate": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.nail_plan": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
+    },
+    "manifest.export.nail_plan.paper": {
+      "class": "unreachable",
+      "detail": "the export settings: no export page is typed by this matrix, expect_file checks that the saved file kept them"
     },
     "manifest.extensions": {
       "class": "unreachable",
@@ -1483,6 +1559,18 @@
     "result.settings.size": {
       "class": "unreachable",
       "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.bookmarks": {
+      "class": "unreachable",
+      "detail": "the Workshop bookmarks are not typed by this matrix"
+    },
+    "result.bookmarks[]": {
+      "class": "unreachable",
+      "detail": "the Workshop bookmarks are not typed by this matrix"
+    },
+    "result.bookmarks[].step": {
+      "class": "unreachable",
+      "detail": "the Workshop bookmarks are not typed by this matrix"
     },
     "jobs.version": {
       "class": "blocked",
