@@ -221,8 +221,8 @@ std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
         "\"density\":{\"method\":\"blue_noise\",\"percent\":20}");
 }
 
-// anchored_compute with the CPU engine, for a test that reads what only the CPU run does: "auto" takes the GPU of
-// the machine when it has a usable one.
+// anchored_compute with the CPU engine, for a test that reads what only the CPU run does: "auto"
+// takes the GPU of the machine when it has a usable one.
 std::string cpu_compute(const path_reference::Ids &ids, unsigned max_nails,
                         unsigned min_distance_mm) {
     return replace_text(anchored_compute(ids, max_nails, min_distance_mm), "\"engine\":\"auto\"",

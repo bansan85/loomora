@@ -520,8 +520,9 @@ TEST_CASE("elapsed_ms sums the clock over the advance calls that run", "[path][g
 // loomora_path_validate has no runtime argument, so it cannot create a device. The test checks that
 // it accepts a gpu request while every loader entry point would fail, and that the refusal comes at
 // job creation.
-// The request names the software adapter: validate refuses a hardware request once an earlier loomora_path_gpu_info
-// of this process found the hardware GPU unusable, and gpu_info never reads the software adapter.
+// The request names the software adapter: validate refuses a hardware request once an earlier
+// loomora_path_gpu_info of this process found the hardware GPU unusable, and gpu_info never reads
+// the software adapter.
 TEST_CASE("loomora_path_validate accepts a gpu request and creates no device",
           "[path][gpu-fallback]") {
     Rig rig;
