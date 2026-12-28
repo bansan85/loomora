@@ -2,8 +2,8 @@
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
 // the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list, the anchored
-// nails of the stage and the image shown under a path. The order, stage and image checks build a page without a window, the others
-// need no UI.
+// nails of the stage, the key that keeps them, and the image shown under a path. The order, stage and image checks build a page
+// without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -59,6 +59,7 @@ internal static class StringPageSelfTest
         CheckAnchoredNailsLayout(failures);
         CheckCoverGray(failures);
         CheckAnchoredRequestBox(failures);
+        CheckAnchoredRunKey(failures);
     }
 
     // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
@@ -107,6 +108,41 @@ internal static class StringPageSelfTest
         Expect(failures, layout.Count == 2 && layout[0] == new LayoutNailMm(3, 1.5, -2, 4) && layout[1] == new LayoutNailMm(4, 0, 7.25, 4),
             "an anchored nail must keep its id, its centre in mm and its diameter");
     }
+
+    // The anchored nails stay on the stage while the inputs of their run hold: the same set, image, support, frame, geometry,
+    // adjustments and placement. Any other input, and a missing key, starts a run.
+    private static void CheckAnchoredRunKey(List<string> failures)
+    {
+        var frame = new FrameInfo(5, "Support", false, 40, 20, Array.Empty<double>(), "#ffffff", "{}");
+        AnchoredRunKey key = AnchoredKeyOf(frame);
+        Expect(failures, StringStage.SameAnchoredRun(key, AnchoredKeyOf(frame)),
+            "a run with the same inputs must keep the anchored nails on the stage");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Source = new AnchoredSource(4, 7, 5) }),
+            "a change of the anchored set must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Source = new AnchoredSource(3, 8, 5) }),
+            "a change of the image must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Source = new AnchoredSource(3, 7, 6) }),
+            "a change of the support must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Frame = new FrameInfo(5, "Support", false, 40, 20,
+                Array.Empty<double>(), "#ffffff", "{}") }),
+            "a new read of the support from the project must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Geometry = new ImageGeometry(90, false, false) }),
+            "a change of the rotation of the image must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Adjustments = key.Adjustments with { Brightness = 0.5 } }),
+            "a change of an adjustment of the image must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Placement = key.Placement with { ZoomPercent = 120 } }),
+            "a change of the zoom of the image must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Placement = key.Placement with { Pan = new PlacementPoint(1, 0) } }),
+            "a change of the pan of the image must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, null),
+            "a String without a key must run again, so that its reason is shown");
+        Expect(failures, !StringStage.SameAnchoredRun(null, key), "nothing on the stage must not be the same run as a key");
+    }
+
+    // The key of a run with the given support frame: the set 3 and the image 7 of the support 5, at 100 % with no pan or crop.
+    private static AnchoredRunKey AnchoredKeyOf(FrameInfo frame) => new AnchoredRunKey(new AnchoredSource(3, 7, 5),
+        new ImageGeometry(0, false, false), new ImageAdjustments(0, 0, 1, 0, null, false, false, "auto"),
+        new StringPlacement(100, new PlacementPoint(0, 0), new PlacementCrop(0, 0, 1, 1)), frame);
 
     // The gray of a target is cut to the proportions of the support box, centred, so the run does not stretch it over the box. A gray
     // of the box's proportions keeps all its pixels.
