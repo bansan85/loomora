@@ -325,7 +325,7 @@ internal sealed class UiTestFiles
                     !root.TryGetProperty("project_id", out JsonElement project) || project.ValueKind != JsonValueKind.String ||
                     !root.TryGetProperty("result_id", out JsonElement result) || result.ValueKind != JsonValueKind.Number ||
                     !root.TryGetProperty("step", out JsonElement stepElement) || !stepElement.TryGetInt64(out long read) ||
-                    !root.TryGetProperty("bookmarks", out JsonElement marks) || marks.ValueKind != JsonValueKind.Array ||
+                    root.TryGetProperty("bookmarks", out _) || // the bookmarks are in the project file
                     !root.TryGetProperty("updated_at", out JsonElement updated) || updated.ValueKind != JsonValueKind.String)
                     return "the record " + name + " does not have the members of a progress record";
                 steps.Add(read);
