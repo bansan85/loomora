@@ -273,7 +273,8 @@ jobs:
           cmake --preset host-msvc
           cmake --build --preset host-msvc
       - name: ctest of the host-msvc preset (selftest and Catch2)
-        run: ctest --preset host-msvc
+        # The log names the failing cases: LastTest.log stays on the runner.
+        run: ctest --preset host-msvc --output-on-failure
       - name: Verify (quick, MSVC, without the strict C++11 check and without the ctest run above)
         run: |
           # --only names the Win32 vectors (run-vectors-legacy): the kind `vectors` would also select the Modern
