@@ -21,8 +21,9 @@ The request and the target are built the way the UI builds them:
   - the target: ImageEditPipeline.BuildTargetAsync, the flip and the crop of the String (loomora_image_crop_rotate),
     without the adjustments. The job applies them itself (research D2).
   - the count: max_nails of the case, in the rules of the image.
-The matrix holds the placements that the image type allows (data-model.md): edge and density on both types, and mesh
-on solid shapes. An anchored mesh follows the contours. Motif is not in the matrix: its run reports no placed count.
+The matrix holds the placements that the image type allows (data-model.md, ADR 0044 point 4): edge on both types,
+density on a photograph, and mesh on solid shapes. An anchored mesh follows the contours. Motif is not in the matrix:
+its run reports no placed count.
 
 Usage:
   python tools/gen_string_placements.py [PROJECT] [--dll PATH] [--csv-dir DIR] [--render-dir DIR] [--no-renders]
@@ -494,9 +495,10 @@ def build_variants(image_type, max_nails):
             cases.append(("edge-%s-%d-%d-%s" % (detector, low, high, count_label),
                           {"placement": "edge", "count": count,
                            "edge": {"detector": detector, "low_threshold": low, "high_threshold": high}}))
-        cases.append(("density-blue-noise-20-%s" % count_label,
-                      {"placement": "density", "count": count, "density": DENSITY}))
-        if image_type == "solid_shapes":
+        if image_type == "photograph":
+            cases.append(("density-blue-noise-20-%s" % count_label,
+                          {"placement": "density", "count": count, "density": DENSITY}))
+        else:
             for method, label in MESH_METHODS:
                 for spacing in MESH_SPACINGS:
                     cases.append(("mesh-%s-%dmm-%s" % (label, spacing, count_label),
