@@ -213,6 +213,43 @@ std::vector<PointUm> outer_contour_um(const Geometry &support) {
     return loop;
 }
 
+// The rules of the outline nodes of a mesh: their spacing, the kind of a sample (0 for a sample
+// outside the layout), the distance to the support edge and the cancel request.
+struct LoopRules {
+    std::int64_t spacing_um;
+    std::function<std::uint32_t(const PointUm &)> kind_of;
+    std::function<bool(const PointUm &)> clear;
+    std::function<bool()> attempt;
+};
+
+// Appends to `nails` the samples of `loops` (loop_samples) that lie in the layout, clear the
+// support edge and keep the minimum distance of `kept`, which takes them. The other samples of the
+// layout are counted in `refused`. Returns false when the run is cancelled.
+bool add_loop_nails(const std::vector<ShapeLoop> &loops, const LoopRules &rules, DistanceGrid &kept,
+                    std::vector<PlacedNail> &nails, std::uint64_t &refused) {
+    for (std::size_t k = 0; k < loops.size(); ++k) {
+        const std::vector<PointUm> samples = loop_samples(loops[k], rules.spacing_um);
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+            if (!rules.attempt())
+                return false;
+            const std::uint32_t kind = rules.kind_of(samples[i]);
+            if (kind == 0)
+                continue;
+            if (!rules.clear(samples[i]) || !kept.accepts(samples[i].x, samples[i].y)) {
+                ++refused;
+                continue;
+            }
+            kept.insert(samples[i].x, samples[i].y, static_cast<std::uint32_t>(nails.size()));
+            PlacedNail nail;
+            nail.kind = kind;
+            nail.x_um = samples[i].x;
+            nail.y_um = samples[i].y;
+            nails.push_back(nail);
+        }
+    }
+    return true;
+}
+
 // The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
 // half steps from the left edge of the box and the fine row q the half steps down from its top edge, so the
 // corners of the cells lie on the even rows and columns. Each node is visited once, in row-major order.
@@ -396,17 +433,17 @@ DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_u
 
 // The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
 // whose radii follow the density field (rule R7), sized by the field through target_size_um. The
-// refinement refuses the nodes that clear rejects (the distance to the outer contour). Then the
-// nodes closer than the minimum distance to a node kept before are dropped, in generation order.
+// refinement refuses the nodes that clear rejects. Then the nodes closer than the minimum distance
+// to a node kept before are dropped, in generation order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field,
                                        const FrameBox &frame, std::int64_t spacing_um,
                                        std::int64_t min_distance_um, std::uint64_t seed,
                                        std::uint64_t &dropped, const ShapeDomain *shape,
-                                       std::uint64_t &constraint_dropped, bool outline_nails,
+                                       std::uint64_t &constraint_dropped,
                                        const std::function<bool(const PointUm &)> &clear) {
     DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
-    input.outline_nails = outline_nails;
+    input.outline_nails = false; // mesh_placement samples the outline itself
     input.node_accepts = clear;
     // The contour mode (ADR 0036): the nails lie in the solid shape, and its outline is a constraint of the triangulation.
     if (shape != NULL) {
@@ -520,35 +557,18 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 const std::vector<ShapeLoop> outline_loops(1, outer);
                 const std::vector<ShapeLoop> &loops = contours ? shape.loops : outline_loops;
                 const double band_mm = mesh_band_mm(out.spacing_um);
-                for (std::size_t k = 0; k < loops.size(); ++k) {
-                    const std::vector<PointUm> samples = loop_samples(loops[k], out.spacing_um);
-                    for (std::size_t i = 0; i < samples.size(); ++i) {
-                        if (!attempt()) {
-                            out.cancelled = true;
-                            return out;
-                        }
-                        // The samples of the outer contour lie on it by construction: their kind is
-                        // the boundary.
-                        const std::uint32_t kind =
-                            contours ? layout_kind(support, band_mm, samples[i].x, samples[i].y)
-                                     : static_cast<std::uint32_t>(kKindBoundary);
-                        if (kind == 0)
-                            continue;
-                        if (!clear(samples[i])) {
-                            ++refused;
-                            continue;
-                        }
-                        if (!kept.accepts(samples[i].x, samples[i].y)) {
-                            ++refused;
-                            continue;
-                        }
-                        kept.insert(samples[i].x, samples[i].y, static_cast<std::uint32_t>(out.nails.size()));
-                        PlacedNail nail;
-                        nail.kind = kind;
-                        nail.x_um = samples[i].x;
-                        nail.y_um = samples[i].y;
-                        out.nails.push_back(nail);
-                    }
+                // The samples of the outer contour lie on it by construction: their kind is the
+                // boundary.
+                const LoopRules rules = {
+                    out.spacing_um,
+                    [contours, &support, band_mm](const PointUm &p) -> std::uint32_t {
+                        return contours ? layout_kind(support, band_mm, p.x, p.y)
+                                        : static_cast<std::uint32_t>(kKindBoundary);
+                    },
+                    clear, attempt};
+                if (!add_loop_nails(loops, rules, kept, out.nails, refused)) {
+                    out.cancelled = true;
+                    return out;
                 }
                 if (contours) {
                     hooks.accepts = [&shape, &support, &clear, &kept,
@@ -609,12 +629,36 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 return out;
             }
             out.dropped_min_distance = 0;
-            // The outline nails of the interior fill come only with the outline member; the contour
-            // mode keeps them.
-            out.nails =
+            // With the outline member, one nail every spacing along the outline comes first, as in
+            // the adaptive grid, and no vertex lies closer than the spacing to one of them. The
+            // contour mode takes the vertices of its contours.
+            std::uint64_t refused = 0;
+            DistanceGrid kept(min_distance_um);
+            DistanceGrid near_outline(std::max(out.spacing_um, min_distance_um));
+            if (params.outline && !contours) {
+                const std::vector<ShapeLoop> loops(1, ShapeLoop{outer_contour_um(support), true});
+                const LoopRules rules = {out.spacing_um,
+                                         [](const PointUm &) -> std::uint32_t {
+                                             return static_cast<std::uint32_t>(kKindBoundary);
+                                         },
+                                         clear, attempt};
+                if (!add_loop_nails(loops, rules, kept, out.nails, refused)) {
+                    out.cancelled = true;
+                    return out;
+                }
+                for (std::size_t i = 0; i < out.nails.size(); ++i)
+                    near_outline.insert(out.nails[i].x_um, out.nails[i].y_um,
+                                        static_cast<std::uint32_t>(i));
+            }
+            const auto gives_way = [&clear, &near_outline](const PointUm &p) {
+                return clear(p) && near_outline.accepts(p.x, p.y);
+            };
+            const std::vector<PlacedNail> vertices =
                 delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
                                out.dropped_min_distance, contours ? &shape : NULL,
-                               out.dropped_constraint_sides, contours || params.outline, clear);
+                               out.dropped_constraint_sides, gives_way);
+            out.nails.insert(out.nails.end(), vertices.begin(), vertices.end());
+            out.dropped_min_distance += refused;
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
         if (out.nails.size() <= static_cast<std::size_t>(params.count))

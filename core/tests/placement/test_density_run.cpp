@@ -94,8 +94,9 @@ TEST_CASE("the density run places nails inside the support at the minimum distan
 TEST_CASE("without the interior target every nail lies on the selected contour",
           "[density-run][placement]") {
     // An exclusion square of 60 mm in the 100 mm support: its 240 mm of contour takes the 40 nails,
-    // 6 mm apart. The
-    // outer contour is not selected, so no nail is refused for the support edge.
+    // 6 mm apart along it. The two nails around a corner are 4.24 mm apart in a straight line, so
+    // the minimum distance is 4 mm. The outer contour is not selected, so no nail is refused for
+    // the support edge.
     Geometry g = flat_geometry(128);
     g.exclusions.push_back(square(30.0));
     Params p = density_params();
@@ -103,6 +104,7 @@ TEST_CASE("without the interior target every nail lies on the selected contour",
     p.targets.exclusions = true;
     p.targets.interior = false;
     p.count = 40;
+    p.min_distance_mm = 4.0;
     const placement::Result r = placement::place(p, g, NULL, NULL);
     REQUIRE(r.nails.size() == 40u);
     // The image is flat, so the reason is no_detail (R7), though every nail is placed.

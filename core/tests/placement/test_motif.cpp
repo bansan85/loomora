@@ -427,11 +427,15 @@ TEST_CASE("test_eulerian_path_is_a_motif_pattern", "[placement][motif]") {
         require_refusal(r, placement::RefusalCode::kForeignMember,
                         "step_mm is not a member of eulerian_path");
     }
-    SECTION("the object of another pattern is refused") {
-        REQUIRE_FALSE(placement::parse_motif(
+    SECTION("the object of another pattern is kept and checked") {
+        REQUIRE(placement::parse_motif(
             "{\"pattern\":\"eulerian_path\",\"triangulation\":{\"spacing_mm\":5}}", m, r));
-        require_refusal(r, placement::RefusalCode::kForeignMember,
-                        "triangulation is not a member of eulerian_path");
+        REQUIRE(m.pattern == placement::MotifPattern::kEulerianPath);
+        REQUIRE(m.triangulation.spacing_um == 5000);
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"eulerian_path\",\"triangulation\":{\"spacing_mm\":100.5}}", m, r));
+        require_refusal_part(r, placement::RefusalCode::kParameterOutOfRange,
+                             "triangulation.spacing_mm");
     }
     SECTION("the spool string diameter does not apply to it") {
         REQUIRE(placement::check_string_diameter(eulerian_motif(1000), 5000, r));
@@ -735,8 +739,8 @@ TEST_CASE("test_eulerian_path_long_spacing_keeps_the_far_corners", "[placement][
     const placement::MotifPlacement p = place_ok(square_shape(50.0), eulerian_motif(60000), 2000);
     REQUIRE(p.nails.size() == 2);
     REQUIRE(p.edges.size() == 1);
-    REQUIRE(has_nail_at(p, 0, 0));
-    REQUIRE(has_nail_at(p, 50000, 50000));
+    REQUIRE(has_nail_at(p, -25000, -25000));
+    REQUIRE(has_nail_at(p, 25000, 25000));
 }
 
 TEST_CASE("test_eulerian_path_places_hole_outlines", "[placement][motif]") {

@@ -268,6 +268,13 @@ std::vector<loomora_nail> nails_of(const loomora_placement *h) {
     return nails;
 }
 
+// Adds one member, such as "shape":{...}, to the params object of a call.
+void add_member(Call &c, const std::string &member) {
+    const size_t end = c.json.rfind('}');
+    REQUIRE(end != std::string::npos);
+    c.json = c.json.substr(0, end) + "," + member + "}";
+}
+
 // A synthetic method, for the read functions: one nail per millimetre along x, from 1 mm to kLineNails mm, each
 // one a boundary nail. Only the outline is wired to its method (method_of gives place_outline); edge, density and
 // mesh are not yet (method_of gives NULL), so this method is what gives a result with nails here.
@@ -303,11 +310,13 @@ TEST_CASE("placement run: each placement with its image gives a handle", "[place
         INFO(placements[i]);
         Probe probe = {0, 0, 0};
         Spec spec = spec_for(f, placements[i]);
-        // The outer contour of the support keeps no nail on its edge, so a density run takes its
-        // interior.
+        Call call = call_of(spec);
+        // A density run places nails on the outer contour of its nailing area, and a nail on the
+        // support edge is refused. A nailing area inside the support keeps every nail.
         if (std::string(placements[i]) == "density")
-            spec.targets = kInteriorOnly;
-        const Outcome o = run_call(f.editor, call_of(spec), &probe);
+            add_member(call,
+                       "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":150,\"height_mm\":150}");
+        const Outcome o = run_call(f.editor, call, &probe);
         REQUIRE(o.rc == 0);
         REQUIRE(o.handle != NULL);
         REQUIRE(probe.calls >= 1);
@@ -745,9 +754,7 @@ namespace {
 // maximum) added at the end.
 Call call_with_limits(const Fixture &f, const std::string &extra) {
     Call c = call_of(spec_for(f, "outline"));
-    const size_t end = c.json.rfind('}');
-    REQUIRE(end != std::string::npos);
-    c.json = c.json.substr(0, end) + "," + extra + "}";
+    add_member(c, extra);
     return c;
 }
 

@@ -363,9 +363,10 @@ Verdict check_of(Editor &editor, const std::string &params, int32_t has_image) {
 }
 
 // The reason that loomora_placement_run gives for a request that it refuses as an answer.
-std::string run_reason(Editor &editor, const std::string &params) {
+std::string run_reason(Editor &editor, const std::string &params,
+                       const std::vector<uint8_t> *gray = NULL, double half_mm = 25.0) {
     Answer answer;
-    run_ok(editor, params, answer);
+    run_ok(editor, params, answer, gray, half_mm);
     CHECK(text_of(answer.doc, "status") == "refused");
     return text_of(answer.doc, "reason");
 }
@@ -479,7 +480,11 @@ TEST_CASE("test_motif_validate_does_not_place", "[placement][motif]") {
     const std::string v4 = request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":100}}", base);
     const std::string v3 = request(kHatching45, base + ",\"max_nails\":5");
     CHECK(run_reason(editor, v4).size() > 0);
-    CHECK(run_reason(editor, v3).size() > 0);
+    // Without an image the shape is the support, and every nail of the pattern lies on its edge. V3
+    // needs an image inside the support, so that the run keeps nails to count.
+    const std::vector<uint8_t> gray = square_image(false);
+    CHECK(run_reason(editor, v3, &gray, kWideHalfMm).find("above the limit of 5") !=
+          std::string::npos);
     CHECK(validate_of(editor, v4).code == 0);
     CHECK(validate_of(editor, v3).code == 0);
     CHECK(check_of(editor, v4, 0).code == 0);
