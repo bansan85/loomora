@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -60,6 +61,7 @@ internal static class StringPageSelfTest
         CheckCoverGray(failures);
         CheckAnchoredRequestBox(failures);
         CheckAnchoredRunKey(failures);
+        CheckListCancelsAnchoredRun(failures);
     }
 
     // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
@@ -137,6 +139,16 @@ internal static class StringPageSelfTest
         Expect(failures, !StringStage.SameAnchoredRun(key, null),
             "a String without a key must run again, so that its reason is shown");
         Expect(failures, !StringStage.SameAnchoredRun(null, key), "nothing on the stage must not be the same run as a key");
+    }
+
+    // Leaving the editor cancels the anchored run in progress, so the session is free once that run ends.
+    private static void CheckListCancelsAnchoredRun(List<string> failures)
+    {
+        var page = new StringPage();
+        var cancel = (CancellationTokenSource)typeof(StringPage)
+            .GetField("_anchoredCancel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!;
+        page.ShowList();
+        Expect(failures, cancel.IsCancellationRequested, "leaving the String editor must cancel the anchored run in progress");
     }
 
     // The key of a run with the given support frame: the set 3 and the image 7 of the support 5, at 100 % with no pan or crop.

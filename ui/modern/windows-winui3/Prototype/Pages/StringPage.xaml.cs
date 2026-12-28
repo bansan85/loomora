@@ -337,10 +337,11 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ApplyState();
     }
 
-    // Returns to the list. The editor's choices are dropped.
+    // Returns to the list. The editor's choices are dropped, and the anchored run in progress is cancelled.
     private void CloseEditor()
     {
         _editing = false;
+        CancelAnchoredNails();
         ShowStringList();
         ApplyState();
     }

@@ -85,8 +85,7 @@ public sealed partial class StringPage
         if (StringStage.SameAnchoredRun(_anchoredKey, wanted))
             return;
         _anchoredKey = wanted;
-        _anchoredCancel.Cancel();
-        _anchoredCancel = new CancellationTokenSource();
+        CancelAnchoredNails();
         if (_anchoredQueued)
             return;
         _anchoredQueued = true;
@@ -96,6 +95,13 @@ public sealed partial class StringPage
             await ShowAnchoredNailsAsync(_anchoredCancel.Token);
             return true;
         });
+    }
+
+    // Cancels the run in progress, so the session is free once it ends. A run that waits starts later and reads the String then.
+    private void CancelAnchoredNails()
+    {
+        _anchoredCancel.Cancel();
+        _anchoredCancel = new CancellationTokenSource();
     }
 
     // The inputs of the anchored run of the String as it is now. Null when the String shows no anchored nails, or its support is not in
@@ -179,7 +185,8 @@ public sealed partial class StringPage
         }
         catch (ImageException ex)
         {
-            ShowAnchoredRefusal(ex.Message);
+            if (!cancel.IsCancellationRequested)
+                ShowAnchoredRefusal(ex.Message);
         }
     }
 
