@@ -57,6 +57,8 @@ public sealed partial class WorkshopPage : Page
     public WorkshopPage()
     {
         InitializeComponent();
+        // Attached once the XAML is parsed: the bounds and the value of the slider then store no pace.
+        PaceSlider.ValueChanged += PaceSlider_ValueChanged;
         Notice.WireAll(this);
         if (!VoiceAvailable)
         {
