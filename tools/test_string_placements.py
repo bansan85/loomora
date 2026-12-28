@@ -37,11 +37,11 @@ IMAGE_TOLERANCE_MM = 0.25
 # The placements of an anchored image, by image type (data-model.md, Anchored rules).
 ALLOWED_BY_IMAGE = {
     "photograph": {"edge", "density"},
-    "solid_shapes": {"edge", "density", "mesh", "motif"},
+    "solid_shapes": {"edge", "mesh", "motif"},
 }
-# The rows of the matrix of the solid-shapes fixture (gen.build_variants): edge, density and mesh, each at 50 and at
-# max_nails.
-EXPECTED_ROWS = 16
+# The rows of the matrix of the solid-shapes fixture (gen.build_variants): three edge and four mesh variants, each at
+# 50 and at max_nails.
+EXPECTED_ROWS = 14
 
 
 def sq_distance(a, b):
@@ -103,6 +103,13 @@ class StringPlacementTest(unittest.TestCase):
         self.assertIsNotNone(self.session.anchored_id)
         self.assertIsNotNone(self.session.anchored)
         self.assertEqual(self.session.anchored["image"], self.session.image_id)
+
+    def test_matrix_holds_only_the_placements_the_image_type_allows(self):
+        for image_type, expected in (("photograph", {"edge", "density"}), ("solid_shapes", {"edge", "mesh"})):
+            with self.subTest(image_type=image_type):
+                placements = {v["placement"] for _, v in gen.build_variants(image_type, self.session.max_nails)}
+                self.assertEqual(placements, expected)
+                self.assertTrue(placements <= ALLOWED_BY_IMAGE[image_type])
 
     def test_every_row_of_the_matrix_is_written_and_none_is_refused(self):
         self.assertEqual(len(self.rows()), EXPECTED_ROWS, "the matrix of the fixture has %d rows" % EXPECTED_ROWS)

@@ -61,25 +61,6 @@
       }
     },
     {
-      "csv": "density-blue-noise-20-n50.csv",
-      "name": "density-blue-noise-20-n50",
-      "params": {
-        "count": 50,
-        "density": {
-          "method": "blue_noise",
-          "percent": 20
-        },
-        "placement": "density"
-      },
-      "report": {
-        "kinds": {
-          "interior": 50
-        },
-        "placed": 50,
-        "requested": 50
-      }
-    },
-    {
       "csv": "mesh-grid-5mm-n50.csv",
       "name": "mesh-grid-5mm-n50",
       "params": {
@@ -212,25 +193,6 @@
           "interior": 44
         },
         "placed": 44,
-        "requested": 100000
-      }
-    },
-    {
-      "csv": "density-blue-noise-20-nmax.csv",
-      "name": "density-blue-noise-20-nmax",
-      "params": {
-        "count": 100000,
-        "density": {
-          "method": "blue_noise",
-          "percent": 20
-        },
-        "placement": "density"
-      },
-      "report": {
-        "kinds": {
-          "interior": 178
-        },
-        "placed": 178,
         "requested": 100000
       }
     },
