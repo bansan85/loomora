@@ -178,8 +178,13 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason and
-    // the resolution, and the progress bar.
+    // The run uses a lower resolution than the one chosen when its level is above the chosen one: the memory limit lowers it.
+    // The chosen index is clamped to the resolutions, as the resolution box is read.
+    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
+        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
+
+    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason, the notice
+    // of a lower resolution, and the progress bar.
     private void UpdateProgress()
     {
         if (ProgressPhaseText == null || LinesBox == null)
@@ -210,10 +215,9 @@ public sealed partial class StringPage
         ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
         ProgressReasonText.Text = job.Error ?? StopText(job);
 
-        int requested = Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1);
-        ProgressLevelText.Text = job.Level > requested
+        ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
             ? "Lower resolution used: memory is limited"
-            : "Resolution: " + Resolutions[Math.Clamp((int)job.Level, 0, Resolutions.Length - 1)].Replace('_', ' ');
+            : string.Empty;
 
         double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
         ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
