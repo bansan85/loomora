@@ -221,6 +221,14 @@ std::string density_compute(const path_reference::Ids &ids, unsigned max_nails,
         "\"density\":{\"method\":\"blue_noise\",\"percent\":20}");
 }
 
+// anchored_compute with the CPU engine, for a test that reads what only the CPU run does: "auto"
+// takes the GPU of the machine when it has a usable one.
+std::string cpu_compute(const path_reference::Ids &ids, unsigned max_nails,
+                        unsigned min_distance_mm) {
+    return replace_text(anchored_compute(ids, max_nails, min_distance_mm), "\"engine\":\"auto\"",
+                        "\"engine\":\"cpu\"");
+}
+
 // The compute text of an anchored project, built from its items (anchored_compute or one of its fills).
 using ComputeText = std::string (*)(const path_reference::Ids &, unsigned, unsigned);
 
@@ -833,7 +841,8 @@ TEST_CASE("anchored String: a budget that holds the canvas but not the run's hea
     fstest::ScratchDir dir("anchored-budget");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_anchored(dir.file("budget.loomora"), 120, 2, &ids, &project));
+    // The candidate heaps belong to the CPU engine.
+    REQUIRE(open_anchored_with(dir.file("budget.loomora"), cpu_compute, 1, 120, 2, &ids, &project));
     const std::string request = "{\"string\":1}";
     const std::vector<std::uint8_t> target = disk_rgba();
     const uint64_t one_mib = 1024ull * 1024ull;
