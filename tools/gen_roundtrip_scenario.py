@@ -33,8 +33,9 @@ SETTLE_MS = 800        # what a page needs after a save or a rename to refill it
 MAX_ID = 4294967295
 MAX_ID_FILE = 4294967294       # the identifier the matrix projects written by --build hold in place of MAX_ID
 MATRIX = "matrix/matrix.loomora"
+# manifest.export is written once the person chooses export settings, which these parts do not.
 IGNORE_PROJECT = ["manifest.project_id", "manifest.created_at", "manifest.modified_at", "manifest.generator",
-                  "manifest.extensions"]
+                  "manifest.extensions", "manifest.export"]
 ORIENTATION_IMAGE = "images/exif-orientation-6.jpg"
 ORIENTATION_NAME = "exif-orientation-6"
 UPRIGHT_W, UPRIGHT_H = 16, 32       # the size of every image once its orientation is applied
@@ -97,13 +98,14 @@ def part_images(values):
     rows = [[name, summary] for _, name in imports]
     steps = new_over_saved() + [{"set": "project.title-box", "value": "Images"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(imports):
-        # "+" opens the editor of the new image on Source (spec 014 FR-010). Anchored nails shows the default fill, and the page
+        # "+" opens the editor of the new image on Source (spec 014 FR-010). Anchored nails shows no fill, as a new image has no set. The page
         # title closes the editor. The first image does not navigate (no first-run flow after an add).
         steps += [{"pick": path},
                   {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
                   {"expect_enabled": "images.edit-name-box", "timeout_ms": OPEN_MS},
                   {"go": "images.tab-anchored"},
-                  {"expect": "images.anchored-fill-combo", "value": "", "timeout_ms": OPEN_MS},
+                  {"expect_enabled": "images.anchored-add-set-button", "timeout_ms": OPEN_MS},
+                  {"expect_absent": "images.anchored-fill-combo"},
                   {"invoke": "shell.page-title-button"}]
         steps += [{"expect_list": lst, "rows": [[n, summary] for _, n in imports[:k + 1]]}]
     steps += [{"pick": "project-images.loomora"},

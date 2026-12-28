@@ -30,6 +30,6 @@
     {"expect": "supports.stage", "contains": "Support 200.0 × 200.0 mm", "timeout_ms": 10000},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button"},
-    {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000}
+    {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]], "timeout_ms": 10000}
   ]
 }
