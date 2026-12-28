@@ -29,6 +29,10 @@ constexpr double kMaxFrameCoordinateMm = 1000000.0;
 // Size of the parameters JSON text, in bytes (research R10).
 constexpr std::size_t kMaxParamsBytes = 4096;
 
+// Vertices of the solid shapes of a raster over all their rings (loomora_placement_solid_shapes): a
+// raster that traces to more is refused.
+constexpr std::size_t kMaxSolidVertices = 1000000;
+
 } // namespace placement
 } // namespace loomora
 

@@ -55,6 +55,7 @@
  "_loomora_placement_read",
  "_loomora_placement_report",
  "_loomora_placement_free",
+ "_loomora_placement_solid_shapes",
 
  "_loomora_project_open_path",
  "_loomora_project_open_memory",

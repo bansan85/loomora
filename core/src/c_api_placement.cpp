@@ -8,6 +8,9 @@
 // loomora_fill_check (spec 011, tasks.md section G) gives the fill rules of placement/fill_rules.hpp by name. It
 // needs no editor and allocates nothing.
 //
+// loomora_placement_solid_shapes gives the solid shapes of a gray raster as rings, traced by
+// path/image_shapes.hpp as the motif run traces them. It needs no editor.
+//
 // Method `motif` of Compute nails (spec 010, T051, contracts/motif-layout.md sections 2 and 3): a params_json
 // whose "method" member is "motif" is a motif request, read here and answered by loomora_placement_run with
 // the same handle as the other methods. The nails of the handle are the motif nails and the JSON report of the
@@ -700,6 +703,79 @@ loomora_placement *new_placement_handle(const lp::Result &result, double diamete
     return handle.release();
 }
 
+namespace {
+
+// A frame size of loomora_placement_solid_shapes: finite, above 0 and at most
+// lp::kMaxFrameCoordinateMm.
+bool frame_size_ok(double mm) {
+    return std::isfinite(mm) && mm > 0.0 && mm <= lp::kMaxFrameCoordinateMm;
+}
+
+// The raster and the frame of loomora_placement_solid_shapes as a placement geometry. The sides of
+// the raster, the byte count of gray and the frame sizes are checked here. Throws the refusal
+// (LOOMORA_ERR_INVALID) of an argument.
+lp::Geometry solid_geometry_of(const uint8_t *gray, uint32_t gray_width, uint32_t gray_height,
+                               size_t gray_len, double width_mm, double height_mm) {
+    if (gray_width < 1 || gray_width > lp::kMaxRasterSide || gray_height < 1 ||
+        gray_height > lp::kMaxRasterSide)
+        throw FormatError(LOOMORA_ERR_INVALID, "the raster must be from 1 to 4096 pixels a side");
+    const size_t bytes = static_cast<size_t>(gray_width) * gray_height;
+    if (gray_len != bytes)
+        throw FormatError(LOOMORA_ERR_INVALID, "gray_len must be gray_width * gray_height");
+    if (!frame_size_ok(width_mm) || !frame_size_ok(height_mm))
+        throw FormatError(LOOMORA_ERR_INVALID,
+                          "the frame sizes must be above 0 and at most 1000000 mm");
+    lp::Geometry geometry;
+    geometry.width_mm = width_mm;
+    geometry.height_mm = height_mm;
+    geometry.raster.width = gray_width;
+    geometry.raster.height = gray_height;
+    geometry.raster.luma.assign(gray, gray + bytes);
+    return geometry;
+}
+
+// The points and rings of loomora_placement_solid_shapes, in millimetres.
+struct SolidRings {
+    std::vector<loomora_point> points;
+    std::vector<loomora_solid_ring> rings;
+};
+
+// Appends a ring of the trace with its kind and its points in millimetres (micrometres divided by
+// 1000). Throws the refusal (LOOMORA_ERR_INVALID) when the rings would hold more than
+// lp::kMaxSolidVertices points in all.
+void append_ring(const lpath::Polygon &ring, int32_t kind, SolidRings &solids) {
+    if (ring.size() > lp::kMaxSolidVertices - solids.points.size())
+        throw FormatError(LOOMORA_ERR_INVALID,
+                          "the solid shapes of the raster have more than 1000000 vertices");
+    loomora_solid_ring out;
+    out.first = solids.points.size();
+    out.count = ring.size();
+    out.kind = kind;
+    solids.rings.push_back(out);
+    for (size_t k = 0; k < ring.size(); ++k) {
+        loomora_point p;
+        p.x = static_cast<double>(ring[k].x) / 1000.0;
+        p.y = static_cast<double>(ring[k].y) / 1000.0;
+        solids.points.push_back(p);
+    }
+}
+
+// The rings of the solid shapes of a geometry: each outer ring, then its holes, shape by shape.
+// They come from the tracer of the motif run (path::trace_geometry), so they are the shapes the run
+// places nails on.
+SolidRings solid_rings_of(const lp::Geometry &geometry) {
+    const lpath::TracedImage image = lpath::trace_geometry(geometry);
+    SolidRings solids;
+    for (size_t s = 0; s < image.shapes.size(); ++s) {
+        append_ring(image.shapes[s].outer, LOOMORA_RING_OUTER, solids);
+        for (size_t h = 0; h < image.shapes[s].holes.size(); ++h)
+            append_ring(image.shapes[s].holes[h], LOOMORA_RING_HOLE, solids);
+    }
+    return solids;
+}
+
+} // namespace
+
 extern "C" {
 
 int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_image, char *field,
@@ -862,6 +938,37 @@ int loomora_fill_check(const char *image_type, const char *fill, char *reason, s
         reason[length] = '\0';
     }
     return 0;
+}
+
+// The solid shapes of a gray raster (loomora_placement.h): the rings of the motif run's tracer, in
+// millimetres. A try / catch wraps the call, so no exception crosses it.
+int32_t loomora_placement_solid_shapes(const uint8_t *gray, uint32_t gray_width,
+                                       uint32_t gray_height, size_t gray_len, double width_mm,
+                                       double height_mm, loomora_point *points, size_t cap_points,
+                                       loomora_solid_ring *rings, size_t cap_rings,
+                                       size_t *point_count, size_t *ring_count) {
+    if (LOOMORA_UNLIKELY(gray == NULL || (points == NULL && cap_points != 0) ||
+                         (rings == NULL && cap_rings != 0)))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const SolidRings solids = solid_rings_of(
+            solid_geometry_of(gray, gray_width, gray_height, gray_len, width_mm, height_mm));
+        if (point_count != NULL)
+            *point_count = solids.points.size();
+        if (ring_count != NULL)
+            *ring_count = solids.rings.size();
+        if (solids.points.size() > cap_points || solids.rings.size() > cap_rings)
+            return LOOMORA_ERR_CAPACITY;
+        std::copy(solids.points.begin(), solids.points.end(), points);
+        std::copy(solids.rings.begin(), solids.rings.end(), rings);
+        return 0;
+    } catch (const FormatError &err) {
+        return err.code();
+    } catch (const std::bad_alloc &) {
+        return LOOMORA_ERR_INTERNAL;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
 }
 
 } // extern "C"

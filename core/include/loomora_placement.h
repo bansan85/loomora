@@ -155,6 +155,51 @@ LOOMORA_API uint32_t loomora_placement_default_threshold(const uint8_t *rgba, in
    nothing and reads no state. Additive: LOOMORA_ABI_VERSION stays 1. */
 LOOMORA_API int loomora_fill_check(const char *image_type, const char *fill, char *reason, size_t reason_size);
 
+/* The kinds of a ring written by loomora_placement_solid_shapes: an outer ring of a shape, or a
+   hole of that shape. */
+#define LOOMORA_RING_OUTER 1
+#define LOOMORA_RING_HOLE 2
+
+/* A ring written by loomora_placement_solid_shapes. Its points are points[first] to points[first +
+   count - 1], in order. The ring is closed: the last point joins the first one, and is not
+   repeated. */
+typedef struct {
+    size_t first;
+    size_t count;
+    int32_t kind;
+} loomora_solid_ring;
+
+/* The solid shapes of a gray raster, in the frame of loomora_placement_input: the origin at the
+   centre of the width_mm by height_mm box, X to the right, Y up, in millimetres. The raster is
+   gray_width by gray_height pixels, row 0 at the top, in gray_len bytes, which must be gray_width *
+   gray_height. A pixel below 128 is solid, as the vector run and the motif run trace it, so the
+   shapes are the same. The sides are from 1 to 4096 pixels, and the frame sizes are finite, above 0
+   and at most 1,000,000 mm.
+
+   Each shape is an outer ring, counter-clockwise, followed by its holes, clockwise. The rings of a
+   shape are consecutive, and the shapes come in the order of the lowest, then leftmost, vertex of
+   their outer rings. A ring has 3 points or more. Filled with the even-odd rule, the rings give the
+   solid area. Each point is a whole number of micrometres, in millimetres. Two consecutive points
+   can be equal only when a pixel is under 1 micrometre.
+
+   The points go to `points` (cap_points loomora_point) and the rings to `rings` (cap_rings
+   loomora_solid_ring). `point_count` and `ring_count` (each may be NULL) are set on 0 and on
+   LOOMORA_ERR_CAPACITY, so a call with NULL buffers and capacities 0 measures the answer. The
+   function returns 0 on success. It returns LOOMORA_ERR_CAPACITY when cap_points or cap_rings is
+   below its count, and then writes nothing to the buffers. It returns LOOMORA_ERR_INVALID for a
+   NULL gray, a NULL buffer with a capacity above 0, a side out of range, a gray_len that is not
+   gray_width * gray_height, a frame size that is NaN, infinite, at most 0 or above 1,000,000 mm,
+   or a result of more than 1,000,000 vertices in all. LOOMORA_ERR_INTERNAL is returned when memory
+   runs out. The buffers belong to the caller. The function keeps no state, so it may run on any
+   thread. Each call traces the whole raster, so the UI calls it off its UI thread. Additive:
+   LOOMORA_ABI_VERSION stays 1. */
+LOOMORA_API int32_t loomora_placement_solid_shapes(const uint8_t *gray, uint32_t gray_width,
+                                                   uint32_t gray_height, size_t gray_len,
+                                                   double width_mm, double height_mm,
+                                                   loomora_point *points, size_t cap_points,
+                                                   loomora_solid_ring *rings, size_t cap_rings,
+                                                   size_t *point_count, size_t *ring_count);
+
 #ifdef __cplusplus
 }
 #endif
