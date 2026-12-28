@@ -617,7 +617,8 @@ internal static class ImagesPageSelfTest
     private static void CheckGammaSlider(List<string> failures)
     {
         var page = new ImagesPage();
-        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider { StepFrequency: 0.1, SmallChange: 0.1 },
+        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider gamma
+                         && XamlChecks.SameSingle(gamma.StepFrequency, 0.1) && XamlChecks.SameSingle(gamma.SmallChange, 0.1),
                "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
     }
 

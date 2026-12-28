@@ -273,7 +273,8 @@ internal static class SupportsPageSelfTest
             Expect(failures, nails != null && nails.Children.Count == PlacementIcons.NailPoints(placement).Count,
                 "the " + fill + " fill miniature must draw every nail");
             Expect(failures, nails != null && nails.Children.OfType<Microsoft.UI.Xaml.Media.EllipseGeometry>()
-                    .All(nail => NearExact(nail.RadiusX, PlacementIcons.FixedSetNailRadius) && NearExact(nail.RadiusY, PlacementIcons.FixedSetNailRadius)),
+                    .All(nail => XamlChecks.SameSingle(nail.RadiusX, PlacementIcons.FixedSetNailRadius)
+                        && XamlChecks.SameSingle(nail.RadiusY, PlacementIcons.FixedSetNailRadius)),
                 "the nails of the " + fill + " fill miniature must have the doubled radius");
         }
     }

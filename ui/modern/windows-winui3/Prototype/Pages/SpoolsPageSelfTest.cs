@@ -20,7 +20,7 @@ internal static class SpoolsPageSelfTest
             failures.Add("spools page, the Diameter (mm) box must exist on the page");
             return;
         }
-        Expect(failures, box.SmallChange == 0.1, "the Diameter (mm) box must step by 0.1 mm");
+        Expect(failures, XamlChecks.SameSingle(box.SmallChange, 0.1), "the Diameter (mm) box must step by 0.1 mm");
         box.Value = 1.0;
         box.Value = 1.0 + 0.1f;
         Expect(failures, box.Value == 1.1, "a spin up from 1 by 0.1 mm must give 1.1 in the Diameter (mm) box");

@@ -16,4 +16,8 @@ internal static class XamlChecks
             Border border => border.Child != null && Holds(border.Child, element),
             _ => false,
         };
+
+    // True when a number read back from a control is `expected` in single precision, which is how WinUI keeps the numbers of
+    // the XAML and of the shapes (0.1 reads back as 0.10000000149).
+    internal static bool SameSingle(double read, double expected) => (float)read == (float)expected;
 }
