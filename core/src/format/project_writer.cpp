@@ -225,9 +225,13 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
             add_blob(plan, img.image.target.entry, img.target);
         add_blob(plan, img.image.thumbnail.entry, img.thumbnail);
         const std::vector<std::uint32_t> &sets = sets_of[it->first];
-        for (std::size_t i = 0; i < sets.size(); ++i)
-            add_text(plan, anchored_entry(it->first, sets[i]),
-                     anchored_json(e.anchored().find(sets[i])->second));
+        for (std::size_t i = 0; i < sets.size(); ++i) {
+            const std::string entry = anchored_entry(it->first, sets[i]);
+            if (e.anchored_json_kept(sets[i]))
+                add_archive(plan, entry, entry);
+            else
+                add_text(plan, entry, anchored_json(e.anchored().find(sets[i])->second));
+        }
     }
     for (std::map<std::uint32_t, StagedResult>::const_iterator it = e.results().begin(); it != e.results().end();
          ++it) {

@@ -304,6 +304,24 @@ TEST_CASE("field_matrix.reference_files", "[field_matrix][files]") {
                     REQUIRE(b.count(it->first) == 1);
                     CHECK(same_stored(it->second, b.find(it->first)->second)); // copied as compressed bytes
                 }
+                // A full export copies the anchored sets the same way.
+                const std::string exported = dir.file("export.loomora");
+                {
+                    Opened o(path);
+                    loomora_report *report = nullptr;
+                    REQUIRE(loomora_project_export_path(
+                                o.get(), exported.c_str(), LOOMORA_PROFILE_FULL, nullptr, 0,
+                                modified.c_str(), 0, nullptr, nullptr, &report) == 0);
+                    free_report(report);
+                }
+                const Zip x = read_zip_file(exported);
+                for (Zip::const_iterator it = a.begin(); it != a.end(); ++it) {
+                    if (it->first.find("/anchored/") == std::string::npos)
+                        continue;
+                    INFO("export: " << it->first);
+                    REQUIRE(x.count(it->first) == 1);
+                    CHECK(same_stored(it->second, x.find(it->first)->second));
+                }
             }
         }
     }

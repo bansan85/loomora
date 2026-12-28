@@ -42,6 +42,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -314,6 +315,8 @@ class ProjectEditor {
     const std::map<std::uint32_t, StagedLayout> &layouts() const { return layouts_; }
     // The anchored nail sets (ADR 0048), keyed by set identifier. Each names its image.
     const std::map<std::uint32_t, model::AnchoredSet> &anchored() const { return anchored_; }
+    // True while anchored.json of `set` is the old entry, untouched.
+    bool anchored_json_kept(std::uint32_t set) const { return anchored_kept_.count(set) != 0; }
     const std::map<std::uint32_t, StagedImage> &images() const { return images_; }
     const std::map<std::uint32_t, model::Spool> &spools() const { return spools_; }
     const std::map<std::uint32_t, StagedResult> &results() const { return results_; }
@@ -361,6 +364,7 @@ class ProjectEditor {
     std::map<std::uint32_t, StagedFrame> frames_;
     std::map<std::uint32_t, StagedLayout> layouts_;
     std::map<std::uint32_t, model::AnchoredSet> anchored_;
+    std::set<std::uint32_t> anchored_kept_; // the sets whose anchored.json is the old entry
     std::map<std::uint32_t, StagedImage> images_;
     std::map<std::uint32_t, model::Spool> spools_;
     std::map<std::uint32_t, StagedResult> results_;
