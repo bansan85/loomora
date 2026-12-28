@@ -13,6 +13,13 @@ namespace Loomora.WinUI.Prototype.Pages;
 // The anchored nails of a String: the anchored set whose rules place them, the image of the String and its support.
 internal sealed record AnchoredSource(uint Set, uint Image, uint Support);
 
+// The area a no-nail zone is cut from: the nailing area of a fixed set, the image rectangle of a photograph, or none.
+internal enum NoNailArea { None, NailingArea, ImageRectangle }
+
+// The parts of a String that choose the area of its no-nail zone: its support, its image and the type of the image, and its fixed
+// and anchored nail sets.
+internal sealed record NoNailRefs(uint? Support, uint? Image, string? ImageType, uint? FixedSet, uint? AnchoredSet);
+
 internal static class StringStage
 {
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
@@ -68,10 +75,13 @@ internal static class StringStage
     {
         if (width <= 0 || height <= 0)
             return (1, 1);
-        double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);
-        double fitHeight = Math.Min(box.Height, box.Width * height / (double)width);
+        (double fitWidth, double fitHeight) = FitOf(width, height, box);
         return (box.Width / fitWidth, box.Height / fitHeight);
     }
+
+    // The size of an image of width x height pixels fitted in the box, its proportions kept: one of its sides fills the box.
+    private static (double Width, double Height) FitOf(int width, int height, (double Width, double Height) box) =>
+        (Math.Min(box.Width, box.Height * width / (double)height), Math.Min(box.Height, box.Width * height / (double)width));
 
     // The image geometry the stage holds: the turn and the mirrors, which belong to the image.
     internal static ImageGeometry GeometryOf(StringGeometry stage) =>
@@ -139,6 +149,49 @@ internal static class StringStage
         for (int i = 0; i < count; i++)
             list.Add(new LayoutNailMm((int)items[i].Id, items[i].X, items[i].Y, items[i].Diameter));
         return list;
+    }
+
+    // ---- the no-nail zone ----
+
+    // The type token of a photograph (images.<id>.adjustments.type).
+    private const string PhotographToken = "photograph";
+
+    // The area the no-nail zone of a String is cut from. A String with no support or no image has none. A fixed nail set takes its
+    // nailing area whatever the kind of the image. Without one, an anchored set takes the image rectangle of a photograph.
+    // shortcut: a solid-shape image gives no zone, until the core computes the area of a solid shape.
+    internal static NoNailArea NoNailAreaOf(NoNailRefs refs)
+    {
+        if (refs.Support == null || refs.Image == null)
+            return NoNailArea.None;
+        if (refs.FixedSet != null)
+            return NoNailArea.NailingArea;
+        return refs.AnchoredSet != null && refs.ImageType == PhotographToken ? NoNailArea.ImageRectangle : NoNailArea.None;
+    }
+
+    // The nailing area of a fixed set as the stage places it: its shape moved by the offset of the set. Null when the set keeps no shape.
+    internal static SupportOutlineMm? FixedAreaOf(ShapeSpec? spec, (double X, double Y) offset)
+    {
+        double[]? flat = spec == null ? null : SupportStore.Resolve(spec, null, out _);
+        return flat == null ? null : NoNailZone.Moved(StagePointsOf(flat), offset);
+    }
+
+    // The image rectangle of a photograph as the stage places it, in mm from the centre of the support (y up): the image fitted in the
+    // support box, zoomed by the placement and centred at its pan. The pan is a fraction of the shown size. Null when the canvas or the
+    // support has no size.
+    internal static SupportOutlineMm? ImageRectangleMm(StringPlacement placement, (int Width, int Height) canvas,
+                                                       (double Width, double Height) supportMm)
+    {
+        if (canvas.Width <= 0 || canvas.Height <= 0 || !(supportMm.Width > 0 && supportMm.Height > 0))
+            return null;
+        (double fitWidth, double fitHeight) = FitOf(canvas.Width, canvas.Height, supportMm);
+        double width = fitWidth * placement.ZoomPercent / 100;
+        double height = fitHeight * placement.ZoomPercent / 100;
+        double x = placement.Pan.X * width;
+        double y = placement.Pan.Y * height;
+        return new SupportOutlineMm(new[]
+        {
+            (x - width / 2, y - height / 2), (x + width / 2, y - height / 2), (x + width / 2, y + height / 2), (x - width / 2, y + height / 2),
+        });
     }
 
     // ---- the anchored nails ----

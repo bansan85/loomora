@@ -2,8 +2,8 @@
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
 // the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list, the anchored
-// nails of the stage and the image shown under a path. The order, stage and image checks build a page without a window, the others
-// need no UI.
+// nails of the stage, the image shown under a path and the no-nail zone of the stage. The order, stage and image checks build a page
+// without a window, the others need no UI.
 // Called by Settings.SelfTest.
 // Each failing check is added to the list as a sentence.
 using System;
@@ -59,6 +59,9 @@ internal static class StringPageSelfTest
         CheckAnchoredNailsLayout(failures);
         CheckCoverGray(failures);
         CheckAnchoredRequestBox(failures);
+        CheckNoNailAreaChoice(failures);
+        CheckFixedAreaMovedByOffset(failures);
+        CheckImageRectangle(failures);
     }
 
     // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
@@ -145,6 +148,68 @@ internal static class StringPageSelfTest
             "an anchored run must be placed in the box of its support");
         Expect(failures, request.Outline.SequenceEqual(frame.Outline) && ReferenceEquals(request.Gray, gray),
             "an anchored run must use the outline of its support and the gray it is given");
+    }
+
+    // The no-nail zone of a String is cut from the nailing area of its fixed set, from the image rectangle of a photograph with an anchored
+    // set, and from nothing else: a solid shape, no image, no support or no set gives none.
+    private static void CheckNoNailAreaChoice(List<string> failures)
+    {
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, null, 3, null)) == NoNailArea.NailingArea,
+            "a String with a fixed nail set, an image and a support must cut its no-nail zone from the nailing area of the set");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "solid_shapes", 3, null)) == NoNailArea.NailingArea,
+            "a fixed nail set must keep its no-nail zone whatever the kind of its image");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "photograph", 3, 4)) == NoNailArea.NailingArea,
+            "a String with a fixed nail set must cut its no-nail zone from the nailing area, not from the image");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "photograph", null, 3)) == NoNailArea.ImageRectangle,
+            "a photograph with an anchored set must cut its no-nail zone from the image rectangle");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "solid_shapes", null, 3)) == NoNailArea.None,
+            "a solid-shape image must give no no-nail zone");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, null, null, 3)) == NoNailArea.None,
+            "an image of unknown type must give no no-nail zone");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, null, null, 3, null)) == NoNailArea.None,
+            "a String without an image must give no no-nail zone, even with a fixed nail set");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(null, 7, "photograph", 3, null)) == NoNailArea.None,
+            "a String without a support must give no no-nail zone");
+        Expect(failures, StringStage.NoNailAreaOf(new NoNailRefs(5, 7, "photograph", null, null)) == NoNailArea.None,
+            "a String with neither a fixed nor an anchored nail set must give no no-nail zone");
+    }
+
+    // The nailing area of a fixed set is its shape moved by the offset of the set, and a set with no shape has none.
+    private static void CheckFixedAreaMovedByOffset(List<string> failures)
+    {
+        Expect(failures, StringStage.FixedAreaOf(null, (0, 0)) == null,
+            "a fixed set with no shape must have no nailing area for its no-nail zone");
+        var circle = new ShapeSpec("Circle", 200, 200, new ShapeDetails());
+        SupportOutlineMm? origin = StringStage.FixedAreaOf(circle, (0, 0));
+        SupportOutlineMm? moved = StringStage.FixedAreaOf(circle, (10, -5));
+        bool shifted = origin != null && moved != null && origin.Points.Count > 2 && origin.Points.Count == moved.Points.Count
+            && origin.Points.Zip(moved.Points).All(pair => Near(pair.Second.X, pair.First.X + 10) && Near(pair.Second.Y, pair.First.Y - 5));
+        Expect(failures, shifted, "the nailing area of a fixed set must be its shape moved by the offset of the set, point by point");
+    }
+
+    // The image rectangle is the image fitted in the support box, zoomed and centred at its pan (mm from the centre, y up): a square image
+    // at 100 % covers a square support, a wide image is fitted to the width, and an unknown canvas gives no rectangle.
+    private static void CheckImageRectangle(List<string> failures)
+    {
+        var fill = new StringPlacement(100, new PlacementPoint(0, 0), new PlacementCrop(0, 0, 1, 1));
+        Expect(failures, SameBounds(StringStage.ImageRectangleMm(fill, (10, 10), (200, 200)), -100, -100, 100, 100),
+            "an image of the proportions of its support at 100 % must cover the support");
+        Expect(failures, SameBounds(StringStage.ImageRectangleMm(fill, (100, 50), (200, 200)), -100, -50, 100, 50),
+            "a wide image at 100 % must be fitted to the width of the support and centred");
+        var zoomed = new StringPlacement(50, new PlacementPoint(0.25, -0.5), new PlacementCrop(0, 0, 1, 1));
+        Expect(failures, SameBounds(StringStage.ImageRectangleMm(zoomed, (100, 50), (200, 200)), -25, -50, 75, 0),
+            "an image at 50 % must be half its fitted size, moved by its pan, with y up");
+        Expect(failures, StringStage.ImageRectangleMm(fill, (0, 0), (200, 200)) == null,
+            "an image of unknown size must give no image rectangle");
+    }
+
+    // Whether an outline is the rectangle of the given left, bottom, right and top, in mm.
+    private static bool SameBounds(SupportOutlineMm? outline, double left, double bottom, double right, double top)
+    {
+        if (outline == null || outline.Points.Count == 0)
+            return false;
+        return Near(outline.Points.Min(p => p.X), left) && Near(outline.Points.Min(p => p.Y), bottom)
+            && Near(outline.Points.Max(p => p.X), right) && Near(outline.Points.Max(p => p.Y), top);
     }
 
     // The Show strings box sits under the stage. It starts checked and disabled, as no path is computed when the editor opens.
