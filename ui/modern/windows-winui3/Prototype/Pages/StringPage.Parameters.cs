@@ -500,7 +500,8 @@ public sealed partial class StringPage
             ShowRefusal(SaveFailed(problem));
             return false;
         }
-        (SessionResult result, string? refused, uint? id) = await JobsEntry.SaveStringAsync(Session, CurrentString());
+        (SessionResult result, string? refused, uint? id) =
+            await AfterAnchoredRunsAsync(() => JobsEntry.SaveStringAsync(Session, CurrentString()));
         if (result.Succeeded)
         {
             _stringId = id ?? _stringId;

@@ -5,6 +5,7 @@
 // the Nails stage. A drag or a key of the image changes the placement, which is saved with the String. The nails do not move on
 // their own: the fixed nails stay with their support (ADR 0046, point 4).
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -49,6 +50,7 @@ public sealed partial class StringPage
                                                    () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
+        DrawKeptAnchoredNails(frame);
         ShowPlacement();
         ShowNoNailZone();
         await RefreshPreviewAsync();
@@ -68,13 +70,24 @@ public sealed partial class StringPage
     // The reason of the anchored nails shown in RefusalText, so that a later answer clears only its own line.
     private string? _anchoredRefusal;
 
-    // Asks for the anchored nails again. The run in progress is cancelled, and the next run reads the String when it starts. The no-nail
-    // zone is set here too, as it is cut from the placement, which may have changed. A run draws its nails, or the reason they are not placed.
+    // The inputs of the run asked for last. Null when a refused run cleared it, so the next refresh runs again.
+    private AnchoredRunKey? _anchoredKey;
+
+    // The nails the last run placed, with the inputs they were placed for. ShowSupportAsync clears the stage's nails, so they are drawn
+    // again from here while their inputs hold.
+    private (AnchoredRunKey Key, List<LayoutNailMm> Nails)? _anchoredShown;
+
+    // Asks for the anchored nails again. The no-nail zone is set here too, as it is cut from the placement, which may have changed.
+    // The same inputs as the run asked for last keep the nails: nothing starts. Other inputs cancel the run in progress, and the next
+    // run reads the String when it starts. Nothing else is drawn here: a run draws its nails, or the reason they are not placed.
     private void RefreshAnchoredNails()
     {
-        _anchoredCancel.Cancel();
-        _anchoredCancel = new CancellationTokenSource();
         ShowNoNailZone();
+        AnchoredRunKey? wanted = CurrentAnchoredKey();
+        if (StringStage.SameAnchoredRun(_anchoredKey, wanted))
+            return;
+        _anchoredKey = wanted;
+        CancelAnchoredNails();
         if (_anchoredQueued)
             return;
         _anchoredQueued = true;
@@ -84,6 +97,42 @@ public sealed partial class StringPage
             await ShowAnchoredNailsAsync(_anchoredCancel.Token);
             return true;
         });
+    }
+
+    // Runs a call of the session after the anchored runs queued before it (_anchoredRuns). The session refuses a save while a run holds
+    // it, so a save waits for the run, as a store of the Images page waits for its preview. Returns the result of the call.
+    private async Task<T> AfterAnchoredRunsAsync<T>(Func<Task<T>> call)
+    {
+        T? result = default;
+        await _anchoredRuns.Run(async () =>
+        {
+            result = await call();
+            return true;
+        });
+        return result!;
+    }
+
+    // Cancels the run in progress, so the session is free once it ends. A run that waits starts later and reads the String then.
+    private void CancelAnchoredNails()
+    {
+        _anchoredCancel.Cancel();
+        _anchoredCancel = new CancellationTokenSource();
+    }
+
+    // The inputs of the anchored run of the String as it is now. Null when the String shows no anchored nails, or its support is not in
+    // the project.
+    private AnchoredRunKey? CurrentAnchoredKey()
+    {
+        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
+        AnchoredSource? source = StringStage.AnchoredSourceOf(_anchoredSetId, _fixedSetId, _imageId, _supportId);
+        return source != null && frame != null ? new AnchoredRunKey(source, _geometry, _adjustments, _placement, frame) : null;
+    }
+
+    // Draws the nails of the last run again when their inputs still hold, as ShowSupportAsync clears the stage's nails.
+    private void DrawKeptAnchoredNails(FrameInfo? frame)
+    {
+        if (frame != null && _anchoredShown is { } shown && StringStage.SameAnchoredRun(shown.Key, CurrentAnchoredKey()))
+            StringStage.DrawAnchoredNails(Stage, frame, shown.Nails);
     }
 
     // Places the anchored nails of the String and draws them, or shows the reason they are not placed. A String that shows no anchored
@@ -110,6 +159,7 @@ public sealed partial class StringPage
         ImageGeometry geometry = _geometry;
         ImageAdjustments adjustments = _adjustments;
         StringPlacement placement = _placement;
+        var key = new AnchoredRunKey(source, geometry, adjustments, placement, frame);
         string? type = JobsEntry.ImageType(Session, source.Image);
         (double width, double height) = PlacementGeometry.BoxOf(frame);
         try
@@ -143,22 +193,35 @@ public sealed partial class StringPage
                 return;
             }
             using NailSet nails = outcome.Nails!;
-            StringStage.DrawAnchoredNails(Stage, frame, StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails)));
+            List<LayoutNailMm> layout = StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails));
+            _anchoredShown = (key, layout);
+            StringStage.DrawAnchoredNails(Stage, frame, layout);
             ShowAnchoredRefusal(null);
         }
         catch (ImageException ex)
         {
-            ShowAnchoredRefusal(ex.Message);
+            if (!cancel.IsCancellationRequested)
+                ShowAnchoredRefusal(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            // A run that throws faults the queue (SerialWork), and the runs after it would not start. The failure is logged and shown.
+            Console.Error.WriteLine("loomora: the anchored nails of String " + (_stringId?.ToString() ?? "new") + " on set " + source.Set
+                                    + " failed: " + ex);
+            if (!cancel.IsCancellationRequested)
+                ShowAnchoredRefusal("The anchored nails could not be computed: " + ex.Message);
         }
     }
 
     // Shows the reason the anchored nails are not placed in RefusalText. A null reason clears the line only when this line is the one
-    // shown, so a message of a save stays.
+    // shown, so a message of a save stays. A reason clears the key, so the next refresh runs again.
     private void ShowAnchoredRefusal(string? reason)
     {
         if (reason == null && (_anchoredRefusal == null || RefusalText.Text != _anchoredRefusal))
             return;
         _anchoredRefusal = reason;
+        if (reason != null)
+            _anchoredKey = null;
         ShowRefusal(reason);
     }
 

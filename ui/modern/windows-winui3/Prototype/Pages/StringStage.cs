@@ -20,6 +20,11 @@ internal enum NoNailArea { None, NailingArea, ImageRectangle }
 // and anchored nail sets.
 internal sealed record NoNailRefs(uint? Support, uint? Image, string? ImageType, uint? FixedSet, uint? AnchoredSet);
 
+// The inputs of an anchored run: its nails depend on these alone. The support is compared as the page read it: a read of the project
+// makes a new FrameInfo, so the next run starts.
+internal sealed record AnchoredRunKey(AnchoredSource Source, ImageGeometry Geometry, ImageAdjustments Adjustments,
+                                      StringPlacement Placement, FrameInfo Frame);
+
 internal static class StringStage
 {
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
@@ -202,6 +207,9 @@ internal static class StringStage
         anchored is uint set && fixedSet == null && image is uint picture && support is uint frame
             ? new AnchoredSource(set, picture, frame)
             : null;
+
+    // True when `shown` and `wanted` are keys of the same run: both exist and hold the same inputs. A null key never is the same run.
+    internal static bool SameAnchoredRun(AnchoredRunKey? shown, AnchoredRunKey? wanted) => wanted != null && wanted == shown;
 
     // The target of an anchored String at full size, with its adjustments applied: the image turned and mirrored, cut to the placement,
     // then adjusted. The job applies the same adjustments to the same target. Throws ImageException when the image cannot be read.
