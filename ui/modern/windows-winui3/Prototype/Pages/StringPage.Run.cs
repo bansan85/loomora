@@ -365,13 +365,13 @@ public sealed partial class StringPage
         UpdateJob();
     }
 
-    // The summary of the String, why Start computation is disabled (the reason is shown under the button), the state of Save
+    // The summary of the String, why Start computation is disabled (its help text, and the text under it), the state of Save
     // computation, the source image, and the anchored count. Each change of the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
         StartButton.IsEnabled = _editing && reason == null;
-        ReadyText.Text = reason ?? string.Empty;
+        ReadyText.Text = ReadyTextOf(reason);
         AutomationProperties.SetHelpText(StartButton, reason ?? "Starts the computation of the path with the chosen inputs.");
         string? saveReason = SaveRefusal(PathComputationSession.Shared);
         SaveResultButton.IsEnabled = _editing && saveReason == null;
@@ -400,6 +400,12 @@ public sealed partial class StringPage
         AnchoredCountBox.Text = AnchoredCountText(placed, rules.Fill.Count);
     }
 
+    // The refusal of a run in progress. Start computation gives it as its help text, and ReadyTextOf keeps it out of the text.
+    internal const string RunningRefusal = "A computation is already running";
+
+    // The text under Start computation: the refusal, empty for a run in progress (the help text of the button gives that reason).
+    internal static string ReadyTextOf(string? refusal) => refusal == RunningRefusal ? string.Empty : refusal ?? string.Empty;
+
     // Why a run cannot start: the project, the read-only state, a run in progress, then the String's own reason (StartRefusalOf).
     // An engine refusal is shown under the engine control instead, and Start stays enabled.
     private string? StartRefusal()
@@ -409,7 +415,7 @@ public sealed partial class StringPage
         if (ReadOnly.Reason(Session) is string readOnly)
             return readOnly;
         if (PathComputationSession.Shared.IsRunning)
-            return "A computation is already running";
+            return RunningRefusal;
         return StartRefusalOf(CurrentStartState());
     }
 

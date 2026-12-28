@@ -26,6 +26,7 @@ internal static class StringPageSelfTest
         CheckTabs(failures);
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
+        CheckReadyTextOfRun(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
         CheckNoNailsKeepsOtherSet(failures);
@@ -154,6 +155,18 @@ internal static class StringPageSelfTest
             "a String with refused parameters must give the refusal verbatim before the nail source");
         Expect(failures, StringPage.StartRefusalOf(complete with { NailSourceRefusal = AnchoredNeededReason }) == AnchoredNeededReason,
             "a String with no nail source must give the reason of the nail source");
+    }
+
+    // The text under Start computation is the reason it is refused, except for a run in progress: the help text of the disabled
+    // button gives that reason.
+    private static void CheckReadyTextOfRun(List<string> failures)
+    {
+        Expect(failures, StringPage.ReadyTextOf(StringPage.RunningRefusal) == string.Empty,
+            "a run in progress must leave the text under Start computation empty");
+        Expect(failures, StringPage.ReadyTextOf(NameReason) == NameReason,
+            "a refusal other than a run in progress must show under Start computation");
+        Expect(failures, StringPage.ReadyTextOf(null) == string.Empty,
+            "a String with no refusal must leave the text under Start computation empty");
     }
 
     // The anchored sets of an image: each set of the image, in the order of the project. A set of another image is not listed.
