@@ -1965,6 +1965,7 @@ def import_image_steps():
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"invoke": "images.anchored-add-set-button", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000}]
 
 
@@ -2017,11 +2018,12 @@ NAILS_SCENARIOS = (
             NAILS_SETUP_ASSUMPTION,
             "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
             "the new image takes the id %d" % NAILS_IMPORTED_IMAGE,
-            "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows no choice in its "
-            "Fill list (images.anchored-fill-combo, the placeholder Choose a fill) with no fill chosen: a new image closes with no anchored "
-            "rules, so the title "
-            "(shell.page-title-button) closes the editor at once",
-            "Remove (images.remove-menu-item) of the row removes the new image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
+            "FR-010: the editor opens on Source (images.edit-name-box). A new image has no anchored nail set: on Anchored nails "
+            "(images.tab-anchored), images.anchored-add-set-button adds one, whose Fill list (images.anchored-fill-combo, the "
+            "placeholder Choose a fill) has no fill chosen. A set with no fill holds no rules, so the title (shell.page-title-button) "
+            "closes the editor at once",
+            "Remove (images.remove-menu-item) of the row lists the anchored nail set of the new image in the dependents dialog, "
+            "whose dependents.confirm-button removes the image, and the list has no row %d" % NAILS_IMPORTED_IMAGE,
             "expect_file same-bytes: the import and the removal save nothing to the project file",
         ],
         [NAILS_PATH, NAILS_IMAGE_FILE],
@@ -2031,6 +2033,7 @@ NAILS_SCENARIOS = (
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"invoke": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE, "timeout_ms": 10000},
             {"invoke": "images.remove-menu-item"},
+            {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"expect_absent": "images.image%d-actions-button" % NAILS_IMPORTED_IMAGE},
             {"expect_file": NAILS_PATH, "check": "same-bytes"},
@@ -2635,6 +2638,8 @@ STRING_SCENARIOS = (
             {"set": "string.result-name-box", "value": "Result view"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
+            # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
             {"expect": "string.support-fill", "contains": "Support fill", "timeout_ms": 10000},
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
@@ -2671,6 +2676,8 @@ STRING_SCENARIOS = (
             {"set": "string.result-name-box", "value": "Layer test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
+            # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 250},
             {"expect": "string.path-strings", "contains": "lines shown 250", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
@@ -2711,6 +2718,8 @@ STRING_SCENARIOS = (
             {"set": "string.result-name-box", "value": "Colour test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
+            # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
+            {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
             {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
             {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000},
@@ -2887,12 +2896,15 @@ COVERAGE_SCENARIOS = (
             "(supports.fixed-area-combo is enabled), while Nailing area 1, which a String uses, is read only",
             "Fixed nails opens on the first set of Square 50, and + (supports.fixed-add-set-button) starts a new set. Circle 200 has no "
             "set, so its Fixed nails opens with no set: the dropdown is empty, no field is shown and + starts a new set, which the dropdown "
-            "names New fixed nail set until a run stores it",
+            "names after its nailing area (Rectangle 200 \u00d7 150 mm)",
             "the fields are in three blocks that open one at a time, the first open: Layout (supports.fixed-layout-block), which "
             "holds the shape, the fill, the placement and Combine with outline, Size and position (supports.fixed-size-block), which "
             "holds the grid spacing, the shape sizes and options, X and Y, and Nails (supports.fixed-nails-block). A field "
             "of a closed block is not shown, so the steps open its block first, and opening a block closes the one that was open",
-            "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check",
+            "supports.fixed-report-text is a polite live region: its text is not read, the stored set is the check. It is hidden until "
+            "a run reports, so it is checked right after the run of Square fresh",
+            "the content of a block stays shown until the closing animation of its expander ends, so the steps wait before they "
+            "check that a control of a closed block is absent",
             "A run starts with each change of a value, so the steps do not wait for a button: the step waits until the dropdown of the "
             "sets (supports.fixed-set-combo) shows the stored set Square fresh",
             "expect_file same-bytes: the runs change the project in memory only",
@@ -2901,7 +2913,7 @@ COVERAGE_SCENARIOS = (
         open_steps(NAILS_PATH) + [{"go": "shell.nav-supports"}] + edit_support(1) + [
             {"go": "supports.tab-fixed-nails"},
             {"invoke": "supports.fixed-add-set-button", "timeout_ms": 10000},
-            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set"},
+            {"expect": "supports.fixed-set-combo", "value": "Rectangle 200 \u00d7 150 mm"},
             {"expect": "supports.fixed-area-combo"},
             {"expect_absent": "supports.fixed-count-number", "timeout_ms": 1000},
             {"set": "supports.fixed-set-combo", "value": "Square fresh"},
@@ -2911,25 +2923,27 @@ COVERAGE_SCENARIOS = (
             {"invoke": "supports.fixed-size-block"},
             {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"invoke": "supports.fixed-nails-block"},
+            {"wait": 1000},
             {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-count-number", "value": 12},
             {"expect": "supports.fixed-set-combo", "value": "Square fresh", "timeout_ms": 60000},
             {"expect_enabled": "supports.fixed-area-combo"},
+            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
             {"set": "supports.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
             {"expect_disabled": "supports.fixed-area-combo", "timeout_ms": 10000},
-            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
             {"invoke": "shell.page-title-button"},
         ] + edit_support(2) + [
             {"go": "supports.tab-fixed-nails"},
             {"expect_enabled": "supports.fixed-add-set-button", "timeout_ms": 10000},
             {"invoke": "supports.fixed-add-set-button"},
-            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Rectangle 200 \u00d7 150 mm", "timeout_ms": 10000},
             {"set": "supports.fixed-set-combo", "value": "Circle fresh"},
             {"set": "supports.fixed-area-combo", "value": "Circle"},
             {"set": "supports.fixed-fill-combo", "value": "Outline"},
             {"invoke": "supports.fixed-size-block"},
             {"set": "supports.fixed-area-diameter-number", "value": 150},
             {"invoke": "supports.fixed-nails-block"},
+            {"wait": 1000},
             {"expect_absent": "supports.fixed-area-combo", "timeout_ms": 1000},
             {"set": "supports.fixed-count-number", "value": 12},
             {"expect": "supports.fixed-set-combo", "value": "Circle fresh", "timeout_ms": 60000},
@@ -3011,8 +3025,8 @@ COVERAGE_SCENARIOS = (
         [
             NAILS_SETUP_ASSUMPTION,
             "FR-019: the String Portrait circle takes Square 50 with its fixed nail set Nailing area 2 and the photograph Portrait",
-            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is enabled and empty "
-            "after the support change, and the set is chosen again after the change back to Square 50",
+            "FR-020: Circle 200 has no fixed nail set, so the Fixed nail set dropdown (string.fixed-set-combo) is disabled, with the "
+            "reason, after the support change, and the set is chosen again after the change back to Square 50",
             "the disabled entries of the Support and Image dropdowns (a support with fixed nails for a Shapes image) have no step "
             "that reads one entry, so they are not checked here (open point, T014)",
         ],
@@ -3020,7 +3034,7 @@ COVERAGE_SCENARIOS = (
         string_open_steps(NAILS_PATH, "Portrait circle") + [
             {"expect": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_CIRCLE},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_B},
-            {"expect_enabled": "string.fixed-set-combo"},
+            {"expect_disabled": "string.fixed-set-combo", "reason": "This support has no fixed nail set."},
             {"set": "string.support-combo", "value": NAILS_SUPPORT_A},
             {"expect_enabled": "string.fixed-set-combo"},
             {"set": "string.fixed-set-combo", "value": NAILS_NAILING_AREA_RECT},
@@ -3237,7 +3251,7 @@ FIRST_RUN_SCENARIOS = (
             "images/exif-orientation-6.jpg (python tools/gen_ui_scenarios.py --fixtures writes it, not committed) answers the file "
             "picker that the + of the Images tab opens (pick)",
             "the Rectangle of 200 mm is added with no zone by its tile (supports.shape-rectangle), the Fixed nails sub-tab (supports.tab-fixed-nails) opens, and the page title (shell.page-title-button) returns to the supports list with no fixed nail set",
-            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows the Fill placeholder Choose a fill with no choice made",
+            "the Images tab (shell.nav-images) is shown on its list, empty. After the import the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows no Fill list, as a new image has no anchored nail set",
             "the Spools tab (shell.nav-spools) is shown on its list: spools.name-box is absent (the image opens no spool editor) and the list is empty. The spool is saved with its default name Spool (spools.save-spool-button)",
             "the String tab (shell.nav-string) opens on its list: string.string-list is empty (no String is created), string.add-button is enabled, and no editor is opened, so string.support-combo is absent",
         ],
@@ -3259,7 +3273,8 @@ FIRST_RUN_SCENARIOS = (
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
-            {"expect": "images.anchored-fill-combo", "value": "", "timeout_ms": 10000},
+            {"expect_enabled": "images.anchored-add-set-button", "timeout_ms": 10000},
+            {"expect_absent": "images.anchored-fill-combo", "timeout_ms": 1000},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
             {"go": "shell.nav-spools", "timeout_ms": 10000},
@@ -3432,7 +3447,7 @@ PAGE_SCENARIOS = (
                     ["", "0 steps, 1 spool"],
                     [
                         "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
-                        "200 steps, 3 spools",
+                        "256 steps, 3 spools",
                     ],
                     ["Result absent", "3 steps, 1 spool"],
                     ["Cafe\u0301 re\u0301sume\u0301 A\u030a", "3 steps, 1 spool"],
@@ -3571,7 +3586,8 @@ PAGE_SCENARIOS = (
             "frame, is never listed), so the removal of Cube is read through the dialog only",
             "a change is typed into the editor of the selected item and applied by the Fixed nails sub-tab of a "
             "support (supports.tab-fixed-nails, which stores it and opens Fixed nails. A Cancel leaves the change "
-            "pending, so the page title asks again and a second Cancel closes the editor, and the step after a "
+            "pending, so the page title asks again. A second Cancel keeps the editor open with its input, and the typed value is "
+            "set back (width 500, diameter 0.3) before the title returns to the list, and the step after a "
             "confirm goes through shell.nav-supports to show the list) and by the Save button of a spool "
             "(save-spool), which shows the list again. A removal uses the remove button (remove-support) or, for "
             "an image, a layout and a spool, the Delete or Remove item of the menu of its row. A selected row of "
@@ -3613,6 +3629,9 @@ PAGE_SCENARIOS = (
             {"invoke": "dependents.cancel-button"},
             {"invoke": "shell.page-title-button"},
             {"invoke": "dependents.cancel-button"},
+            {"expect": "shape.width-number", "value": 450},
+            {"set": "shape.width-number", "value": 500},
+            {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-supports"},
             {
                 "expect_list": "supports.support-list",
@@ -3939,6 +3958,9 @@ PAGE_SCENARIOS = (
             {"invoke": "dependents.cancel-button"},
             {"invoke": "shell.page-title-button"},
             {"invoke": "dependents.cancel-button"},
+            {"expect": "spools.diameter-number", "value": 0.4},
+            {"set": "spools.diameter-number", "value": 0.3},
+            {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-supports"},
             {
                 "expect_list": "supports.support-list",
@@ -4277,7 +4299,7 @@ PAGE_SCENARIOS = (
                 "expect_disabled": "supports.choose-csv-file-button",
                 "reason": "CSV coordinates supports are not available in this version.",
             },
-            {"set": "shape.shape-combo", "value": "Square"},
+            {"set": "shape.shape-combo", "value": "Rectangle"},
             {"invoke": "shell.page-title-button"},
             {"invoke": "supports.add-support-button"},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
@@ -4300,6 +4322,7 @@ PAGE_SCENARIOS = (
             {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
             {"set": "images.edit-type-combo", "value": "Photograph"},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"invoke": "images.anchored-add-set-button", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
             {"set": "images.anchored-fill-combo", "value": "Density"},
             {"invoke": "images.anchored-options-section"},
@@ -4488,10 +4511,10 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.add-support-button"},
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
-            {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+            {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
             {"expect_named": "supports.support-shape-panel"},
             {"invoke": "shell.page-title-button"},
-            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]]},
             {"expect_file": "refgen/basic.loomora", "check": "same-bytes"},
         ],
     ),
@@ -4566,8 +4589,8 @@ PAGE_SCENARIOS = (
             "does (the list has IsItemClickEnabled). The runner invokes the \u2026 button and cannot press at a "
             "position, so the step after that invoke checks only that the editor stays absent. The click on the "
             "button itself is checked by hand",
-            "images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown. The "
-            "list is visible again when the steps after the title button (Back) read it",
+            "images.remove-menu-item lists the anchored nail set of the image in the dependents dialog, whose "
+            "dependents.confirm-button removes the image. The list is visible again when the steps after the title button (Back) read it",
             "the type and the mode are fields of compute.json, which the scenario reads through the list summary "
             "only (the type and the size)",
             "after the choice and Back, the page title still reads Images, and shell.nav-images shows the Images "
@@ -4585,6 +4608,7 @@ PAGE_SCENARIOS = (
             {"pick": "images/exif-orientation-6.jpg"},
             {"invoke": "images.import-image-button", "timeout_ms": 10000},
             {"go": "images.tab-anchored", "timeout_ms": 10000},
+            {"invoke": "images.anchored-add-set-button", "timeout_ms": 10000},
             {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
             {"set": "images.anchored-fill-combo", "value": "Edge"},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
@@ -4641,6 +4665,7 @@ PAGE_SCENARIOS = (
             },
             {"invoke": "images.image1-actions-button"},
             {"invoke": "images.remove-menu-item"},
+            {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
         ],
     ),
@@ -4684,6 +4709,7 @@ PAGE_SCENARIOS = (
                     ["Spool 1", "#000000, 0.3 mm, 200 m"],
                     ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
                     ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool", "#000000, 0.1 mm, 1000 m"],
                 ],
             },
             {"invoke": "spools.spool1-actions-button"},
@@ -4698,6 +4724,7 @@ PAGE_SCENARIOS = (
                     ["Spool 1", "#000000, 0.3 mm, 200 m"],
                     ["Spool 2", "#ff0000, 0.3 mm, 200 m"],
                     ["Spool 3", "#0000ff, 0.3 mm, 200 m"],
+                    ["Spool", "#000000, 0.1 mm, 1000 m"],
                 ],
             },
         ],
@@ -4827,6 +4854,8 @@ PAGE_SCENARIOS = (
             "sub-tabs: its first stop is the + button of the String list, which is listed in automation-ids.md.",
             "The String tab replaces the Nails and Compute path pages (spec 014): the scenario checks the String "
             "tab and the Fixed nails sub-tab in their place",
+            "supports.fixed-report-text is hidden until a run reports, so a new fixed nail set is added and computed before it is "
+            "checked. The set stays in memory: its project is saved as a11y-saved.loomora by Part 3",
             "a failed open (here a missing file) also opens the report popup (modal, as open-errors): it is read "
             "and closed before the next step, so the invalid file of Part 3 opens with no popup left open",
         ],
@@ -4865,7 +4894,7 @@ PAGE_SCENARIOS = (
             {"set": "shape.width-number", "value": 0},
             {"expect_live": "supports.shape-problem-notice", "setting": "assertive"},
             {"expect_live": "supports.read-only-notice", "setting": "polite"},
-            {"set": "shape.width-number", "value": 50},
+            {"set": "shape.width-number", "value": 500},
             {"expect_absent": "supports.shape-problem-notice"},
             {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-string"},
@@ -4877,7 +4906,11 @@ PAGE_SCENARIOS = (
             {"go": "supports.tab-fixed-nails"},
             {"expect_named": "window"},
             {"expect_live": "supports.fixed-refusal-text", "setting": "assertive"},
-            {"expect_live": "supports.fixed-report-text", "setting": "polite"},
+            {"invoke": "supports.fixed-add-set-button"},
+            {"set": "supports.fixed-fill-combo", "value": "Outline"},
+            {"invoke": "supports.fixed-nails-block"},
+            {"set": "supports.fixed-count-number", "value": 12},
+            {"expect_live": "supports.fixed-report-text", "setting": "polite", "timeout_ms": 60000},
             {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-spools"},
             {"expect_named": "window"},
@@ -4954,7 +4987,9 @@ PAGE_SCENARIOS = (
             "and the height are then equal, so the description has one number",
             "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, "
             "the two sizes separated by \" \u00d7 \"",
-            "the project is left unchanged and not saved. The editor is closed without saving, so no prompt",
+            "an editor stores its edits as made: leaving it with the page title keeps each new support and the new name "
+            "and size of Square 50, in the order of the frames. The new outline of Square 50 removes the result "
+            "Portrait on circle, so leaving it asks first (dependents dialog). The project is not saved",
         ],
         [
             "refgen/basic.loomora",
@@ -5007,7 +5042,13 @@ PAGE_SCENARIOS = (
             {"set": "shape.width-number", "value": 120},
             {"expect": "supports.name-box", "value": "Rectangle 120 \u00d7 60 mm"},
             {"invoke": "shell.page-title-button"},
-            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},
+            {"invoke": "dependents.confirm-button"},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [["Rectangle 120 \u00d7 60 mm"], ["Rectangle 200 mm"], ["Circle 80 mm"],
+                         ["Rectangle 120 \u00d7 200 mm"]],
+            },
         ],
     ),
     (
@@ -5050,16 +5091,17 @@ PAGE_SCENARIOS = (
             {"expect": "supports.stage", "contains": "Support 200.0 \u00d7 200.0 mm", "timeout_ms": 10000},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
-            {"expect_list": "supports.support-list", "rows": [["Square 50"]], "timeout_ms": 10000},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]], "timeout_ms": 10000},
         ],
     ),
     (
         "supports-field-range",
         "Each number field of the support shape holds a value the shape module takes, or it is flagged: its "
         "frame turns to the error colour and the shape problem notice names the field and the bound. A value out "
-        "of range is never clamped and never taken: the preview keeps the last valid shape, and OK refuses to "
-        "save while a field is flagged. A flagged field is flagged again as soon as the value is out of range, "
-        "and the notice closes when the last flagged field is corrected.",
+        "of range is never taken: the preview keeps the last valid shape, and leaving the Shape sub-tab is "
+        "refused while a field is flagged. The corner radius is the one field whose spinner stops at its bounds, so "
+        "a value out of range becomes the nearest bound. A flagged field is flagged again as soon as the value is "
+        "out of range, and the notice closes when the last flagged field is corrected.",
         [
             "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
             "committed): one frame Square 50",
@@ -5078,8 +5120,8 @@ PAGE_SCENARIOS = (
             "zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
             "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the "
             "reviewer, the scenario checks the value and the notice",
-            "the project is left unchanged and not saved. OK refuses the save while a field is flagged, so the "
-            "editor stays open",
+            "the supports added by the tiles stay in the project, which is not saved. A leave with a flagged field "
+            "is refused, so the editor stays on Shape",
         ],
         [
             "refgen/basic.loomora",
@@ -5095,18 +5137,16 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
             {"set": "shape.corner-number", "value": 60},
-            {"expect": "shape.corner-number", "value": 60},
-            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+            {"expect": "shape.corner-number", "value": 50},
+            {"expect_absent": "supports.shape-problem-notice"},
             {"set": "shape.width-number", "value": 0},
             {"expect": "shape.width-number", "value": 0},
             {"expect": "supports.shape-problem-notice", "contains": "Width (mm): must be from 10 to 2000"},
-            {"set": "shape.width-number", "value": 200},
-            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
             {"go": "supports.tab-fixed-nails"},
-            {"expect": "shape.corner-number", "value": 60},
+            {"expect": "shape.width-number", "value": 0},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm"},
-            {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
-            {"set": "shape.corner-number", "value": 50},
+            {"expect": "supports.shape-problem-notice", "contains": "Width (mm): must be from 10 to 2000"},
+            {"set": "shape.width-number", "value": 200},
             {"expect_absent": "supports.shape-problem-notice"},
             {"invoke": "shell.page-title-button"},
             {"invoke": "supports.add-support-button", "timeout_ms": 10000},
@@ -5135,7 +5175,16 @@ PAGE_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"invoke": "shell.page-title-button"},
-            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {
+                "expect_list": "supports.support-list",
+                "rows": [
+                    ["Square 50"],
+                    ["Rectangle 200 mm"],
+                    ["Regular polygon 200 mm"],
+                    ["Crescent moon 200 mm"],
+                    ["Rectangle 200 mm"],
+                ],
+            },
         ],
     ),
     (
@@ -5271,7 +5320,7 @@ PAGE_SCENARIOS = (
             {"invoke": "supports.shape-square"},
             {"expect_absent": "shell.notice-bar", "timeout_ms": 1000},
             {"expect": "supports.name-box", "value": "Square 200 mm", "timeout_ms": 10000},
-            {"expect_absent": "shape.shape-combo", "timeout_ms": 1000},
+            {"expect": "shape.shape-combo", "value": "Square", "timeout_ms": 10000},
             {"expect": "shape.side-number", "value": 200},
             {"invoke": "shell.page-title-button"},
             {"expect_enabled": "supports.add-support-button", "timeout_ms": 10000},
@@ -5314,7 +5363,7 @@ PAGE_SCENARIOS = (
             {"expect": "supports.colour-hex-text", "value": "#ffffff"},
             {"expect": "supports.support-fill", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
-            {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+            {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]]},
         ],
     ),
     (
@@ -5328,7 +5377,7 @@ PAGE_SCENARIOS = (
             "and the support Circle 200 (id 2) with no fixed nail set",
             "the dropdown supports.fixed-set-combo is disabled on Circle 200 (no set, + not yet pressed), and it is "
             "not editable",
-            "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists New fixed nail set and selects "
+            "+ (supports.fixed-add-set-button) starts a new set: the dropdown lists the set, named after its nailing area (Rectangle 200 \u00d7 150 mm), and selects "
             "it, the dropdown is enabled and editable, and its whole text, the description of the new set, is "
             "selected",
             "on Square 50 the dropdown holds the stored sets and is enabled",
@@ -5346,7 +5395,7 @@ PAGE_SCENARIOS = (
             {"go": "supports.tab-fixed-nails"},
             {"expect_disabled": "supports.fixed-set-combo", "timeout_ms": 10000},
             {"invoke": "supports.fixed-add-set-button"},
-            {"expect": "supports.fixed-set-combo", "value": "New fixed nail set", "timeout_ms": 10000},
+            {"expect": "supports.fixed-set-combo", "value": "Rectangle 200 \u00d7 150 mm", "timeout_ms": 10000},
             {"expect_enabled": "supports.fixed-set-combo"},
             {"go": "supports.tab-shape"},
             {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"},
@@ -5386,7 +5435,8 @@ PAGE_SCENARIOS = (
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {"wait": 3000},
             {"expect_absent": "supports.fixed-add-set-button", "timeout_ms": 2000},
-            {"expect": "shell.page-title", "value": "Images", "timeout_ms": 10000},
+            {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+            {"go": "shell.nav-images"},
             {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000},
             {"go": "shell.nav-supports"},
             {"expect_list": "supports.support-list", "rows": [["Rectangle 200 mm"]], "timeout_ms": 10000},

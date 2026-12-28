@@ -5,8 +5,8 @@
     "fixture nails/nails-project.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed): the support Square 50 (id 1) with the fixed nail sets Nailing area 1 (4 nails) and Nailing area 2 (6 nails), the support Circle 200 (id 2) with no fixed nail set, the images Portrait (a photograph, id 1) and Shapes (solid shapes with anchored rules, id 2), the Strings Portrait rectangle, Portrait circle and Shapes on circle, and one spool",
     "fixture images/exif-orientation-6.jpg (written by --fixtures) is the file that the picker returns",
     "the new image takes the id 3",
-    "FR-010: the editor opens on Source (images.edit-name-box), and Anchored nails (images.tab-anchored) shows no choice in its Fill list (images.anchored-fill-combo, the placeholder Choose a fill) with no fill chosen: a new image closes with no anchored rules, so the title (shell.page-title-button) closes the editor at once",
-    "Remove (images.remove-menu-item) of the row removes the new image, and the list has no row 3",
+    "FR-010: the editor opens on Source (images.edit-name-box). A new image has no anchored nail set: on Anchored nails (images.tab-anchored), images.anchored-add-set-button adds one, whose Fill list (images.anchored-fill-combo, the placeholder Choose a fill) has no fill chosen. A set with no fill holds no rules, so the title (shell.page-title-button) closes the editor at once",
+    "Remove (images.remove-menu-item) of the row lists the anchored nail set of the new image in the dependents dialog, whose dependents.confirm-button removes the image, and the list has no row 3",
     "expect_file same-bytes: the import and the removal save nothing to the project file"
   ],
   "files": [
@@ -22,12 +22,14 @@
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
     {"go": "images.tab-anchored", "timeout_ms": 10000},
+    {"invoke": "images.anchored-add-set-button", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"expect": "images.anchored-fill-combo", "value": ""},
     {"invoke": "shell.page-title-button"},
     {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
     {"invoke": "images.image3-actions-button", "timeout_ms": 10000},
     {"invoke": "images.remove-menu-item"},
+    {"invoke": "dependents.confirm-button", "timeout_ms": 10000},
     {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
     {"expect_absent": "images.image3-actions-button"},
     {"expect_file": "nails/nails-project.loomora", "check": "same-bytes"}

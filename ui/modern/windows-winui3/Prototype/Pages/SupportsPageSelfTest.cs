@@ -30,6 +30,7 @@ internal static class SupportsPageSelfTest
         CheckShapeReadout(failures);
         CheckFieldFrameAlignment(failures);
         CheckCornerSpinRange(failures);
+        CheckRefusedInput(failures);
         CheckAccordion(failures);
         CheckRunStarts(failures);
         CheckRunOutcome(failures);
@@ -599,6 +600,20 @@ internal static class SupportsPageSelfTest
         var corner = panel.FindName("CornerBox") as NumberBox;
         Expect(failures, corner != null && corner.Minimum == 0 && corner.Maximum == 50,
             "the corner radius spinner must run from 0 to 50");
+    }
+
+    // A refused value typed in a field is input that cannot be saved. A refused value that was loaded is not.
+    private static void CheckRefusedInput(List<string> failures)
+    {
+        var panel = new ShapeConfigPanel();
+        panel.SetSpec(new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
+        Expect(failures, !panel.HasRefusedInput, "a loaded valid shape must not count as refused input");
+        if (panel.FindName("WidthBox") is NumberBox width)
+            width.Value = 0;
+        Expect(failures, panel.HasRefusedInput, "a typed width out of range must count as refused input");
+        panel.SetSpec(new ShapeSpec("Rectangle", 0, 200, new ShapeDetails()));
+        Expect(failures, panel.Problem != null && !panel.HasRefusedInput,
+            "a width out of range that was loaded must not count as refused input");
     }
 
     // The blocks of Fixed nails open one at a time: opening a block closes the others, and OpenFirst opens the first block alone.

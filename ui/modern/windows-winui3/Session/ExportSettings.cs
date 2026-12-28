@@ -196,7 +196,7 @@ internal sealed record ExportSettings(double SafetyMarginPercent, double FeedRat
     }
 
     // Applies `change` to the stored settings, checks the result and writes it. A refused change writes nothing and gives
-    // the reason.
+    // the reason. A change that keeps every setting writes nothing, so that the project keeps its saved state.
     public static async Task<ExportChange> ChangeAsync(ProjectSession session, Func<ExportSettings, ExportSettings> change)
     {
         if (session.IsReadOnly)
@@ -204,11 +204,14 @@ internal sealed record ExportSettings(double SafetyMarginPercent, double FeedRat
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new ExportChange(null, ensured.Reason);
-        ExportSettings next = change(Parse(ReadJson(session.EditorHandle), session.Items(Native.KindResult)));
+        ExportSettings current = Parse(ReadJson(session.EditorHandle), session.Items(Native.KindResult));
+        ExportSettings next = change(current);
         string? refusal = next.Validate();
         if (refusal != null)
             return new ExportChange(null, refusal);
         string json = next.ToJson();
+        if (json == current.ToJson())
+            return new ExportChange(current, null);
         SessionResult written = await session.EditAsync(editor => Native.EditorSetExport(editor, json));
         return written.Succeeded ? new ExportChange(next, null) : new ExportChange(null, written.Reason);
     }

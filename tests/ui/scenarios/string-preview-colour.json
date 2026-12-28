@@ -25,6 +25,7 @@
     {"invoke": "string.start-button", "timeout_ms": 10000},
     {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
     {"expect_disabled": "string.stop-button"},
+    {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
     {"set": "string.layer-slider", "value": 500},
     {"expect": "string.path-strings", "contains": "#101010", "timeout_ms": 10000},
     {"expect": "string.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000}

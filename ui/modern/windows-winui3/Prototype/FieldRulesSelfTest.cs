@@ -3,6 +3,8 @@
 // Settings.SelfTest; each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -13,6 +15,7 @@ internal static class FieldRulesSelfTest
         CheckMessages(failures);
         CheckOptionalAndCross(failures);
         CheckTypedText(failures);
+        CheckHiddenBox(failures);
     }
 
     // A typed text that is not a number is not taken as a value: it reads NaN, which the field check refuses.
@@ -22,6 +25,14 @@ internal static class FieldRulesSelfTest
         Expect(failures, double.IsNaN(FieldGate.TypedValue("12,5x")), "a typed text with a letter is refused, not taken");
         Expect(failures, double.IsNaN(FieldGate.TypedValue("")), "an empty typed text is refused, not taken");
         Expect(failures, FieldRules.Lambda.Problem(double.NaN) != null, "a NaN value is refused by the field check");
+    }
+
+    // A box that is not on screen holds no typed text: taking its text keeps its value.
+    private static void CheckHiddenBox(List<string> failures)
+    {
+        var box = new NumberBox { Value = 500, Visibility = Visibility.Collapsed };
+        FieldGate.TakeTypedText(box);
+        Expect(failures, box.Value == 500, "a hidden number box keeps its value when its typed text is taken");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

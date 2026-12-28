@@ -147,6 +147,19 @@ internal static class Peers
             await UiaClient.SetAsync(AutomationProperties.GetAutomationId(element), value);
             return;
         }
+        // An editable combo box chooses the item of this name, else it takes the value as the typed text.
+        if (element is ComboBox { IsEditable: true } editable)
+        {
+            try
+            {
+                await SelectByNameAsync(editable, value);
+            }
+            catch (PeerException)
+            {
+                editable.Text = value;
+            }
+            return;
+        }
         if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } provider)
         {
             if (provider.IsReadOnly)

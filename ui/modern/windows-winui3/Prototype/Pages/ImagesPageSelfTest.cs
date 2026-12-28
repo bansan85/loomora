@@ -68,6 +68,7 @@ internal static class ImagesPageSelfTest
         CheckEditOffReason(failures);
         CheckWarningRow(failures);
         CheckViewOptions(failures);
+        CheckImportedName(failures);
         CheckFrameOutline(failures);
     }
 
@@ -311,6 +312,14 @@ internal static class ImagesPageSelfTest
 
     private static System.Text.Json.Nodes.JsonObject? ParsedObject(string json) =>
         System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject();
+
+    // The name of an imported image is trimmed, and a blank file name gives "Image".
+    private static void CheckImportedName(List<string> failures)
+    {
+        Expect(failures, ImagesPage.ImportedName("C:\\a\\  padded  text  .jpg") == "padded  text",
+            "an imported name must be trimmed");
+        Expect(failures, ImagesPage.ImportedName("C:\\a\\   .png") == "Image", "a blank file name must give the name Image");
+    }
 
     // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
     private static void CheckTabs(List<string> failures)

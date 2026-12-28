@@ -22,6 +22,7 @@
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"expect_enabled": "images.edit-name-box", "timeout_ms": 10000},
     {"go": "images.tab-anchored", "timeout_ms": 10000},
+    {"invoke": "images.anchored-add-set-button", "timeout_ms": 10000},
     {"expect_enabled": "images.anchored-fill-combo", "timeout_ms": 10000},
     {"expect_absent": "shell.notice-bar"},
     {"set": "images.anchored-fill-combo", "value": "Edge"},

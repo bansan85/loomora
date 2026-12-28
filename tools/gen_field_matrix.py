@@ -851,10 +851,16 @@ def _fit(points, w, h):
             for x, y in points]
 
 
+def _fit_y_up(points, w, h):
+    """_fit of points given with the y axis down, stored with the y axis up (spec 002 FR-015). The flip follows the
+    rounding, as in the backend shape module."""
+    return [[x, num(0.0 - y)] for x, y in _fit(points, w, h)]
+
+
 def stored_heart(w, h):
     """The outline of a heart as the application stores it: 192 points of the curve x = 16 sin^3 t,
-    y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (y flipped, the y axis points down), the parameters shape, width_mm
-    and height_mm."""
+    y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (the y axis points up), the parameters shape, width_mm and
+    height_mm."""
     pts = []
     for k in range(192):
         t = 2 * math.pi * k / 192
@@ -862,7 +868,7 @@ def stored_heart(w, h):
         pts.append((16 * math.sin(t) ** 3, -y))
     out = OrderedDict([("type", "heart")])
     out["params"] = OrderedDict([("shape", "heart"), ("width_mm", w), ("height_mm", h)])
-    out["polyline"] = _fit(pts, w, h)
+    out["polyline"] = _fit_y_up(pts, w, h)
     return out
 
 
@@ -880,7 +886,7 @@ def stored_star(points, inner_percent, w, h):
     out = OrderedDict([("type", "star")])
     out["params"] = OrderedDict([("shape", "star"), ("width_mm", w), ("height_mm", h), ("points", points),
                                  ("inner_percent", inner_percent)])
-    out["polyline"] = _fit(pts, side, side)
+    out["polyline"] = _fit_y_up(pts, side, side)
     return out
 
 

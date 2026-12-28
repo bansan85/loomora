@@ -22,13 +22,13 @@
     {"expect": "spools.name-box", "value": "Spool", "timeout_ms": 10000},
     {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button"},
-    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
+    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"], ["Spool", "#000000, 0.1 mm, 1000 m"]]},
     {"invoke": "spools.spool1-actions-button"},
     {"invoke": "spools.edit-menu-item"},
     {"expect": "spools.editor-title-text", "value": "Spool 1", "timeout_ms": 10000},
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
     {"expect": "spools.save-spool-button", "value": "Save spool", "timeout_ms": 10000},
     {"invoke": "shell.page-title-button"},
-    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]}
+    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"], ["Spool", "#000000, 0.1 mm, 1000 m"]]}
   ]
 }
