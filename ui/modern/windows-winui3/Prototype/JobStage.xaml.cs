@@ -101,6 +101,8 @@ public sealed partial class JobStage : UserControl
     private SupportOutlineMm? _outline;
     // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
     private SupportOutlineMm? _nailingArea;
+    // The area the no-nail zone is cut from, as the page placed it (SetLayoutNoNailArea). Null: the nailing area at the layout offset.
+    private SupportOutlineMm? _noNailArea;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
     // The minimum distance of the nails from the outline, in mm (LayoutMinDistanceMm).
     private double _minDistanceMm;
@@ -417,6 +419,16 @@ public sealed partial class JobStage : UserControl
     {
         _nailingArea = nailingArea;
         RequestRender(RenderLayout);
+    }
+
+    // Sets the area the no-nail zone is cut from, in mm from the centre of the support as the page places it, and the minimum distance
+    // of the nails (LayoutMinDistanceMm). The area is drawn where it is given, without the layout offset. Null takes the nailing area at
+    // the layout offset again.
+    public void SetLayoutNoNailArea(SupportOutlineMm? area, double minDistanceMm)
+    {
+        _noNailArea = area;
+        _minDistanceMm = minDistanceMm;
+        RequestRender(RenderNoNailZone);
     }
 
     // Enlarge nails: each nail is drawn at least EnlargedNailMinPx across, at any zoom. Off, each nail is drawn at its real diameter.
@@ -977,7 +989,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The extent of the support in mm (width and height of its outline's box), or the default square when it has none.
-    private static (double Width, double Height) SupportExtentMm(SupportOutlineMm outline)
+    internal static (double Width, double Height) SupportExtentMm(SupportOutlineMm outline)
     {
         if (outline.Points.Count == 0)
             return (DefaultSupportMm, DefaultSupportMm);
@@ -1123,18 +1135,19 @@ public sealed partial class JobStage : UserControl
         AreaGripsPath.Visibility = Visibility.Visible;
     }
 
-    // Draws the zone where no nail fits (LayoutMinDistanceMm): the nailing area at the layout offset, inside the support and closer
-    // than the minimum distance to its outline. Collapsed while the area is not shown or the minimum distance is zero.
+    // Draws the zone where no nail fits (LayoutMinDistanceMm): the area the page placed (SetLayoutNoNailArea), or else the nailing area at
+    // the layout offset, inside the support and closer than the minimum distance to its outline. Collapsed while there is no area or the
+    // minimum distance is zero.
     private void RenderNoNailZone()
     {
-        if (!_layoutMode || _outline is not { } outline || DrawnArea() is not { } area)
+        SupportOutlineMm? placed = _noNailArea ?? (DrawnArea() is { } area ? NoNailZone.Moved(area, _offset) : null);
+        if (!_layoutMode || _outline is not { } outline || placed is not { } zoneArea)
         {
             NoNailZonePath.Visibility = Visibility.Collapsed;
             return;
         }
-        SupportOutlineMm placed = NoNailZone.Moved(area, _offset);
         var zone = new GeometryGroup();
-        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, placed, _minDistanceMm, 1 / MmScale, VisibleMm()))
+        foreach ((double x, double y, double width, double height) in NoNailZone.Rectangles(outline, zoneArea, _minDistanceMm, 1 / MmScale, VisibleMm()))
         {
             Point topLeft = ToStage(x, y + height);
             Point bottomRight = ToStage(x + width, y);
