@@ -182,7 +182,17 @@
                                               SelectionChanged="ImageBox_SelectionChanged"
                                               AutomationProperties.Name="Image"
                                               AutomationProperties.AutomationId="string.image-combo" />
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <!-- The anchored nails of the image, chosen right after the image they belong to. -->
+                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails"
+                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="AnchoredSetBox" HorizontalAlignment="Stretch"
+                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
+                                              AutomationProperties.Name="Anchored nail set"
+                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
+                                    <TextBlock x:Name="NailProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+                                               AutomationProperties.AutomationId="string.nail-problem-text" />
+                                    <StackPanel x:Name="ImagePositionRow" Orientation="Horizontal" Spacing="12">
                                         <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.5"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Image_ValueChanged"
                                                    AutomationProperties.Name="Image x in millimetres from the centre of the support"
@@ -200,15 +210,6 @@
                                             Click="ResetPlacement_Click"
                                             AutomationProperties.Name="Reset position and size"
                                             AutomationProperties.AutomationId="string.reset-placement-button" />
-                                    <TextBlock x:Name="AnchoredSetTitle" Text="Anchored nails"
-                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <ComboBox x:Name="AnchoredSetBox" HorizontalAlignment="Stretch"
-                                              SelectionChanged="AnchoredSetBox_SelectionChanged"
-                                              AutomationProperties.Name="Anchored nail set"
-                                              AutomationProperties.AutomationId="string.anchored-set-combo" />
-                                    <TextBlock x:Name="NailProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                               Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
-                                               AutomationProperties.AutomationId="string.nail-problem-text" />
                                     <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                                     <ListView x:Name="SpoolPicker" SelectionMode="Multiple" MaxHeight="200"
                                               ItemTemplate="{StaticResource SpoolPickTemplate}"
