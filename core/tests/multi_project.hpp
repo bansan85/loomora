@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../include/loomora.h"
+#include "../src/internal/decimal.hpp"
 #include "basic_project.hpp"
 
 namespace multi_project {
@@ -316,7 +317,8 @@ inline std::string anchored_result_json(const char *name, std::uint32_t frame, s
         const long x = static_cast<long>(std::floor(60.0 * std::cos(a) + 0.5));
         const long y = static_cast<long>(std::floor(60.0 * std::sin(a) + 0.5));
         nails += std::string(i ? "," : "") + "{\"id\":" + num(first_id + i) +
-                 ",\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y) +
+                 ",\"x\":" + loomora::internal::decimal(x) +
+                 ",\"y\":" + loomora::internal::decimal(y) +
                  ",\"diameter\":2,\"kind\":\"boundary\"}";
     }
     std::string sp;
