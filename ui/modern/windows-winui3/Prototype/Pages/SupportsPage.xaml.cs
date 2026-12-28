@@ -659,7 +659,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             return false;
         }
         bool stored = await StoreAsync("Saving the support");
-        bool named = await CommitFixedName();
+        // The name box of the fixed nail set is blank while Fixed nails was never shown, so it is read on that sub-tab only.
+        bool named = _tab != SupportTab.FixedNails || await CommitFixedName();
         return stored && named;
     }
 
