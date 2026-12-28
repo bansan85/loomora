@@ -204,6 +204,8 @@ internal static class Peers
         provider.Select();
     }
 
+    private const int UiaElementNotEnabled = unchecked((int)0x80040200);
+
     // Choose the item of a selection container (combo box, list) whose name is `itemName`. The items
     // of a closed combo box have no peers yet: the box is expanded through its expand-collapse peer,
     // the item is chosen, and the box is collapsed again.
@@ -244,7 +246,15 @@ internal static class Peers
             }
             if (item == null)
                 throw new PeerException("no item named \"" + itemName + "\" (items: " + ItemNames(peer) + ")");
-            item();
+            try
+            {
+                item();
+            }
+            // A disabled item refuses the selection with this UI Automation error: the step fails, the run goes on.
+            catch (Exception e) when (e.HResult == UiaElementNotEnabled)
+            {
+                throw new PeerException("the item \"" + itemName + "\" is disabled");
+            }
         }
         finally
         {

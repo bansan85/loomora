@@ -50,7 +50,9 @@ LOOMORA_API int64_t loomora_path_canvas_bytes(const loomora_project *p, const ch
 LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json,
                                           uint64_t available_bytes, char *msg, size_t cap);
 
-/* Job lifecycle (contracts/c-api-path.md). */
+/* Job lifecycle (contracts/c-api-path.md). A creation with engine "gpu" caches the capability
+   report of its adapter, so that loomora_path_validate then gives the reason of an engine refusal.
+ */
 LOOMORA_API int32_t loomora_path_job_create(const loomora_project *p, const char *request_json,
                                             const uint8_t *target_rgba, uint32_t target_w,
                                             uint32_t target_h, uint64_t available_bytes,
