@@ -11,7 +11,7 @@ The files are those of the scenario tests/ui/scenarios/exports-content.json, one
   text-list           step=1 nail=12 label=L12 spool=2 dir=CW type=start level=0, one line per step (LF)
   csv-list            step,nail,label,spool,dir,type,level, RFC 4180, CRLF
   illustrated-sheet   the illustrated data sheet (PDF): title, project, result, counts, spool table (length, length
-                      with the 10 % safety margin, steps), the layout to scale, the passes per nail, the footers
+                      with the safety margin, steps), the layout to scale, the passes per nail, the footers
   weaving-gcode       G21, G90, then one G1 X<x> Y<y> F<feed> per step with the step fields in a comment
   structured-svg      width, height and viewBox of the layout, the steps as comments, one layer_spool_<id> path per spool
   machine-json        an array of {step, from_nail, from_side, to_nail, to_side, spool_id, type, level, label}
@@ -21,7 +21,8 @@ The files are those of the scenario tests/ui/scenarios/exports-content.json, one
 
 The project is the one the export was made from (--project FILE); without it the field matrix project of
 tools/gen_field_matrix.py is built in memory. The result is the one named by --result (default "Result typical"),
-read with the other defaults of the scenario: feed rate 1000, safety margin 10 %.
+read with the feed rate and the safety margin that the export object of its manifest stores (feed rate 1000 and safety
+margin 10 % when it stores none).
 
 Usage:
   python tools/check_exports_content.py <format> <file> [--project FILE] [--result NAME]
@@ -87,11 +88,14 @@ class Nail(object):
 
 class Project(object):
     """What the exports of one result are made from: the result, its steps in weaving order, the nails of its
-    layout, the spools it selects and the size of its frame."""
+    layout, the spools it selects, the size of its frame and the export settings of the project."""
 
-    def __init__(self, title, result, steps, nails, spool_names, frame_size):
+    def __init__(self, title, result, steps, nails, spool_names, frame_size, export=None):
         self.title, self.result, self.steps, self.nails = title, result, steps, nails
         self.spool_names, self.frame_size = spool_names, frame_size
+        export = export or {}
+        self.feed = export.get("feed_rate", DEFAULT_FEED)
+        self.margin = export.get("safety_margin_percent", DEFAULT_MARGIN_PERCENT)
 
     @property
     def result_id(self):
@@ -179,7 +183,8 @@ def load_project_bytes(data, result_name=DEFAULT_RESULT, label="the project"):
         if step.nail not in nails:
             raise UsageError("%s: step %d refers to nail %d, which the layout does not have" % (label, step.number, step.nail))
     dims = frame.get("dimensions", {})
-    return Project(manifest["title"], found, steps, nails, names, (dims.get("width_mm"), dims.get("height_mm")))
+    return Project(manifest["title"], found, steps, nails, names, (dims.get("width_mm"), dims.get("height_mm")),
+                   manifest.get("export"))
 
 
 def load_project(path=None, result_name=DEFAULT_RESULT):
@@ -378,7 +383,7 @@ def check_machine_csv(data, project):
     return problems
 
 
-def check_weaving_gcode(data, project, feed=DEFAULT_FEED):
+def check_weaving_gcode(data, project):
     problems = []
     text = decode_utf8(data, problems)
     if text is None:
@@ -402,7 +407,7 @@ def check_weaving_gcode(data, project, feed=DEFAULT_FEED):
             add(problems, "step %d: %r is not a G1 line with X, Y, F and the step comment" % (step.number, line))
             continue
         nail = project.nail(step.nail)
-        for axis, token, value in (("X", m.group(1), nail.x), ("Y", m.group(2), nail.y), ("F", m.group(3), feed)):
+        for axis, token, value in (("X", m.group(1), nail.x), ("Y", m.group(2), nail.y), ("F", m.group(3), project.feed)):
             if not number_matches(token, value):
                 add(problems, "step %d: %s is %s, expected %s (nail %d)" % (step.number, axis, token, "%g" % value, step.nail))
         expected = step_fields(step, label_text(nail))
@@ -551,8 +556,9 @@ def same(expected, actual):
     return expected.matches(actual) if isinstance(expected, Pattern) else expected == actual
 
 
-def sheet_texts(project, margin=DEFAULT_MARGIN_PERCENT):
+def sheet_texts(project):
     """The text strings of the data sheet in the order of the page (a table header once)."""
+    margin = project.margin
     spool_header = ["Spool", "Name", "Length (mm)", Pattern("With {} % margin (mm)", margin), "Steps"]
     nail_header = ["Nail", "Label", "Passes"] * 3
     steps_of = {}
@@ -609,7 +615,7 @@ def strip_repeats(items, header):
     return out
 
 
-def check_illustrated_sheet(data, project, margin=DEFAULT_MARGIN_PERCENT):
+def check_illustrated_sheet(data, project):
     contents, problems = pdf_structure(data, pdf_check.Expect(None, "A4", None, None))
     if problems:
         return problems
@@ -622,7 +628,7 @@ def check_illustrated_sheet(data, project, margin=DEFAULT_MARGIN_PERCENT):
         if not texts or texts[-1] != want:
             add(problems, "page %d: the last text is %r, expected the footer %r" % (n + 1, texts[-1] if texts else None, want))
         actual += texts[:-1]
-    expected, spool_header, nail_header = sheet_texts(project, margin)
+    expected, spool_header, nail_header = sheet_texts(project)
     # a table that goes on the next page repeats its heading: the repeats are dropped before the comparison
     actual = strip_repeats(actual, actual[4:4 + len(spool_header)])
     actual = strip_repeats(actual, nail_header)
@@ -1040,6 +1046,14 @@ def selftest():
         cases += 1
         if not problems:
             print("selftest FAILED: the broken file is accepted: %s" % name)
+            return 1
+    # the export settings of the project are the ones the files are read with
+    other = Project(project.title, project.result, project.steps, project.nails, project.spool_names, project.frame_size,
+                    {"feed_rate": 1500, "safety_margin_percent": 5})
+    for fmt in ("weaving-gcode", "illustrated-sheet"):
+        cases += 1
+        if not CHECKERS[fmt](good[fmt], other):
+            print("selftest FAILED: the %s file of other export settings is accepted" % fmt)
             return 1
     # the sequence decoder and the project reader, on a project written by hand
     steps = decode_sequence(selftest_sequence(), False, [{"spool": 1}, {"spool": 2}])
