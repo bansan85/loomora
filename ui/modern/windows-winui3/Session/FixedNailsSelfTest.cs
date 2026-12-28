@@ -154,8 +154,8 @@ internal static class FixedNailsSelfTest
             && delaunayAlone["mesh"]?["method"]?.GetValue<string>() == "delaunay_triangulation",
             "a Delaunay Interior run request without the outline must hold no outline flag");
         Expect(failures, outlined["outline"] == null && outlined["placement"]?.GetValue<string>() == "outline"
-            && outlined["mesh"]?["method"]?.GetValue<string>() == "adaptive_grid",
-            "an Outline run request must hold no outline flag and no mesh change");
+            && outlined["mesh"] == null,
+            "an Outline run request must hold no outline flag and no mesh object");
     }
 
     // A run that finds no nail writes the empty set, so the nails the set holds are cleared. The edit of a stored set names the set.

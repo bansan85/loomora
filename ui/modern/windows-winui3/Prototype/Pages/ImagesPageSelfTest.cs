@@ -121,9 +121,10 @@ internal static class ImagesPageSelfTest
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(enlarge) == "images.anchored-enlarge-nails-check",
                "the Enlarge nails check box must be labelled and named Enlarge nails, with the id images.anchored-enlarge-nails-check");
-        if (page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border host
+        if (page.FindName("Workbench") is not Microsoft.UI.Xaml.Controls.Grid workbench
+            || page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border host
             || page.FindName("WidthPanel") is not Microsoft.UI.Xaml.Controls.StackPanel width
-            || host.Parent is not Microsoft.UI.Xaml.Controls.Panel column)
+            || ChildOf(workbench, host) is not Microsoft.UI.Xaml.Controls.Panel column)
         {
             failures.Add("images page, the stage, the width block and the column of the stage must exist on the page");
             return;
@@ -616,7 +617,8 @@ internal static class ImagesPageSelfTest
     private static void CheckGammaSlider(List<string> failures)
     {
         var page = new ImagesPage();
-        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider { StepFrequency: 0.1, SmallChange: 0.1 },
+        Expect(failures, page.FindName("GammaSlider") is Microsoft.UI.Xaml.Controls.Slider gamma
+                         && XamlChecks.SameSingle(gamma.StepFrequency, 0.1) && XamlChecks.SameSingle(gamma.SmallChange, 0.1),
                "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
     }
 
@@ -686,10 +688,10 @@ internal static class ImagesPageSelfTest
             failures.Add("images page, the Workbench, the stage, the width block and its Width (cm) field must exist on the page");
             return;
         }
-        Microsoft.UI.Xaml.FrameworkElement? column = ChildOf(workbench, stage);
+        Microsoft.UI.Xaml.UIElement? column = ChildOf(workbench, stage);
         Expect(failures, column != null && column == ChildOf(workbench, width) && column == ChildOf(workbench, widthBox),
                "the width block and its Width (cm) field must sit in the same left column as the stage");
-        Expect(failures, column != null && Microsoft.UI.Xaml.Controls.Grid.GetColumn(column) == 0,
+        Expect(failures, column is Microsoft.UI.Xaml.FrameworkElement left && Microsoft.UI.Xaml.Controls.Grid.GetColumn(left) == 0,
                "the left column of the stage and the width block must be column 0 of the Workbench");
         if (column is not Microsoft.UI.Xaml.Controls.Panel holder)
         {
@@ -697,8 +699,8 @@ internal static class ImagesPageSelfTest
             return;
         }
         List<Microsoft.UI.Xaml.UIElement> children = holder.Children.ToList();
-        Microsoft.UI.Xaml.FrameworkElement? stageChild = ChildOf(holder, stage);
-        Microsoft.UI.Xaml.FrameworkElement? widthChild = ChildOf(holder, width);
+        Microsoft.UI.Xaml.UIElement? stageChild = ChildOf(holder, stage);
+        Microsoft.UI.Xaml.UIElement? widthChild = ChildOf(holder, width);
         int stageIndex = stageChild == null ? -1 : children.IndexOf(stageChild);
         int widthIndex = widthChild == null ? -1 : children.IndexOf(widthChild);
         Expect(failures, stageIndex >= 0 && widthIndex > stageIndex,
@@ -956,19 +958,9 @@ internal static class ImagesPageSelfTest
     private static AnchoredChoice? Choice(IReadOnlyList<AnchoredChoice> choices, string fill) =>
         choices.FirstOrDefault(choice => choice.Fill == fill);
 
-    // The ancestor of `element` whose parent is `parent`, or null when `element` is not under `parent`.
-    private static Microsoft.UI.Xaml.FrameworkElement? ChildOf(Microsoft.UI.Xaml.DependencyObject parent,
-                                                              Microsoft.UI.Xaml.DependencyObject element)
-    {
-        Microsoft.UI.Xaml.DependencyObject? node = element;
-        while (node is Microsoft.UI.Xaml.FrameworkElement current)
-        {
-            if (current.Parent == parent)
-                return current;
-            node = current.Parent;
-        }
-        return null;
-    }
+    // The child of `parent` that is `element` or holds it, or null when `element` is not under `parent`.
+    private static Microsoft.UI.Xaml.UIElement? ChildOf(Microsoft.UI.Xaml.Controls.Panel parent, object element) =>
+        parent.Children.FirstOrDefault(child => XamlChecks.Holds(child, element));
 
     private static void Expect(List<string> failures, bool condition, string what)
     {

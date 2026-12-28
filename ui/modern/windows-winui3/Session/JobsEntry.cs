@@ -1130,8 +1130,16 @@ internal static class JobsEntry
     private static string? Token(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
-    private static double? Number(JsonObject obj, string member) =>
-        obj[member] is JsonValue value && value.TryGetValue(out double number) ? number : null;
+    // A node read from text converts to any number type. A node set in memory gives the type it was set from only, so a whole
+    // number is read as an int too.
+    private static double? Number(JsonObject obj, string member)
+    {
+        if (obj[member] is not JsonValue value)
+            return null;
+        if (value.TryGetValue(out double number))
+            return number;
+        return value.TryGetValue(out int whole) ? whole : null;
+    }
 
     private static uint? Id(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;

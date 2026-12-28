@@ -459,7 +459,9 @@ public sealed partial class ImagesPage
         return new AnchoredRules(parameters, MinDistanceBox.Value, DiameterBox.Value);
     }
 
-    private string MotifToken() => MotifRadio.SelectedItem is RadioButton { Tag: string pattern } ? pattern : MotifHatching;
+    // The chosen motif pattern, Hatching while none is chosen. It is read from the index: the radio buttons hold no SelectedItem
+    // until their template is applied, which a collapsed or unloaded group has not done.
+    private string MotifToken() => MotifRadio.SelectedIndex >= 0 ? MotifPatterns[MotifRadio.SelectedIndex] : MotifHatching;
 
     // The shape the list holds for polygonal patterns, Squares while none is chosen.
     private string ShapeToken() => PolygonShapeBox.SelectedItem is ComboBoxItem { Tag: string shape } ? shape : JobsEntry.SquaresShape;
