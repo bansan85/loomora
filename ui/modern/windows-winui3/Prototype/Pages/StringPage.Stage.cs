@@ -201,6 +201,14 @@ public sealed partial class StringPage
             if (!cancel.IsCancellationRequested)
                 ShowAnchoredRefusal(ex.Message);
         }
+        catch (Exception ex)
+        {
+            // A run that throws faults the queue (SerialWork), and the runs after it would not start. The failure is logged and shown.
+            Console.Error.WriteLine("loomora: the anchored nails of String " + (_stringId?.ToString() ?? "new") + " on set " + source.Set
+                                    + " failed: " + ex);
+            if (!cancel.IsCancellationRequested)
+                ShowAnchoredRefusal("The anchored nails could not be computed: " + ex.Message);
+        }
     }
 
     // Shows the reason the anchored nails are not placed in RefusalText. A null reason clears the line only when this line is the one
