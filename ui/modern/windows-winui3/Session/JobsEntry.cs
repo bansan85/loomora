@@ -259,15 +259,19 @@ internal static class JobsEntry
 
     // The path request of a String (contracts/c-api.md section 1): the String by its id, its spools and the members of its compute
     // object. The frame, the layout and the image come from the String, so the request holds none of them.
-    public static string RequestFor(ProjectSession session, StringParams s) => RequestText(ReadRoot(session), s);
+    public static string RequestFor(ProjectSession session, StringParams s) =>
+        RequestText(ReadRoot(session), s, GpuInfo.Shared.RequestAdapter);
 
-    // The request of `s` with the fill of its anchored set in `root` (null when there is no entry).
-    internal static string RequestText(JsonObject? root, StringParams s)
+    // The request of `s` with the fill of its anchored set in `root` (null when there is no entry), naming the GPU adapter
+    // `gpuAdapter` (null for the default, the system GPU).
+    internal static string RequestText(JsonObject? root, StringParams s, string? gpuAdapter = null)
     {
         var request = new JsonObject();
         FillCompute(request, s, SetMotif(root, s.Anchored));
         request["string"] = s.Id;
         request["spools"] = IdArray(s.Spools);
+        if (gpuAdapter != null)
+            request["gpu_adapter"] = gpuAdapter;
         return request.ToJsonString();
     }
 

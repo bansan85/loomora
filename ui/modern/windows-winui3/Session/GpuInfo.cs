@@ -40,6 +40,9 @@ internal sealed class GpuInfo : INotifyPropertyChanged
     // Why the GPU engine cannot run, empty when it can.
     public string Reason { get; private set; } = string.Empty;
 
+    // The "gpu_adapter" a path request names: null for the system GPU, "software" after PresetSoftware.
+    public string? RequestAdapter { get; private set; }
+
     // Asks the library once, on a worker thread. Later calls do nothing: the answer stays cached. Called on the UI thread.
     public void Check()
     {
@@ -56,6 +59,14 @@ internal sealed class GpuInfo : INotifyPropertyChanged
     {
         _asked = true;
         Apply(answer);
+    }
+
+    // Like Preset, with a usable report of the software adapter (WARP), which the path requests then name. The test
+    // runner is the only caller (UiTest/GpuReportSeam.cs).
+    internal void PresetSoftware(string adapter)
+    {
+        RequestAdapter = "software";
+        Preset(new GpuAnswer(true, adapter, string.Empty));
     }
 
     // Worker thread. A library without the GPU functions (API version 1) gives the "no GPU engine" answer without calling
