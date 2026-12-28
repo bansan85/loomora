@@ -351,9 +351,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             return null;
         }
 
-        string name = Path.GetFileNameWithoutExtension(path);
-        if (name.Length == 0)
-            name = "Image";
+        string name = ImportedName(path);
         string json = ImageJson(name, image, detected);
         // With no project open the import creates one, as a save does on the Supports tab. It is created once the image is
         // valid, so that a cancelled picker or a refused image leaves no empty project behind.
@@ -399,6 +397,14 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
             return null;
         }
         return id;
+    }
+
+    // The name of an imported image: the file name without its extension, trimmed as a name typed in the editor is, or "Image"
+    // when nothing is left.
+    internal static string ImportedName(string path)
+    {
+        string name = Path.GetFileNameWithoutExtension(path).Trim();
+        return name.Length > 0 ? name : "Image";
     }
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
