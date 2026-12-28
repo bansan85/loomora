@@ -73,6 +73,15 @@ internal static class StringNailRules
     // The No nails entry of the anchored dropdown: only when the support has a fixed set to take over.
     internal static bool AnchoredNoNailsEnabled(NailFacts facts) => !facts.Solid && facts.FixedSets.Count > 0;
 
+    // The reason the No nails entry of the anchored dropdown is disabled, null when it can be chosen. A solid shape image takes
+    // its anchored set. Any other image needs a fixed set on the support to take over.
+    internal static string? AnchoredNoNailsReason(NailFacts facts)
+    {
+        if (AnchoredNoNailsEnabled(facts))
+            return null;
+        return facts.Solid ? SolidFixedReason : NoFixedSetReason;
+    }
+
     // The fixed dropdown shows No nails when no fixed set is chosen and the other side is a set, or the image is solid, or the
     // support has no set.
     internal static bool FixedShowsNoNails(NailFacts facts, NailChoice choice) =>
