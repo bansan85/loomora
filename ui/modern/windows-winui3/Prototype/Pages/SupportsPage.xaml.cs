@@ -719,8 +719,10 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // refused change (a value not valid, or a dependents change the person cancelled) keeps the editor open with its input.
     public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
-    // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed.
-    private bool HasChanges() => _editing == null || Signature() != _loadedSignature || NameOf(SupportShape.Spec) != _editing.Name;
+    // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed,
+    // or when a field holds a typed value that is refused.
+    private bool HasChanges() => _editing == null || SupportShape.HasRefusedInput || Signature() != _loadedSignature
+        || NameOf(SupportShape.Spec) != _editing.Name;
 
     // Shows the editor of the support `id` as the project holds it now: the editor of a support just added edits it.
     private void ReopenEditor(uint id)

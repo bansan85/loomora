@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -27,6 +28,9 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     // The shape of the last change in which every shown field took its value (null before the first one).
     private ShapeSpec? _lastValid;
+
+    // The fields as SetSpec left them (FieldState).
+    private string? _loadedState;
     private readonly FieldGate _gate = new FieldGate();
 
     public ShapeConfigPanel()
@@ -154,6 +158,9 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // takes its value. The page does not save while it is set.
     public string? Problem { get; private set; }
 
+    // True when a field holds a refused value that SetSpec did not load: input that the page cannot save.
+    public bool HasRefusedInput => Problem != null && FieldState() != _loadedState;
+
     public string Shape
     {
         get => CurrentShape();
@@ -204,6 +211,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         ExponentBox.Value = d.Exponent;
         _loading = false;
         Refresh();
+        _loadedState = FieldState();
     }
 
     // Sets the width and the height (mm) in one step: SpecChanged is raised once, not once per field. A size out of range is
@@ -407,6 +415,10 @@ internal sealed partial class ShapeConfigPanel : UserControl
         double width = ShapeFieldRules.DefaultPetalWidth((int)PetalsBox.Value);
         PetalWidthBox.PlaceholderText = width.ToString("0.0", CultureInfo.InvariantCulture) + " (default)";
     }
+
+    // The shape and the raw values of the number fields, an empty field included.
+    private string FieldState() =>
+        CurrentShape() + " " + string.Join(' ', NumberFields.Select(box => box.Value.ToString("R", CultureInfo.InvariantCulture)));
 
     // The shape and the values of the fields as they are now, without a check.
     private ShapeSpec ReadSpec()
