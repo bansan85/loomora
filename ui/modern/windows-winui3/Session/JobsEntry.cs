@@ -245,10 +245,6 @@ internal static class JobsEntry
         return (result, problem, result.Succeeded ? (uint?)id : null);
     }
 
-    // Renames a String: strings.<id>.name takes `name`. The backend refuses an empty name and a name another String has.
-    public static Task<(SessionResult Result, string? Problem)> RenameStringAsync(ProjectSession session, uint id, string name) =>
-        UpdateStringAsync(session, id, entry => entry["name"] = name);
-
     // Deletes a String. Its results stay. next_string_id keeps its value, so the identifier is never reused.
     public static Task<(SessionResult Result, string? Problem)> DeleteStringAsync(ProjectSession session, uint id) =>
         UpdateAsync(session, root =>
@@ -438,28 +434,6 @@ internal static class JobsEntry
             ["nail_diameter_mm"] = LayoutStore.DefaultNailDiameterMm,
         };
         root["layouts"] = layouts;
-    }
-
-    // Changes the String `id` with `change`. A String the project does not hold is refused.
-    private static async Task<(SessionResult Result, string? Problem)> UpdateStringAsync(ProjectSession session, uint id,
-                                                                                       Action<JsonObject> change)
-    {
-        string key = Key(id);
-        bool found = false;
-        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
-        {
-            if (root["strings"] is JsonObject strings && strings[key] is JsonObject entry)
-            {
-                change(entry);
-                found = true;
-            }
-        });
-        if (!found && result.Succeeded)
-        {
-            string missing = "This String is not in the project.";
-            return (SessionResult.Fail(Native.ErrNotFound, missing, Unchanged), missing);
-        }
-        return (result, problem);
     }
 
     // The containment of a layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`
