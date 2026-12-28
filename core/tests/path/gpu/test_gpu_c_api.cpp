@@ -536,6 +536,34 @@ TEST_CASE("validate: engine gpu follows the cached report, accepted when usable 
     loomora_project_close(project);
 }
 
+// gpu_info does not cache the report of the software adapter: the refused creation does.
+TEST_CASE("validate: gives the reason of a software request that create refused",
+          "[path][gpu-c-api]") {
+    // A standard canvas above the largest single buffer of any adapter (2048 MB, research D10).
+    const double frame_side_mm = 4700.0;
+    fstest::ScratchDir dir("gpu-api-refused-software");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project, frame_side_mm));
+
+    const std::uint64_t plenty = 1ull << 40;
+    const std::string request = request_json(ids, 10, kGpuSoftware);
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    loomora_path_job *job = nullptr;
+    CHECK(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide,
+                                  plenty, &job) == LOOMORA_ERR_NO_MEMORY);
+    CHECK(job == nullptr);
+
+    char msg[512];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(loomora_path_validate(project, request.c_str(), plenty, msg, sizeof msg) ==
+          LOOMORA_ERR_NO_MEMORY);
+    CHECK(std::string(msg) == "engine: This computation is larger than the GPU engine can handle.");
+
+    loomora_project_close(project);
+}
+
 TEST_CASE("validate: a gpu request is refused at the level of the request, not the lowest level",
           "[path][gpu-c-api]") {
     rapidjson::Document report;
