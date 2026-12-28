@@ -347,43 +347,13 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // The title returns to the list, whatever the sub-tab. The String is saved first (TryLeaveEditorAsync), as a click on the tab does.
     public Task ReturnToMainAsync() => TryLeaveEditorAsync();
 
-    // Renames the String chosen in the list, after the person types its new name. The core checks the name (unique, 1 to 256).
-    private async void Rename_Click(object sender, RoutedEventArgs e)
-    {
-        if (StringList.SelectedItem is not StringRow { Stored: var stored })
-            return;
-        var box = new TextBox { Text = stored.Name };
-        AutomationProperties.SetName(box, "New name of the String");
-        var dialog = new ContentDialog
-        {
-            Title = "Rename the String",
-            Content = box,
-            PrimaryButtonText = "Rename",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return;
-        (SessionResult result, string? problem) = await JobsEntry.RenameStringAsync(Session, stored.Id, box.Text);
-        if (!result.Succeeded && !result.Cancelled)
-            ShowRefusal(problem ?? result.Reason);
-        ReloadStrings();
-    }
-
-    // Deletes a String from its row menu or from the selected row. Its results stay (spec FR-043).
+    // Deletes a String from its row menu. Its results stay (spec FR-043).
     private async Task DeleteAsync(StringParams stored)
     {
         (SessionResult result, string? problem) = await JobsEntry.DeleteStringAsync(Session, stored.Id);
         if (!result.Succeeded && !result.Cancelled)
             ShowRefusal(problem ?? result.Reason);
         ReloadStrings();
-    }
-
-    private async void Delete_Click(object sender, RoutedEventArgs e)
-    {
-        if (StringList.SelectedItem is StringRow { Stored: var stored })
-            await DeleteAsync(stored);
     }
 
     // Reads the Strings again and shows the list.
@@ -453,8 +423,6 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ShellWindow.Current?.RefreshHeader();
         ShowTabBar();
         AddButton.IsEnabled = !_editing && Session.HasProject;
-        RenameButton.IsEnabled = !_editing && StringList.SelectedItem is StringRow;
-        DeleteButton.IsEnabled = !_editing && StringList.SelectedItem is StringRow;
         ApplyEditableState();
         ShowProblem();
         ShowNailProblem();

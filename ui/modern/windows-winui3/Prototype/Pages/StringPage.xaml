@@ -98,22 +98,12 @@
                             AutomationProperties.Name="Add String"
                             ToolTipService.ToolTip="Add String"
                             AutomationProperties.AutomationId="string.add-button" />
-                    <TextBlock Text="Strings" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
                     <ListView x:Name="StringList" SelectionMode="Single" ItemTemplate="{StaticResource StringItemTemplate}"
                               ContainerContentChanging="StringList_ContainerContentChanging"
                               SelectionChanged="StringList_SelectionChanged"
                               AutomationProperties.Name="Strings"
                               AutomationProperties.HelpText="Click a row, or use its … button to edit or delete it."
                               AutomationProperties.AutomationId="string.string-list" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="RenameButton" Content="Rename" IsEnabled="False" Click="Rename_Click"
-                                AutomationProperties.Name="Rename"
-                                AutomationProperties.AutomationId="string.rename-button" />
-                        <Button x:Name="DeleteButton" Content="Delete" IsEnabled="False" Click="Delete_Click"
-                                AutomationProperties.Name="Delete"
-                                AutomationProperties.AutomationId="string.delete-button" />
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
