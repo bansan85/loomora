@@ -97,6 +97,19 @@ public sealed partial class StringPage
         });
     }
 
+    // Runs a call of the session after the anchored runs queued before it (_anchoredRuns). The session refuses a save while a run holds
+    // it, so a save waits for the run, as a store of the Images page waits for its preview. Returns the result of the call.
+    private async Task<T> AfterAnchoredRunsAsync<T>(Func<Task<T>> call)
+    {
+        T? result = default;
+        await _anchoredRuns.Run(async () =>
+        {
+            result = await call();
+            return true;
+        });
+        return result!;
+    }
+
     // Cancels the run in progress, so the session is free once it ends. A run that waits starts later and reads the String then.
     private void CancelAnchoredNails()
     {
