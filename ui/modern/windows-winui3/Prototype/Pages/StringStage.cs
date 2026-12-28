@@ -1,6 +1,7 @@
 // The loading of a String onto a stage (JobStage in LayoutMode): the support outline, the nails of its fixed nail set at the
-// set's offset, and the image with its geometry and its placement. The String page shows its stage and its read-only preview
-// with these helpers. The conversions between the stage's fractions and the stored geometry and placement are here too.
+// set's offset or the anchored nails of its run, and the image with its geometry and its placement. The String page shows its
+// stage and its read-only preview with these helpers. The conversions between the stage's fractions and the stored geometry and
+// placement are here too, and so are the parts of the anchored run that need no page.
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -8,6 +9,9 @@ using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
+
+// The anchored nails of a String: the anchored set whose rules place them, the image of the String and its support.
+internal sealed record AnchoredSource(uint Set, uint Image, uint Support);
 
 internal static class StringStage
 {
@@ -135,6 +139,74 @@ internal static class StringStage
         for (int i = 0; i < count; i++)
             list.Add(new LayoutNailMm((int)items[i].Id, items[i].X, items[i].Y, items[i].Diameter));
         return list;
+    }
+
+    // ---- the anchored nails ----
+
+    // The anchored nails the stage shows: the anchored set of the String, its image and its support. Null when it shows none, which is
+    // the case when the String holds a fixed nail set, or lacks its anchored set, its image or its support.
+    internal static AnchoredSource? AnchoredSourceOf(uint? anchored, uint? fixedSet, uint? image, uint? support) =>
+        anchored is uint set && fixedSet == null && image is uint picture && support is uint frame
+            ? new AnchoredSource(set, picture, frame)
+            : null;
+
+    // The target of an anchored String at full size, with its adjustments applied: the image turned and mirrored, cut to the placement,
+    // then adjusted. The job applies the same adjustments to the same target. Throws ImageException when the image cannot be read.
+    internal static async Task<RgbaImage> TargetAsync(ProjectSession session, uint image, ImageGeometry geometry,
+                                                      ImageAdjustments adjustments, StringPlacement placement)
+    {
+        DecodedImage source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, image));
+        var edit = new ImageEdit(Brightness: adjustments.Brightness, Contrast: adjustments.Contrast, Gamma: adjustments.Gamma,
+                                 Blur: adjustments.Blur, Threshold: adjustments.Threshold, Grayscale: adjustments.Grayscale,
+                                 Invert: adjustments.Invert);
+        return await ImageEditPipeline.BuildStringPreviewAsync(source.Image, edit, geometry, placement);
+    }
+
+    // The gray of a target cut to the proportions of its support box, centred, as the core cuts a job target (frame_window). The run
+    // maps the gray onto the box, so a gray of other proportions would be stretched. A box with no size keeps the gray.
+    internal static PlacementGray CoverGrayOf(PlacementGray gray, double widthMm, double heightMm)
+    {
+        if (!(widthMm > 0 && heightMm > 0))
+            return gray;
+        double ratio = widthMm / heightMm;
+        bool wider = gray.Width / (double)gray.Height > ratio;
+        int width = wider ? Math.Max(1, (int)Math.Round(gray.Height * ratio)) : gray.Width;
+        int height = wider ? gray.Height : Math.Max(1, (int)Math.Round(gray.Width / ratio));
+        int left = (gray.Width - width) / 2;
+        int top = (gray.Height - height) / 2;
+        var luma = new byte[width * height];
+        for (int y = 0; y < height; y++)
+            Array.Copy(gray.Luma, (top + y) * gray.Width + left, luma, y * width, width);
+        return new PlacementGray(luma, width, height);
+    }
+
+    // The request of an anchored run: the rules of the set with the image, the box, the outline and the exclusions of the support, and
+    // the gray of the target. The run has no layout and no offset: the rules place the nails alone.
+    internal static PlacementRequest AnchoredRequestOf(AnchoredRules rules, FrameInfo frame, uint image, string? type,
+                                                       PlacementGray gray)
+    {
+        ComputeNailsParams parameters = rules.Fill with { Image = image, Frame = frame.Id, Layout = 0 };
+        var layout = new LayoutParams(rules.MinDistanceMm, rules.NailDiameterMm, Stored: true, MaxNails: parameters.Count);
+        string json = JobsEntry.PlacementJson(parameters, layout, hasImage: true, layoutOffset: (0.0, 0.0), imageType: type);
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), gray);
+    }
+
+    // The nails of a run as the stage draws them: each keeps its id, its centre in mm (y up) and its diameter.
+    internal static List<LayoutNailMm> LayoutNailsOf(IReadOnlyList<Native.LoomoraNail> nails)
+    {
+        var list = new List<LayoutNailMm>(nails.Count);
+        foreach (Native.LoomoraNail nail in nails)
+            list.Add(new LayoutNailMm((int)nail.Id, nail.X, nail.Y, nail.Diameter));
+        return list;
+    }
+
+    // Draws the anchored nails of a run with the support outline, in one call as the fixed nails are. The run places them from the
+    // centre of the support, so the offset of the stage is zero.
+    internal static void DrawAnchoredNails(JobStage stage, FrameInfo frame, IReadOnlyList<LayoutNailMm> nails)
+    {
+        stage.SetLayoutShapes(StageOutlineOf(frame), nails, frame.Id);
+        stage.LayoutOffsetMm = (0.0, 0.0);
     }
 
     // The outline of the support in mm (its polyline), or its rectangle when the frame holds no outline.

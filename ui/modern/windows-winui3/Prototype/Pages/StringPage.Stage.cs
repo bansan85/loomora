@@ -1,10 +1,13 @@
 // The stage of the String editor (JobStage in LayoutMode), shared by the three sub-tabs: the support outline filled with its
-// colour, the nails of the chosen fixed nail set, and the image with its placement. The path of the job is drawn over them.
-// No anchored nail is drawn before a run. The stage keeps the rulers, the zoom, the pan and the image handles of the Nails stage.
-// A drag or a key of the image changes the placement, which is saved with the String. The nails do not move on their own: the
-// fixed nails stay with their support (ADR 0046, point 4).
+// colour, the nails of the chosen fixed nail set or the anchored nails of the String, and the image with its placement. The path
+// of the job is drawn over them. The anchored nails are the nails of a placement run, computed again at each change of the
+// placement, the image, the support or the anchored set. The stage keeps the rulers, the zoom, the pan and the image handles of
+// the Nails stage. A drag or a key of the image changes the placement, which is saved with the String. The nails do not move on
+// their own: the fixed nails stay with their support (ADR 0046, point 4).
 using System;
+using System.Threading;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -38,6 +41,7 @@ public sealed partial class StringPage
         FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
         LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
         Stage.SetSupportColour(frame?.Background);
+        RefreshAnchoredNails();
         await StringStage.ShowSupportAsync(Stage, Session, frame, layout, () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
@@ -47,5 +51,112 @@ public sealed partial class StringPage
             return;
         ShowPlacement();
         await RefreshPreviewAsync();
+    }
+
+    // ---- the anchored nails ----
+
+    // The runs of the anchored nails go one after the other (_anchoredRuns): the session refuses a run while another one holds it.
+    private readonly SerialWork _anchoredRuns = new SerialWork();
+
+    // The source of the cancellation of the next run. A refresh cancels the source of the run in progress and makes a new one.
+    private CancellationTokenSource _anchoredCancel = new CancellationTokenSource();
+
+    // True while a run waits in _anchoredRuns. At most one waits: it reads the String when it starts.
+    private bool _anchoredQueued;
+
+    // The reason of the anchored nails shown in RefusalText, so that a later answer clears only its own line.
+    private string? _anchoredRefusal;
+
+    // Asks for the anchored nails again. The run in progress is cancelled, and the next run reads the String when it starts. Nothing
+    // is drawn here: a run draws its nails, or the reason they are not placed.
+    private void RefreshAnchoredNails()
+    {
+        _anchoredCancel.Cancel();
+        _anchoredCancel = new CancellationTokenSource();
+        if (_anchoredQueued)
+            return;
+        _anchoredQueued = true;
+        _ = _anchoredRuns.Run(async () =>
+        {
+            _anchoredQueued = false;
+            await ShowAnchoredNailsAsync(_anchoredCancel.Token);
+            return true;
+        });
+    }
+
+    // Places the anchored nails of the String and draws them, or shows the reason they are not placed. A String that shows no anchored
+    // nail (StringStage.AnchoredSourceOf) leaves the stage as it is, so the fixed nails of a fixed set stay. A cancelled run shows nothing.
+    private async Task ShowAnchoredNailsAsync(CancellationToken cancel)
+    {
+        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
+        if (!_editing || StringStage.AnchoredSourceOf(_anchoredSetId, _fixedSetId, _imageId, _supportId) is not { } source)
+        {
+            ShowAnchoredRefusal(null);
+            return;
+        }
+        if (frame == null)
+        {
+            ShowAnchoredRefusal("The support is not in the project.");
+            return;
+        }
+        if (JobsEntry.AnchoredRulesOf(Session, source.Set) is not AnchoredRules rules)
+        {
+            ShowAnchoredRefusal("The anchored nail set has no rules yet.");
+            return;
+        }
+        // The String as it is when the run starts: a later change cancels this run.
+        ImageGeometry geometry = _geometry;
+        ImageAdjustments adjustments = _adjustments;
+        StringPlacement placement = _placement;
+        string? type = JobsEntry.ImageType(Session, source.Image);
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        try
+        {
+            RgbaImage target = await StringStage.TargetAsync(Session, source.Image, geometry, adjustments, placement);
+            PlacementGray gray = StringStage.CoverGrayOf(ImagesPage.PlacementGrayOf(target, ImagesPage.PlacementMaxSide), width, height);
+            SessionResult ensured = await Session.EnsureEditorAsync();
+            if (cancel.IsCancellationRequested)
+                return;
+            if (!ensured.Succeeded)
+            {
+                ShowAnchoredRefusal(ensured.Reason);
+                return;
+            }
+            PlacementRequest request = StringStage.AnchoredRequestOf(rules, frame, source.Image, type, gray);
+            PlacementAnswer check = PlacementBackend.Validate(Session.EditorHandle, request);
+            if (!check.Passed)
+            {
+                ShowAnchoredRefusal(check.Message);
+                return;
+            }
+            PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, null, cancel);
+            if (cancel.IsCancellationRequested || !_editing)
+            {
+                outcome.Nails?.Dispose();
+                return;
+            }
+            if (!outcome.Succeeded)
+            {
+                ShowAnchoredRefusal(FixedNailsSession.RunRefusal(outcome));
+                return;
+            }
+            using NailSet nails = outcome.Nails!;
+            StringStage.DrawAnchoredNails(Stage, frame, StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails)));
+            ShowAnchoredRefusal(null);
+        }
+        catch (ImageException ex)
+        {
+            ShowAnchoredRefusal(ex.Message);
+        }
+    }
+
+    // Shows the reason the anchored nails are not placed in RefusalText. A null reason clears the line only when this line is the one
+    // shown, so a message of a save stays.
+    private void ShowAnchoredRefusal(string? reason)
+    {
+        if (reason == null && (_anchoredRefusal == null || RefusalText.Text != _anchoredRefusal))
+            return;
+        _anchoredRefusal = reason;
+        ShowRefusal(reason);
     }
 }
