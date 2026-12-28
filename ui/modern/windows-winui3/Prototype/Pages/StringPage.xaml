@@ -124,8 +124,15 @@
                 <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="560" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <local:JobStage x:Name="Stage" />
+                    <!-- Under the stage, on every sub-tab. It shows or hides the path strings only, and is not stored. -->
+                    <CheckBox x:Name="ShowStringsBox" Grid.Row="1" Content="Show strings" IsChecked="True" IsEnabled="False"
+                              Margin="0,8,0,0" Click="ShowStringsBox_Click"
+                              AutomationProperties.Name="Show strings"
+                              AutomationProperties.HelpText="Shows or hides the strings over the image, to check them against the original image."
+                              AutomationProperties.AutomationId="string.show-strings-check" />
                 </Grid>
 
                 <!-- The sub-tabs, above the rail of the chosen sub-tab. -->

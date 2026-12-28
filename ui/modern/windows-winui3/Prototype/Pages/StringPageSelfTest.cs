@@ -52,6 +52,28 @@ internal static class StringPageSelfTest
         CheckRailBesideStage(failures);
         CheckStageEditableOnTabs(failures);
         CheckOneStage(failures);
+        CheckShowStringsBox(failures);
+    }
+
+    // The Show strings box sits under the stage. It starts checked and disabled, as no path is computed when the editor opens.
+    private static void CheckShowStringsBox(List<string> failures)
+    {
+        var page = new StringPage();
+        if (page.FindName("ShowStringsBox") is not Microsoft.UI.Xaml.Controls.CheckBox box)
+        {
+            failures.Add("string page, the Show strings check box must exist on the page");
+            return;
+        }
+        Expect(failures, box.IsChecked == true && !box.IsEnabled,
+            "the Show strings check box must start checked and disabled, as no path is computed yet");
+        Expect(failures, (string?)box.Content == "Show strings"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(box) == "Show strings",
+            "the Show strings check box must be labelled and named Show strings");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(box) == "string.show-strings-check",
+            "the Show strings check box must have the id string.show-strings-check");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetHelpText(box)
+                         == "Shows or hides the strings over the image, to check them against the original image.",
+            "the Show strings check box must explain what it shows, in its help text");
     }
 
     // The rail stands beside the stage from a page of 960 px, and goes under it on a narrower page, as the Supports editor does.

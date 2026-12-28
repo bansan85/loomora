@@ -61,6 +61,9 @@ public sealed partial class StringPage
         UpdateCompare();
     }
 
+    // The Show strings box shows or hides the path strings. Nothing is stored: the path is drawn again.
+    private void ShowStringsBox_Click(object sender, RoutedEventArgs e) => _ = RefreshPreviewAsync();
+
     // The strings of the job drawn over the support of the String: the segments the core computes, in the order of its steps (the
     // strings drawn so far while a run goes on). Only for the String the job was started for. A call while one is running is done
     // after it. A click on the drawing opens the path viewer on Run, once the job is finished.
@@ -79,11 +82,14 @@ public sealed partial class StringPage
             (double Ax, double Ay, double Bx, double By)[]? segments = await job.SegmentsAsync();
             if (segments == null || job.JobString != _stringId)
             {
+                ShowStringsBox.IsEnabled = false;
                 Stage.SetPath(null);
                 FollowPathLayer(null, 0);
                 return;
             }
-            Stage.SetPath(PathViewOf(job, segments));
+            // The Show strings box hides the strings only: the layer still follows the lines of the path.
+            ShowStringsBox.IsEnabled = true;
+            Stage.SetPath(ShowStringsBox.IsChecked == true ? PathViewOf(job, segments) : null);
             FollowPathLayer(job.JobString, segments.Length);
         }
         finally
