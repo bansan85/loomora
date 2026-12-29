@@ -66,6 +66,15 @@ struct GreedyCanvas {
     std::int64_t origin_y;
     std::vector<std::int64_t> residual;
     std::vector<std::uint8_t> mask;
+    // Colour model only (GreedyInput::inks): the target absorbance of each pixel in each channel, Q32, row by row. The
+    // residual of each channel starts from it. Empty for the luma model, where residual holds the layers.
+    std::vector<std::int64_t> target_absorbance[3];
+};
+
+// The ink of one spool in the colour model (colour separation): its absorbance per layer in each channel, Q32
+// (ink_absorbance_q32, canvas.hpp). A segment of the ink takes it from each masked pixel it crosses, in each channel.
+struct Ink {
+    std::uint64_t absorbance[3];
 };
 
 // Input of run_greedy: the canvas, the admissibility table built for the same nails in the same order, and the
@@ -81,6 +90,10 @@ struct GreedyInput {
     double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
     // String budget of each spool, micrometres, in weaving order (one spool each). Empty: one spool with max_length.
     std::vector<std::int64_t> spool_max_length;
+    // Colour model: the ink of each spool, in weaving order, one per spool. Empty: the luma layer model.
+    // shortcut: the GPU engine takes the luma model only, the job runs several spools on the CPU, upgrade when the GPU
+    // weaves spools.
+    std::vector<Ink> inks;
 };
 
 // How the spools of a run are woven. kWeaveSequential weaves each spool until its budget is used, then the next one
@@ -107,7 +120,10 @@ public:
     // `budget` is charged with the tables of the search and with the candidate heap of each state the run builds. Null
     // means no limit. A charge that does not fit throws MemoryBudgetExceeded from the constructor or from run, and the
     // search must not run again after that. `weaving` orders the spools of input.spool_max_length. Pre: the budget
-    // outlives the search.
+    // outlives the search. With input.inks, the colour model runs: one ink per spool, and the target planes of the
+    // canvas hold width * height entries each. The constructor charges the 32 bytes per pixel that the three residual
+    // and three target planes add to the 16 bytes per pixel of the job, and throws std::invalid_argument when the inks
+    // or the planes do not match the spools or the canvas.
     explicit GreedySearch(GreedyInput input, MemoryBudget *budget = nullptr,
                           Weaving weaving = kWeaveSequential);
     ~GreedySearch() override;
