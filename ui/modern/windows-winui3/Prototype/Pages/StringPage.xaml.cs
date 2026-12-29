@@ -261,9 +261,11 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     private void ShowMenu(FrameworkElement anchor, StringParams stored)
     {
         var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, StringRow.ControlId(stored.Id, "edit-menu-item"));
         AutomationProperties.SetName(edit, "Edit");
         edit.Click += (sender, args) => OpenString(stored);
         var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetAutomationId(delete, StringRow.ControlId(stored.Id, "delete-menu-item"));
         AutomationProperties.SetName(delete, "Delete");
         delete.Click += async (sender, args) => await DeleteAsync(stored);
 

@@ -1,7 +1,8 @@
 // The checks of the String page: the sub-tabs, the default name of a new String, the reason Start is
 // disabled, the sets of an image, the nail sources of a String, the support and the image a new String starts with, the
 // anchored count text, the orientation of the String stage, the stored pan of the image, the typed limits of a new String,
-// the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list, the anchored
+// the order of the rail, the rail beside the stage, the one stage of the sub-tabs, the parts of a row of the list and the ids of
+// its menu items, the anchored
 // nails of the stage, the key that keeps them, the image shown under a path, the no-nail zone of the stage and the rings of a solid
 // shape. The order, stage and image checks build a page without a window, the others need no UI.
 // Called by Settings.SelfTest.
@@ -51,6 +52,7 @@ internal static class StringPageSelfTest
         CheckTypedLimitsKept(failures);
         CheckAnchoredBlockAfterImage(failures);
         CheckStringRows(failures);
+        CheckStringMenuIds(failures);
         CheckRailBesideStage(failures);
         CheckStageEditableOnTabs(failures);
         CheckOneStage(failures);
@@ -400,6 +402,20 @@ internal static class StringPageSelfTest
         StringRow neither = StringRow.Of(RowString(3, 42, 42), Array.Empty<SupportItem>(), Array.Empty<ImageItem>());
         Expect(failures, neither.Outline == null && neither.Thumbnail == null && neither.Name == "Test",
             "a String with neither a support nor an image must keep its row with its name only");
+    }
+
+    // The Edit and Delete items of a row carry the id of their String: string.string<N>-edit-menu-item and
+    // string.string<N>-delete-menu-item, N the identifier of the String.
+    private static void CheckStringMenuIds(List<string> failures)
+    {
+        Expect(failures, StringRow.ControlId(3, "edit-menu-item") == "string.string3-edit-menu-item",
+            "the Edit item of the row of String 3 must have the id string.string3-edit-menu-item");
+        Expect(failures, StringRow.ControlId(3, "delete-menu-item") == "string.string3-delete-menu-item",
+            "the Delete item of the row of String 3 must have the id string.string3-delete-menu-item");
+        Expect(failures, StringRow.ControlId(12, "edit-menu-item") == "string.string12-edit-menu-item",
+            "the Edit item of the row of String 12 must have the id string.string12-edit-menu-item");
+        Expect(failures, StringRow.ControlId(12, "delete-menu-item") == "string.string12-delete-menu-item",
+            "the Delete item of the row of String 12 must have the id string.string12-delete-menu-item");
     }
 
     // A String named Test, on the support and the image given, with no nails and no spool.
