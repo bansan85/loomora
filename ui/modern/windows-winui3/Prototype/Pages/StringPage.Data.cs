@@ -299,7 +299,7 @@ public sealed partial class StringPage
         ApplyState();
     }
 
-    // Shows the chosen spools in weaving order, each with its place (1 is woven first). The list shows with one spool chosen.
+    // Shows the chosen spools in weaving order, each with its place (1 is woven first). The list is shown when a spool is chosen.
     private void ShowSpoolOrder()
     {
         var all = SpoolPicker.ItemsSource as IEnumerable<SpoolItem> ?? Array.Empty<SpoolItem>();
