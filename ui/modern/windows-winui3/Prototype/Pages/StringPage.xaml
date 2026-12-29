@@ -438,7 +438,7 @@
                     </Expander>
                 </StackPanel>
 
-                        <!-- Run: the result name, the job, Start and Save computation, the progress and the layer. The path is drawn on the stage. -->
+                        <!-- Run: the result name, the job, Start, the status and the layer. The path is drawn on the stage. -->
                         <StackPanel x:Name="RunPanel" Spacing="20" Margin="0,0,12,0" Visibility="Collapsed">
                             <StackPanel Spacing="16">
                         <TextBlock Text="The job" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -461,28 +461,10 @@
                             AutomationProperties.Name="Start"
                             AutomationProperties.AutomationId="string.start-button" />
 
-                    <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
-                    <StackPanel x:Name="ProgressPanel" AutomationProperties.AutomationId="string.progress-panel" Spacing="4">
-                        <TextBlock x:Name="ProgressPhaseText" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                                   TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.progress-phase" />
-                        <TextBlock x:Name="ProgressLinesText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Lines drawn"
-                                   AutomationProperties.AutomationId="string.progress-lines" />
-                        <TextBlock x:Name="ProgressLengthText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="String used"
-                                   AutomationProperties.AutomationId="string.progress-length" />
-                        <TextBlock x:Name="ProgressErrorText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Error percent"
-                                   AutomationProperties.AutomationId="string.progress-error" />
-                        <TextBlock x:Name="ProgressReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.progress-reason" />
-                        <TextBlock x:Name="ProgressLevelText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Resolution used" AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.progress-level" />
-                    </StackPanel>
+                    <!-- The status of the run: why it ended (Line limit reached, Stopped by you, a failure), and whether a stopped run is saved. -->
+                    <TextBlock x:Name="RunStatusText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="string.run-status-text" />
 
                     <!-- Layer: the weaving seen up to a line. Its maximum is the number of lines. -->
                     <Slider x:Name="LayerSlider" Header="Layer" Minimum="0" Maximum="3000" Value="0" StepFrequency="1"
@@ -518,22 +500,6 @@
                             </Border>
                         </StackPanel>
                     </Grid>
-
-                    <ProgressBar x:Name="ComputeProgress" Minimum="0" Maximum="100" Value="0"
-                                 AutomationProperties.Name="Computation progress"
-                                 AutomationProperties.AutomationId="string.compute-progress" />
-
-                    <!-- Residual contrast gauge: how far the image is from the target. -->
-                    <StackPanel Spacing="6">
-                        <ProgressBar x:Name="ResidualGauge" Minimum="0" Maximum="100" Value="0"
-                                     AutomationProperties.Name="Residual contrast gauge"
-                                     AutomationProperties.AutomationId="string.residual-gauge" />
-                        <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
-                                   Style="{ThemeResource BodyTextBlockStyle}"
-                                   AutomationProperties.Name="Residual contrast"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.residual-text" />
-                    </StackPanel>
                         </StackPanel>
                         </Grid>
                     </ScrollViewer>

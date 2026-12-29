@@ -1,6 +1,6 @@
-// The Run sub-tab of the String editor (contracts/ui.md section 4): the result name, Start, Stop and Save computation, the progress,
-// the live preview with its layer slider and the residual gauge of the Compute path page, and the anchored count of an anchored
-// String. The run is the core's (PathComputationSession, spec 006): the page only starts it, shows it and saves its result.
+// The Run sub-tab of the String editor (contracts/ui.md section 4): the result name, the run button (Start, then Stop), the status of
+// the run, the live preview with its layer slider, and the anchored count of an anchored String. The run is the core's
+// (PathComputationSession, spec 006): the page only starts it, stops it, shows it and saves a completed one.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -45,7 +45,7 @@ public sealed partial class StringPage
             GpuInfo.Shared.PropertyChanged += Gpu_PropertyChanged;
             GpuInfo.Shared.Check();
             UpdateGpuItem();
-            UpdateProgress();
+            UpdateRunStatus();
             _ = ShowStageAsync();
         };
         Unloaded += (sender, e) =>
@@ -183,7 +183,7 @@ public sealed partial class StringPage
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Try again.");
         }
         UpdateJob();
-        UpdateProgress();
+        UpdateRunStatus();
     }
 
     // Whether a run is saved as a result: it is over, it completed (it was not stopped nor failed), and no save of it is in progress.
@@ -216,49 +216,12 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The run uses a lower resolution than the one chosen when its level is above the chosen one: the memory limit lowers it.
-    // The chosen index is clamped to the resolutions, as the resolution box is read.
-    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
-        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
-
-    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason, the notice
-    // of a lower resolution, and the progress bar.
-    private void UpdateProgress()
+    // The status line of the run, read from the job after each change of it.
+    private void UpdateRunStatus()
     {
-        if (ProgressPhaseText == null || LinesBox == null)
+        if (RunStatusText == null)
             return;
-        PathComputationSession job = PathComputationSession.Shared;
-        if (!job.HasJob)
-        {
-            ProgressPhaseText.Text = string.Empty;
-            ProgressLinesText.Text = string.Empty;
-            ProgressLengthText.Text = string.Empty;
-            ProgressErrorText.Text = string.Empty;
-            ProgressReasonText.Text = job.Error ?? string.Empty;
-            ProgressLevelText.Text = string.Empty;
-            ComputeProgress.Value = 0;
-            return;
-        }
-
-        string lines = job.Lines.ToString("N0", CultureInfo.InvariantCulture);
-        ProgressPhaseText.Text = job.Phase switch
-        {
-            PathComputationSession.PhasePrepare => "Preparing: checking the nails",
-            PathComputationSession.PhaseRun => "Drawing: " + lines + " lines",
-            PathComputationSession.PhaseFinished => "Finished",
-            _ => "Stopped",
-        };
-        ProgressLinesText.Text = "Lines: " + lines;
-        ProgressLengthText.Text = "String used: " + Math.Round(job.LengthMm).ToString("N0", CultureInfo.InvariantCulture) + " mm";
-        ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
-        ProgressReasonText.Text = RunStatusOf(job);
-
-        ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
-            ? "Lower resolution used: memory is limited"
-            : string.Empty;
-
-        double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
-        ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
+        RunStatusText.Text = RunStatusOf(PathComputationSession.Shared);
     }
 
     // The status of the run: the failure, else the reason it ended and whether it is saved. A run in progress has none.
@@ -319,7 +282,7 @@ public sealed partial class StringPage
             _previewTimer.Stop();
             _ = RefreshPreviewAsync();
         }
-        UpdateProgress();
+        UpdateRunStatus();
         // A run starts or ends: the editing controls follow it (FR-016), and ApplyState updates the job too.
         ApplyState();
     }
