@@ -835,14 +835,14 @@ internal static class StringPageSelfTest
             "a new String must start with no image when the project has two images");
     }
 
-    // The anchored count reads "Anchored nails placed: <n> of <max>", with the numbers as they are (no digit grouping).
+    // The anchored count reads "Nails placed: <n> of <max>", with the numbers as they are (no digit grouping).
     private static void CheckAnchoredCountText(List<string> failures)
     {
-        Expect(failures, StringPage.AnchoredCountText(3, 10) == "Anchored nails placed: 3 of 10",
-            "the anchored count must read Anchored nails placed: 3 of 10");
-        Expect(failures, StringPage.AnchoredCountText(0, 500) == "Anchored nails placed: 0 of 500",
-            "a count of 0 must read Anchored nails placed: 0 of 500");
-        Expect(failures, StringPage.AnchoredCountText(100000, 100000) == "Anchored nails placed: 100000 of 100000",
+        Expect(failures, StringPage.AnchoredCountText(3, 10) == "Nails placed: 3 of 10",
+            "the anchored count must read Nails placed: 3 of 10");
+        Expect(failures, StringPage.AnchoredCountText(0, 500) == "Nails placed: 0 of 500",
+            "a count of 0 must read Nails placed: 0 of 500");
+        Expect(failures, StringPage.AnchoredCountText(100000, 100000) == "Nails placed: 100000 of 100000",
             "the anchored count must not group the digits of a large count");
     }
 

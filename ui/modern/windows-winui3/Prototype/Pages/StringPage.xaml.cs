@@ -517,9 +517,9 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // The stage is editable on Data and Parameters. Run only shows the path, so its stage is read-only.
     internal static bool StageEditable(Tab tab) => tab != Tab.Run;
 
-    // The anchored count of the run: "Anchored nails placed: <n> of <max>", with the numbers as they are.
+    // The count of the nails of an anchored run: "Nails placed: <n> of <max>", with the numbers as they are.
     internal static string AnchoredCountText(int placed, int max) =>
-        "Anchored nails placed: " + placed.ToString(CultureInfo.InvariantCulture) + " of " + max.ToString(CultureInfo.InvariantCulture);
+        "Nails placed: " + placed.ToString(CultureInfo.InvariantCulture) + " of " + max.ToString(CultureInfo.InvariantCulture);
 
     // The message of a failed save, with the reason of the core. The editor keeps its values.
     private static string SaveFailed(string reason) => reason + " It is not saved.";
