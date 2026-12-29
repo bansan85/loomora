@@ -268,13 +268,10 @@ Polygon polygon_um(const format::model::Shape &shape) {
     return out;
 }
 
-// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
-// the frame's proportions (frame_window, so that the image is not stretched), as luma over white
-// with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
-// entries. `alpha` receives the alpha of each of these pixels, in the same order.
-std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
-                                         std::uint32_t th, const ImageWindow &win,
-                                         const Adjustments &adj, std::vector<std::uint8_t> &alpha) {
+// The RGBA of the target after the adjustments of compute.json (image_ops, research D2): tw by th pixels,
+// straight alpha.
+std::vector<std::uint8_t> adjusted_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
+                                          const Adjustments &adj) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -284,7 +281,17 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
                           scratch.empty() ? nullptr : &scratch[0], scratch.size());
     if (rc < 0 || static_cast<std::size_t>(rc) != bytes)
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "images: the adjustments cannot be applied to the target");
+    return adjusted;
+}
 
+// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
+// the frame's proportions (frame_window, so that the image is not stretched), as luma over white
+// with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
+// entries. `alpha` receives the alpha of each of these pixels, in the same order.
+std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
+                                         std::uint32_t th, const ImageWindow &win,
+                                         const Adjustments &adj, std::vector<std::uint8_t> &alpha) {
+    const std::vector<std::uint8_t> adjusted = adjusted_target(rgba, tw, th, adj);
     std::vector<std::uint8_t> luma(static_cast<std::size_t>(win.w) * win.h);
     alpha.assign(luma.size(), 0);
     for (std::uint32_t y = 0; y < win.h; ++y) {
