@@ -4,7 +4,8 @@
 // (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
 // changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
-// The view options of Fixed nails (the check boxes of the stage) are checked too.
+// The view options of Fixed nails (the check boxes of the stage) are checked too. The page listens to the session only while
+// it is loaded.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -76,6 +77,7 @@ internal static class SupportsPageSelfTest
         CheckEnlargedNails(failures);
         CheckColourCase(failures);
         CheckFixedSetNames(failures);
+        CheckSessionListenerFollowsLoad(failures);
     }
 
     // A new fixed nail set takes its description, numbered from 2 while a set of the support holds that name.
@@ -807,6 +809,18 @@ internal static class SupportsPageSelfTest
         Expect(failures, order.SequenceEqual(new[] { "first starts", "first ends", "second starts" }),
             "a store must start only when the store before it has ended");
         Expect(failures, !results[0] && results[1], "each store must return its own result");
+    }
+
+    // The page listens to the session between its Loaded and Unloaded events only. A page that is not shown is not refreshed by a
+    // change of the project, so a page that was shown and left does not keep a refresh alive.
+    private static void CheckSessionListenerFollowsLoad(List<string> failures)
+    {
+        var page = new SupportsPage();
+        Expect(failures, !page.IsListeningToSession, "a Supports page that is not loaded must not listen to the session");
+        page.SupportsPage_Loaded(page, new RoutedEventArgs());
+        Expect(failures, page.IsListeningToSession, "a loaded Supports page must listen to the session");
+        page.SupportsPage_Unloaded(page, new RoutedEventArgs());
+        Expect(failures, !page.IsListeningToSession, "an unloaded Supports page must stop listening to the session");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)
