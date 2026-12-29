@@ -123,7 +123,8 @@ public:
     // outlives the search. With input.inks, the colour model runs: one ink per spool, and the target planes of the
     // canvas hold width * height entries each. The constructor charges the 32 bytes per pixel that the three residual
     // and three target planes add to the 16 bytes per pixel of the job, and throws std::invalid_argument when the inks
-    // or the planes do not match the spools or the canvas.
+    // or the planes do not match the spools or the canvas, and throws MemoryBudgetExceeded for a canvas of more than
+    // 2^26 pixels.
     explicit GreedySearch(GreedyInput input, MemoryBudget *budget = nullptr,
                           Weaving weaving = kWeaveSequential);
     ~GreedySearch() override;

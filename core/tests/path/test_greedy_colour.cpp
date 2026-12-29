@@ -171,8 +171,17 @@ TEST_CASE("greedy colour: the budget is charged for the three planes of the canv
                     lp::MemoryBudgetExceeded);
 }
 
-TEST_CASE("greedy colour: the luma model charges only its heap, not the colour planes",
-          "[path][greedy]") {
+TEST_CASE("greedy colour: a canvas past 2^26 pixels is refused before its planes are read", "[path][colour][greedy]") {
+    // The colour sums are exact in int64 up to 2^26 pixels (greedy.cpp). The size is checked first, so the empty mask
+    // and planes of this canvas are not read.
+    const std::vector<lp::Ink> inks = {ink_of(kRed, 0.5), ink_of(kGreen, 0.5)};
+    Scene s = colour_scene(10, kRed, inks, 0.5);
+    s.input.canvas.width = std::int64_t(1) << 14;
+    s.input.canvas.height = std::int64_t(1) << 14;
+    CHECK_THROWS_AS(lp::GreedySearch(s.input, nullptr, lp::kWeaveInterleaved), lp::MemoryBudgetExceeded);
+}
+
+TEST_CASE("greedy colour: the luma model charges only its heap, not the colour planes", "[path][greedy]") {
     // The same 100 by 100 canvas with one luma spool: the search charges the heaps of its one set
     // of states, two nails with two states each, and no plane of the colour model.
     Scene s = colour_scene(100, kRed, std::vector<lp::Ink>(), 0.5);

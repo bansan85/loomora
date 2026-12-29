@@ -230,6 +230,11 @@ struct ColourPlanes {
 // target plane of int64 (16 bytes), the colour model holds three of each (48 bytes).
 const std::uint64_t kColourExtraBytesPerPixel = 32;
 
+// Largest canvas of the colour model. Each pixel holds at most 3 ln 255 2^32 of absorbance in the residuals, and the
+// sums of the search stay below 2^63 up to 2^26 pixels (about 4.8e18). shortcut: the sums are int64, a larger canvas is
+// refused; upgrade to wider sums to lift it.
+const std::uint64_t kColourMaxPixels = static_cast<std::uint64_t>(1) << 26;
+
 class Search {
 public:
     Search(GreedyInput input, MemoryBudget *budget, Weaving weaving);
@@ -341,6 +346,8 @@ Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
 void Search::start_colour() {
     const std::uint64_t pixels =
         static_cast<std::uint64_t>(canvas_.width) * static_cast<std::uint64_t>(canvas_.height);
+    if (pixels > kColourMaxPixels)
+        throw MemoryBudgetExceeded("the colour model takes at most 2^26 pixels");
     if (in_.inks.size() != lanes_.size())
         throw std::invalid_argument("colour model: one ink per spool is needed");
     if (canvas_.mask.size() != pixels)
