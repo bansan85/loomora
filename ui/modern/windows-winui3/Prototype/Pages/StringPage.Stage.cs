@@ -65,9 +65,21 @@ public sealed partial class StringPage
     // nails and the anchored nails do not depend on the image, so Show image leaves them drawn.
     private void ShowNailsBox_Click(object sender, RoutedEventArgs e)
     {
-        _showNails = ShowNailsBox.IsChecked == true;
+        ApplyShowNails();
         _ = ShowStageAsync();
     }
+
+    // Takes the Show nails box as the nails shown (NailsShown). Only that state changes.
+    internal void ApplyShowNails() => _showNails = ShowNailsBox.IsChecked == true;
+
+    // Whether the nails are shown (Show nails).
+    internal bool ShowsNails => _showNails;
+
+    // Enlarge nails: the stage draws each nail at least 5 px across when checked. Show nails keeps its state.
+    private void EnlargeNailsBox_Click(object sender, RoutedEventArgs e) => ApplyEnlargeNails();
+
+    // Takes the Enlarge nails box as the drawing of the stage. Only the size of the nails changes, not which nails are shown.
+    internal void ApplyEnlargeNails() => Stage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
 
     private void ShowPictureBox_Click(object sender, RoutedEventArgs e)
     {
