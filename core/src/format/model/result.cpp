@@ -78,7 +78,12 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
     std::vector<std::uint32_t> ids;
     ids.reserve(r.spools.size());
     for (std::size_t i = 0; i < r.spools.size(); ++i) {
-        check_positive(report, entry, kItemResult, r.id, "spools[].length_mm", r.spools[i].length_mm);
+        // A spool that draws nothing is listed with length 0.
+        if (check_finite(report, entry, kItemResult, r.id, "spools[].length_mm",
+                         r.spools[i].length_mm) &&
+            r.spools[i].length_mm < 0)
+            add_value_error(report, entry, kItemResult, r.id,
+                            "spools[].length_mm must not be negative");
         ids.push_back(r.spools[i].spool);
     }
     std::sort(ids.begin(), ids.end());
