@@ -20,7 +20,7 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `string.job-text`, `string.ready-text`, `string.residual-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `string.job-text`, `string.ready-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -387,8 +387,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
 | ListView | `string.spool-list` | List | Spools of the String (multiple selection) |
-| Stage | `string.stage` | Pane | The one stage of the String, on every sub-tab: the support outline, the image as customised and placed, the nails of the chosen fixed nail set, and the strings of the job (listed under Parameters). Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section). A click on the drawing of the path opens the path viewer, once the job is finished |
+| Stage | `string.stage` | Pane | The one stage of the String, on every sub-tab: the support outline, the image as customised and placed, the nails of the chosen fixed nail set, or the anchored nails of the image (drawn while Show nails is checked, updated at each change), and the strings of the job (listed under Parameters). Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section). A click on the drawing of the path opens the path viewer, once the job is finished |
 | CheckBox "Show strings" | `string.show-strings-check` | CheckBox | Shows or hides the strings over the image, to check them against the original image. Checked by default, disabled when there is no path, not stored |
+| CheckBox "Show nails" | `string.show-nails-check` | CheckBox | Shows or hides the nails on the stage (the fixed nail set or the anchored nails). Checked by default, not stored |
+| CheckBox "Show image" | `string.show-image-check` | CheckBox | Shows or hides the image on the stage, to see the strings better. Checked by default, not stored |
 
 ### Parameters sub-tab
 
@@ -400,21 +402,16 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ListView `SpoolPicker` | `string.spool-list` | List | Spools of the job |
 | NumberBox `OpacityBox` | `string.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
 | TextBlock `JobText` | `string.job-text` | Text | Job summary |
-| TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start computation is disabled, when the String is not ready (its text is its accessible name). A running computation gives its reason as the help text of `string.start-button` |
-| Button `StartButton` | `string.start-button` | Button | Start computation (disabled: its help text gives the reason) |
-| Button `StopButton` | `string.stop-button` | Button | Stop (disabled: its help text gives the reason) |
-| Button `SaveResultButton` | `string.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `string.ready-text` and in the button help text) |
+| TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start is disabled, when the String is not ready (its text is its accessible name) |
+| Button `StartButton` | `string.start-button` | Button | Start, or Stop while a run is in progress: the same button (see the Run sub-tab) |
 | Canvas `PathStrings` (child of the stage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`. The layer slider sets the lines shown |
 | Path `SupportFill` (child of the stage, the support background) | `string.support-fill` | Path | Name `Support fill`. Drawn in layout mode only |
-| Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area and the nails of the fixed nail set, in layout mode only, each collapsed while the stage has none |
+| Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area, in layout mode only, and the nails of the chosen fixed nail set, drawn on every sub-tab while Show nails is checked. Each is collapsed while the stage has none |
 | Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred. Shown by a click on the drawing of the path in the stage, hidden by its close button |
 | Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |
 | Button `PathViewerDownloadButton` (in the viewer) | `string.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `string.layer-slider` | Slider | Layer |
-| ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
-| ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
-| TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
 | TextBlock `VectorFillText` | `string.vector-fill-text` | Text | The fill comes from the motif of the anchored nail set: <pattern>. |
 | Expander `PhotoPanel` | `string.algorithm-section` | Group | Algorithm |
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
@@ -434,7 +431,10 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | NumberBox `MaxLengthBox` | `string.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
 | NumberBox `ErrorThresholdBox` | `string.error-threshold-number` | Spinner/Edit | Error threshold (%) |
 | NumberBox `StartNailBox` | `string.start-nail-number` | Spinner/Edit | Start nail |
-| CheckBox `CompareCheck` | `string.compare-check` | CheckBox | Compare sequential and interleaved |
+| CheckBox `CompareCheck` | `string.compare-check` | CheckBox | Compare sequential and interleaved. Disabled: the comparison is planned |
+| RadioButtons "Weaving strategy" | `string.weaving-group` | Group | Weaving strategy, in the Weaving and limits section. Shown only when the String has two or more spools |
+| RadioButton "Sequential" | `string.sequential-radio` | RadioButton | Sequential: the spools are computed one after the other |
+| RadioButton "Interleaved" | `string.interleaved-radio` | RadioButton | Interleaved: after each nail, the spool that lowers the error most pulls its string to the next nail |
 | Expander "Quality and engine" | `string.quality-and-engine-section` | Group | Quality and engine |
 | TextBlock `StringDiameterText` | `string.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
 | ComboBox `ResolutionBox` | `string.resolution-combo` | ComboBox | Resolution |
@@ -446,17 +446,8 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | TextBox | `string.result-name-box` | Edit | Name of the result |
-| Button | `string.start-button` | Button | Start: saves the String, then starts the run. Disabled with the reason of the first missing item, as its help text |
-| Button | `string.stop-button` | Button | Stop |
-| Button | `string.save-result-button` | Button | Save computation |
-| StackPanel | `string.progress-panel` | Pane | Computation progress: the texts below |
-| TextBlock (live region, Polite) | `string.progress-phase` | Text | The phase of the run |
-| TextBlock | `string.progress-lines` | Text | `Lines: <n>` |
-| TextBlock | `string.progress-length` | Text | `String used: <n> mm` |
-| TextBlock | `string.progress-error` | Text | `Error: <n> %` |
-| TextBlock (live region, Polite) | `string.progress-reason` | Text | The reason the run stopped or failed, empty when there is none |
-| TextBlock (live region, Polite) | `string.progress-level` | Text | The notice "Lower resolution used: memory is limited", shown when the run uses a lower resolution than requested, empty otherwise (name: Resolution used) |
-| TextBlock | `string.anchored-count-text` | Text | Anchored nails placed: <n> of <max>, once the placement ends (anchored nails only) |
+| Button | `string.start-button` | Button | Start, or Stop while a run is in progress: one button whose text and automation name change. Start saves the String, then starts the run. The text reads Stop from the moment the click starts the run, before the nail rules are saved. Start is disabled with the reason of the first missing item, as its help text |
+| TextBlock | `string.anchored-count-text` | Text | Nails placed: <n> of <max>, under the stage check boxes, once the placement ends (anchored nails only) |
 
 ## Workshop (`workshop.`)
 
