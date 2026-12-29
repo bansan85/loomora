@@ -620,10 +620,10 @@ TEST_CASE("path preview: the drawing starts from the support colour, not from wh
             ++wrong;
     CHECK(wrong == 0);
 
-    // The same string on a grey support of 32: the crossed pixel keeps 40 % of the support and takes 60 % of the
-    // spool (32 * 0.4 + 16 * 0.6 = 22.4, so 22), and an uncrossed one stays the support colour.
+    // The same string on a grey support of 32: one layer keeps tau = 1 - 0.6 (1 - 16/255) = 0.43765 of each channel,
+    // so the crossed pixel is 32 * 0.43765 = 14.0, rounded to 14, and an uncrossed one stays the support colour.
     const loomora::path::PreviewImage grey = two_nail_drawing(0, 0, 32);
-    CHECK(grey.rgba[(497 * grey.width + 500) * 4] == 22);
+    CHECK(grey.rgba[(497 * grey.width + 500) * 4] == 14);
     CHECK(grey.rgba[(500 * grey.width + 500) * 4] == 32);
 }
 
@@ -926,9 +926,9 @@ TEST_CASE("preview: a string over a nail lets one layer of the nail through", "[
     in.nails.push_back(loomora::path::PreviewPoint{0.0, 0.0, 3.0});
     const loomora::path::PreviewImage image = loomora::path::make_preview_at(in, 21, 21);
     for (std::uint32_t c = 0; c < 3; ++c) {
-        // On the nail: 128 * 0.4 + 16 * 0.6 = 60.8, rounded to 61. Off the nail at x = 4 mm: 255 * 0.4 + 16 * 0.6 = 111.6,
-        // rounded to 112, one layer on the support.
-        CHECK(channel_at(image, 10, 10, c) == 61);
+        // One layer of #101010 at alpha 0.6 keeps tau = 0.43765 of each channel. On the nail: 128 * tau = 56.02,
+        // rounded to 56. Off the nail at x = 4 mm: 255 * tau = 111.6, rounded to 112, one layer on the support.
+        CHECK(channel_at(image, 10, 10, c) == 56);
         CHECK(channel_at(image, 14, 10, c) == 112);
     }
 }
@@ -949,9 +949,9 @@ TEST_CASE("preview: an averaged pixel mixes the nail and the strings of the canv
         CHECK(channel_at(bare, 0, 0, c) == 223);
 
     // A clockwise string along the top row of the canvas, at y = 0.5 mm from x = -1 mm to x = 1 mm: it crosses the
-    // canvas pixels (0, 0) and (1, 0), whose transmittance is 0.4. The mean of what lies below is
-    // (255 * 0.4 + 128 * 0.4 + 255 + 255) / 4 = 165.8, the mean transmittance is 0.7, and the spool adds
-    // 16 * 0.3 = 4.8: 170.6, rounded to 171.
+    // canvas pixels (0, 0) and (1, 0), whose transmittance is tau = 0.43765 per channel. The mean of what lies under
+    // each pixel times its transmittance is (255 tau + 128 tau + 255 + 255) / 4 = (111.6 + 56.02 + 510) / 4 = 169.40,
+    // rounded to 169.
     loomora::path::PreviewVisit a;
     a.nail = loomora::path::PreviewPoint{-1.0, 0.4, 0.0};
     a.rotation = loomora::path::kClockwise;
@@ -961,7 +961,7 @@ TEST_CASE("preview: an averaged pixel mixes the nail and the strings of the canv
     in.visits.push_back(b);
     const loomora::path::PreviewImage lined = loomora::path::make_preview(in, 1);
     for (std::uint32_t c = 0; c < 3; ++c)
-        CHECK(channel_at(lined, 0, 0, c) == 171);
+        CHECK(channel_at(lined, 0, 0, c) == 169);
 }
 
 namespace {
@@ -1084,4 +1084,22 @@ TEST_CASE("path preview: two inks mix per channel, (102, 102, 41) under both lay
     CHECK(image.rgba[middle_row + 10] == 102);
     CHECK(image.rgba[0] == 255);
     CHECK(image.rgba[2 * 3 * 4 + 0] == 255);
+}
+
+TEST_CASE("preview: one ink drawn twice keeps tau squared of what lies below, as the model does", "[path][colour]") {
+    // The string of the nail test, with a third step back to the first nail: the spool crosses the middle row twice.
+    // Each channel keeps tau^2 with tau = 1 - 0.6 (1 - 16/255) = 0.43765, so 255 tau^2 = 48.84, rounded to 49. The
+    // alpha blend of two layers gives 54 instead.
+    loomora::path::PreviewInput in = frame_input(10.5);
+    loomora::path::PreviewVisit a;
+    a.nail = loomora::path::PreviewPoint{-10.0, -0.1, 0.0};
+    a.rotation = loomora::path::kClockwise;
+    loomora::path::PreviewVisit b = a;
+    b.nail = loomora::path::PreviewPoint{10.0, -0.1, 0.0};
+    in.visits.push_back(a);
+    in.visits.push_back(b);
+    in.visits.push_back(a);
+    const loomora::path::PreviewImage image = loomora::path::make_preview_at(in, 21, 21);
+    for (std::uint32_t c = 0; c < 3; ++c)
+        CHECK(channel_at(image, 14, 10, c) == 49);
 }

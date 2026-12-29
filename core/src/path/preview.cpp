@@ -58,16 +58,14 @@ template <class Plot> void draw_line(std::int64_t x0, std::int64_t y0, std::int6
     }
 }
 
-// The transmittance of a canvas pixel crossed by `layers` layers of string: each layer keeps (1 - alpha) of what lies below.
-double transmittance(std::uint32_t layers, double alpha) {
-    return layers == 0 ? 1.0 : std::pow(1.0 - alpha, static_cast<double>(layers));
-}
-
-// The channel of a pixel: `under` is the mean, over the grid pixels it covers, of what lies under each one times its
-// transmittance, and `transmit` is the mean transmittance. The channel is under + spool * (1 - transmit), rounded half up.
-std::uint8_t channel_of(double under, double transmit, std::uint8_t spool) {
-    const double v = under + static_cast<double>(spool) * (1.0 - transmit);
-    return static_cast<std::uint8_t>(std::floor(v + 0.5));
+// The inks of the drawing: `inks`, or the spool colour spool_rgb as the one ink when `inks` is empty.
+std::vector<PreviewInk> inks_of(const PreviewInput &input) {
+    if (!input.inks.empty())
+        return input.inks;
+    PreviewInk ink = PreviewInk();
+    for (std::size_t c = 0; c < 3; ++c)
+        ink.rgb[c] = input.spool_rgb[c];
+    return std::vector<PreviewInk>(1, ink);
 }
 
 // The string between two consecutive steps (research D5): the tangent of their effective circles, radius R + e / 2
@@ -94,18 +92,18 @@ PreviewSegment string_between(const PreviewVisit &from, const PreviewVisit &to, 
 }
 
 // The layers of each ink on each pixel of a width by height grid over the frame box: entry [s][i] counts the
-// segments of ink s that cross pixel i. Fewer than two inks give one entry, which takes every segment.
+// segments of ink s that cross pixel i. There is one entry per ink of inks_of.
 std::vector<std::vector<std::uint32_t> > layers_of(const PreviewInput &input, std::uint32_t width,
                                                    std::uint32_t height) {
     const std::int64_t w = width;
     const std::int64_t h = height;
     const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
     const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
-    const std::size_t inks = input.inks.size() < 2 ? 1 : input.inks.size();
+    const std::size_t inks = inks_of(input).size();
     const std::vector<std::uint32_t> empty(static_cast<std::size_t>(w * h), 0u);
     std::vector<std::vector<std::uint32_t> > layers(inks, empty);
     for (const PreviewSegment &s : string_segments(input)) {
-        const std::size_t ink = inks == 1 ? 0 : s.spool;
+        const std::size_t ink = s.spool;
         if (ink >= inks)
             throw std::invalid_argument("preview: a step is drawn by a spool that has no ink");
         const std::int64_t x0 = pixel_of(s.ax + input.half_width_mm, scale_x, w);
@@ -149,19 +147,19 @@ std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t widt
 
 // The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel covers grid pixels, and
 // is the grid pixel itself when the sizes are equal. The grid is at least as large as the output. The rule is the one of
-// PreviewInput.
-// The drawing of two or more inks, mixed per channel (preview.hpp). A grid pixel is under the nail colour on a nail
-// pixel and under the support colour elsewhere, and keeps T_c = exp(-sum_s n_s d_s,c) of it. A channel of an output
-// pixel is the mean over its grid pixels of under * T_c, rounded half up.
-PreviewImage mixed_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
-                           std::uint32_t out_h) {
+// PreviewInput: a grid pixel is under the nail colour on a nail pixel and under the support colour elsewhere, and keeps
+// T_c = exp(-sum_s n_s d_s,c) of it. A channel of an output pixel is the mean over its grid pixels of under * T_c,
+// rounded half up.
+PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
+                          std::uint32_t out_h) {
+    const std::vector<PreviewInk> inks = inks_of(input);
     const std::vector<std::vector<std::uint32_t> > layers = layers_of(input, grid_w, grid_h);
     const std::vector<std::uint8_t> nail = nails_of(input, grid_w, grid_h);
     // The absorbance of one layer of each ink in each channel, in double. Entry 3 s + c is ink s, channel c.
-    std::vector<double> absorbance(input.inks.size() * 3);
-    for (std::size_t s = 0; s < input.inks.size(); ++s) {
+    std::vector<double> absorbance(inks.size() * 3);
+    for (std::size_t s = 0; s < inks.size(); ++s) {
         std::uint64_t d[3] = {0, 0, 0};
-        ink_absorbance_q32(input.inks[s].rgb, input.alpha, d);
+        ink_absorbance_q32(inks[s].rgb, input.alpha, d);
         for (std::size_t c = 0; c < 3; ++c)
             absorbance[3 * s + c] = static_cast<double>(d[c]) / 4294967296.0;
     }
@@ -181,7 +179,7 @@ PreviewImage mixed_drawing(const PreviewInput &input, std::uint32_t grid_w, std:
                     const std::size_t i = static_cast<std::size_t>(y * grid_w + x);
                     for (std::size_t c = 0; c < 3; ++c) {
                         double absorbed = 0.0;
-                        for (std::size_t s = 0; s < input.inks.size(); ++s)
+                        for (std::size_t s = 0; s < inks.size(); ++s)
                             absorbed += static_cast<double>(layers[s][i]) * absorbance[3 * s + c];
                         const std::uint8_t under = nail[i] != 0 ? kNailRgb[c] : input.background_rgb[c];
                         sum[c] += static_cast<double>(under) * std::exp(-absorbed);
@@ -192,50 +190,6 @@ PreviewImage mixed_drawing(const PreviewInput &input, std::uint32_t grid_w, std:
             const std::size_t at = (static_cast<std::size_t>(oy) * out_w + static_cast<std::size_t>(ox)) * 4u;
             for (std::size_t c = 0; c < 3; ++c)
                 out.rgba[at + c] = static_cast<std::uint8_t>(std::floor(sum[c] / count + 0.5));
-        }
-    }
-    return out;
-}
-
-PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
-                          std::uint32_t out_h) {
-    if (input.inks.size() >= 2)
-        return mixed_drawing(input, grid_w, grid_h, out_w, out_h);
-    const std::vector<std::uint32_t> layers = layers_of(input, grid_w, grid_h)[0];
-    const std::vector<std::uint8_t> nail = nails_of(input, grid_w, grid_h);
-    PreviewImage out;
-    out.width = out_w;
-    out.height = out_h;
-    out.rgba.assign(static_cast<std::size_t>(out_w) * out_h * 4u, 255);
-    for (std::uint64_t oy = 0; oy < out_h; ++oy) {
-        const std::uint64_t y0 = oy * grid_h / out_h;
-        const std::uint64_t y1 = (oy + 1) * grid_h / out_h;
-        for (std::uint64_t ox = 0; ox < out_w; ++ox) {
-            const std::uint64_t x0 = ox * grid_w / out_w;
-            const std::uint64_t x1 = (ox + 1) * grid_w / out_w;
-            // The sum of the transmittances, and for each channel the sum of (nail colour - support colour) times the
-            // transmittance over the nail pixels. Without nails the second sum is zero, and the channels are those of the
-            // support alone.
-            double sum_t = 0.0;
-            double sum_nail[3] = {0.0, 0.0, 0.0};
-            for (std::uint64_t y = y0; y < y1; ++y) {
-                for (std::uint64_t x = x0; x < x1; ++x) {
-                    const std::size_t i = static_cast<std::size_t>(y * grid_w + x);
-                    const double t = transmittance(layers[i], input.alpha);
-                    sum_t += t;
-                    if (nail[i] != 0) {
-                        for (int c = 0; c < 3; ++c)
-                            sum_nail[c] += (static_cast<double>(kNailRgb[c]) - input.background_rgb[c]) * t;
-                    }
-                }
-            }
-            const double count = static_cast<double>((x1 - x0) * (y1 - y0));
-            const double mean = sum_t / count;
-            const std::size_t at = (static_cast<std::size_t>(oy) * out_w + static_cast<std::size_t>(ox)) * 4u;
-            for (int c = 0; c < 3; ++c) {
-                const double under = static_cast<double>(input.background_rgb[c]) * mean + sum_nail[c] / count;
-                out.rgba[at + static_cast<std::size_t>(c)] = channel_of(under, mean, input.spool_rgb[c]);
-            }
         }
     }
     return out;
