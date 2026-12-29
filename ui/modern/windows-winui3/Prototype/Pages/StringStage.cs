@@ -250,9 +250,10 @@ internal static class StringStage
         return flat == null ? null : NoNailZone.Moved(StagePointsOf(flat), offset);
     }
 
-    // The image rectangle of a photograph as the stage places it, in mm from the centre of the support (y up): the image fitted in the
-    // support box, zoomed by the placement and centred at its pan. The pan is a fraction of the shown size. Null when the canvas or the
-    // support has no size.
+    // The photograph area of a String as the stage places it, in mm from the centre of the support (y up): the image fitted in the
+    // support box, zoomed by the placement, centred at its pan (a fraction of the shown size) and cut to its crop (fractions of the
+    // shown image, from its top left corner). The crop part outside the image gives no nail, so it is left out. Null when the canvas or
+    // the support has no size, or when the crop holds no part of the image.
     internal static SupportOutlineMm? ImageRectangleMm(StringPlacement placement, (int Width, int Height) canvas,
                                                        (double Width, double Height) supportMm)
     {
@@ -261,12 +262,16 @@ internal static class StringStage
         (double fitWidth, double fitHeight) = FitOf(canvas.Width, canvas.Height, supportMm);
         double width = fitWidth * placement.ZoomPercent / 100;
         double height = fitHeight * placement.ZoomPercent / 100;
-        double x = placement.Pan.X * width;
-        double y = placement.Pan.Y * height;
-        return new SupportOutlineMm(new[]
-        {
-            (x - width / 2, y - height / 2), (x + width / 2, y - height / 2), (x + width / 2, y + height / 2), (x - width / 2, y + height / 2),
-        });
+        double imageLeft = placement.Pan.X * width - width / 2;
+        double imageTop = placement.Pan.Y * height + height / 2;
+        PlacementCrop crop = placement.Crop;
+        double left = Math.Max(imageLeft, imageLeft + crop.Left * width);
+        double right = Math.Min(imageLeft + width, imageLeft + (crop.Left + crop.Width) * width);
+        double top = Math.Min(imageTop, imageTop - crop.Top * height);
+        double bottom = Math.Max(imageTop - height, imageTop - (crop.Top + crop.Height) * height);
+        if (!(right > left && top > bottom))
+            return null;
+        return new SupportOutlineMm(new[] { (left, bottom), (right, bottom), (right, top), (left, top) });
     }
 
     // ---- the anchored nails ----
