@@ -244,7 +244,7 @@
                                                    SpinButtonPlacementMode="Compact" Width="160"
                                                    ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
                                                    AutomationProperties.Name="Opacity"
-                                                   AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool chosen."
+                                                   AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool of the weaving order."
                                                    AutomationProperties.AutomationId="string.opacity-number" />
                                     </Border>
                         </StackPanel>

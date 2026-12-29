@@ -323,8 +323,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // ended. Read after each advance call, so it is the count of the last call. Null without a job.
     public long? NailCount() => HasJob ? _nails : null;
 
-    // The spool of the job, or null without a job. A computation holds exactly one spool (the request's spools array), so
-    // every string of the job has its colour and its opacity (JobStage.SetPath).
+    // The spool of the job, or null without a job: the first of the request's spools array, in weaving order. Its colour, opacity and
+    // diameter are the ones of every string of the job (JobStage.SetPath).
     public uint? JobSpool => HasJob && _spools.Length > 0 ? _spools[0] : null;
 
     // The opacity of a spool (its "opacity" member), or null when the spool is unknown or has none.

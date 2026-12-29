@@ -21,7 +21,7 @@ public sealed partial class StringPage
     // The text of the No nails item of a nail dropdown.
     private const string NoNailsText = "No nails";
 
-    // The spools the String takes, in the order the core stores them (Spools is at least one for a computation).
+    // The spools the String takes, in weaving order: the first is woven first (Spools is at least one for a computation).
     private IReadOnlyList<uint> _spools = Array.Empty<uint>();
 
     // The nail choice of the String, as the dropdowns show it.
@@ -259,7 +259,7 @@ public sealed partial class StringPage
         ApplyState();
     }
 
-    // Shows the spools of the project, the String's chosen ones selected.
+    // Shows the spools of the project, the String's chosen ones selected in the order of the String.
     private void ShowSpools()
     {
         IReadOnlyList<SpoolItem> spools = Session.HasProject
@@ -269,18 +269,21 @@ public sealed partial class StringPage
         {
             SpoolPicker.ItemsSource = spools;
             SpoolPicker.SelectedItems.Clear();
-            foreach (SpoolItem spool in spools)
-                if (_spools.Contains(spool.Id))
-                    SpoolPicker.SelectedItems.Add(spool);
+            foreach (uint id in _spools)
+                if (spools.FirstOrDefault(spool => spool.Id == id) is SpoolItem chosen)
+                    SpoolPicker.SelectedItems.Add(chosen);
         });
         UpdateOpacity();
     }
 
+    // A change of the picker keeps the order of the spools still chosen. The spools added go to the end.
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading)
             return;
-        _spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToList();
+        IReadOnlyList<uint> chosen = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToList();
+        IReadOnlyList<uint> added = e.AddedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToList();
+        _spools = SpoolOrder.AfterSelection(_spools, chosen, added);
         UpdateOpacity();
         if (_stringId == null)
             ShowCoreDefaults();
@@ -353,7 +356,7 @@ public sealed partial class StringPage
 
     // ---- the opacity of the spool the job takes ----
 
-    // The first spool chosen is the spool of the job (PageParameters, JobSpool). Its opacity is shown in the field, which is
+    // The first spool of the String's order is the spool of the job (JobSpool). Its opacity is shown in the field, which is
     // shown only while a spool is chosen. Showing a value saves nothing.
     private void UpdateOpacity()
     {
@@ -381,7 +384,7 @@ public sealed partial class StringPage
         _ = SaveOpacityAsync();
     }
 
-    // Saves the opacity in the first spool chosen, as the Spools page saves a spool: the spool is read again from the project,
+    // Saves the opacity in the first spool of the order, as the Spools page saves a spool: the spool is read again from the project,
     // so that its other members are kept, and the dependents of the change are asked first. A value the spool holds is not written.
     private async Task SaveOpacityAsync()
     {
@@ -407,13 +410,52 @@ public sealed partial class StringPage
                          "Change the opacity, then try again.");
     }
 
-    // The first spool chosen, read from the project as it stands; null when none is chosen.
+    // The first spool of the String's order, read from the project as it stands; null when the String has none.
     private SpoolRecord? ChosenSpool()
     {
-        SpoolItem? chosen = SpoolPicker.SelectedItems.OfType<SpoolItem>().FirstOrDefault();
-        if (chosen == null)
+        if (_spools.Count == 0)
             return null;
-        uint id = chosen.Id;
+        uint id = _spools[0];
         return SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id);
     }
+}
+
+// The weaving order of the spools of a String: the order of its spools array, where the first spool is woven first.
+internal static class SpoolOrder
+{
+    // The order after a change of the picker: the spools still chosen keep their order, and each added spool goes to the end.
+    internal static IReadOnlyList<uint> AfterSelection(IReadOnlyList<uint> order, IReadOnlyList<uint> chosen, IReadOnlyList<uint> added)
+    {
+        List<uint> result = order.Where(id => chosen.Contains(id)).ToList();
+        foreach (uint id in added)
+            if (chosen.Contains(id) && !result.Contains(id))
+                result.Add(id);
+        return result;
+    }
+
+    // Whether the spool can move one place in the step: a spool in the order that is not the first (up) or the last (down).
+    internal static bool CanMove(IReadOnlyList<uint> order, uint id, SpoolStep step)
+    {
+        int index = order.ToList().IndexOf(id);
+        return index >= 0 && (step == SpoolStep.Up ? index > 0 : index < order.Count - 1);
+    }
+
+    // The order with the spool swapped with its neighbour in the step. The order does not change when the spool cannot move.
+    internal static IReadOnlyList<uint> Moved(IReadOnlyList<uint> order, uint id, SpoolStep step)
+    {
+        if (!CanMove(order, id, step))
+            return order;
+        List<uint> result = order.ToList();
+        int from = result.IndexOf(id);
+        int to = step == SpoolStep.Up ? from - 1 : from + 1;
+        (result[from], result[to]) = (result[to], result[from]);
+        return result;
+    }
+}
+
+// The direction of a move in the weaving order: Up is earlier (woven sooner), Down is later.
+internal enum SpoolStep
+{
+    Up,
+    Down,
 }
