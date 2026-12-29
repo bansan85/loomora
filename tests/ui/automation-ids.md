@@ -360,8 +360,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Image (introduction of the list) | `string.intro-image` | Image | The exploded view of the string layer (`ui/assets/exploded-view/overview-strings.svg`) |
 | Button "+" of the list | `string.add-button` | Button | Add String (opens the editor on a new String) |
 | ListView | `string.string-list` | List | Strings (name, support, image) |
-| Button "Rename" (list, acts on the selected row) | `string.rename-button` | Button | Rename |
-| Button "Delete" (list, acts on the selected row) | `string.delete-button` | Button | Delete (keeps its saved results) |
+| Button "…" of a row | `string.string<N>-actions-button` | Button | Edit or delete <name of the String> (`<N>` is the identifier of the String. It opens the menu below) |
+| MenuFlyoutItem "Edit…" (row menu, created in code) | `string.string<N>-edit-menu-item` | MenuItem | Edit (opens the editor of the String, as a click on the row does) |
+| MenuFlyoutItem "Delete" (row menu, created in code) | `string.string<N>-delete-menu-item` | MenuItem | Delete (removes the String and keeps its saved results) |
 
 ### Editor
 
@@ -376,7 +377,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBox | `string.name-box` | Edit | Name of the String (unique in the project) |
+| TextBox | `string.name-box` | Edit | Name of the String (unique in the project). Renaming a String is done here |
 | ComboBox | `string.support-combo` | ComboBox | Support. The nail sets do not disable it. A change of support chooses the nail source that the new support gives: its only fixed nail set, or else the anchored set of the image |
 | ComboBox | `string.fixed-set-combo` | ComboBox | Fixed nail set: the layouts of the support, and No nails. Disabled when the support has no fixed nail set, or when the image is solid shapes (a solid shape image takes an anchored set), with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and has anchored sets. An anchored set of a photograph does not disable it: the String page shows the nail choice rules instead |
 | ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, and No nails, under the title "Anchored nails". Always shown. Disabled when the image has no anchored set, with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and the support has fixed nail sets |
@@ -386,7 +387,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
 | ListView | `string.spool-list` | List | Spools of the String (multiple selection) |
-| Stage | `string.stage` | Pane | The support outline, the image as customised and placed, and the nails of the chosen fixed nail set. Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section) |
+| Stage | `string.stage` | Pane | The one stage of the String, on every sub-tab: the support outline, the image as customised and placed, the nails of the chosen fixed nail set, and the strings of the job (listed under Parameters). Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section). A click on the drawing of the path opens the path viewer, once the job is finished |
+| CheckBox "Show strings" | `string.show-strings-check` | CheckBox | Shows or hides the strings over the image, to check them against the original image. Checked by default, disabled when there is no path, not stored |
 
 ### Parameters sub-tab
 
@@ -398,21 +400,18 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ListView `SpoolPicker` | `string.spool-list` | List | Spools of the job |
 | NumberBox `OpacityBox` | `string.opacity-number` | Spinner/Edit | Opacity (of the first spool chosen, the spool of the job; shown only while a spool is chosen; a valid value is saved in that spool at once, with the dependents dialog when results use it) |
 | TextBlock `JobText` | `string.job-text` | Text | Job summary |
-| TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start computation is disabled (its text is its accessible name) |
-| Button `StartButton` | `string.start-button` | Button | Start computation (disabled: the name ends with the reason of `string.ready-text`) |
-| Button `StopButton` | `string.stop-button` | Button | Stop (disabled: the name ends with the reason of `string.ready-text`) |
+| TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start computation is disabled, when the String is not ready (its text is its accessible name). A running computation gives its reason as the help text of `string.start-button` |
+| Button `StartButton` | `string.start-button` | Button | Start computation (disabled: its help text gives the reason) |
+| Button `StopButton` | `string.stop-button` | Button | Stop (disabled: its help text gives the reason) |
 | Button `SaveResultButton` | `string.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `string.ready-text` and in the button help text) |
-| TextBlock `SourceText` | `string.source-text` | Text | text shown |
-| JobStage `PathStage` | `string.path-stage` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
-| Canvas `PathStrings` (child of PathStage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`; the layer slider sets the lines shown |
-| Path `SupportFill` (child of PathStage, the support background) | `string.support-fill` | Path | Name `Support fill`; drawn in layout mode only |
+| Canvas `PathStrings` (child of the stage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`. The layer slider sets the lines shown |
+| Path `SupportFill` (child of the stage, the support background) | `string.support-fill` | Path | Name `Support fill`. Drawn in layout mode only |
 | Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area and the nails of the fixed nail set, in layout mode only, each collapsed while the stage has none |
-| Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
+| Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred. Shown by a click on the drawing of the path in the stage, hidden by its close button |
 | Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |
 | Button `PathViewerDownloadButton` (in the viewer) | `string.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `string.layer-slider` | Slider | Layer |
-| TextBlock `LayerText` | `string.layer-text` | Text | text shown |
 | ProgressBar `ComputeProgress` | `string.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `string.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `string.residual-text` | Text | Residual contrast |
@@ -447,7 +446,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | TextBox | `string.result-name-box` | Edit | Name of the result |
-| Button | `string.start-button` | Button | Start: saves the String, then starts the run. Disabled with the reason of the first missing item (`string.ready-text`) |
+| Button | `string.start-button` | Button | Start: saves the String, then starts the run. Disabled with the reason of the first missing item, as its help text |
 | Button | `string.stop-button` | Button | Stop |
 | Button | `string.save-result-button` | Button | Save computation |
 | StackPanel | `string.progress-panel` | Pane | Computation progress: the texts below |
@@ -456,7 +455,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | TextBlock | `string.progress-length` | Text | `String used: <n> mm` |
 | TextBlock | `string.progress-error` | Text | `Error: <n> %` |
 | TextBlock (live region, Polite) | `string.progress-reason` | Text | The reason the run stopped or failed, empty when there is none |
-| TextBlock (live region, Polite) | `string.progress-level` | Text | Resolution used, when the run uses a lower level than requested (name: Resolution used) |
+| TextBlock (live region, Polite) | `string.progress-level` | Text | The notice "Lower resolution used: memory is limited", shown when the run uses a lower resolution than requested, empty otherwise (name: Resolution used) |
 | TextBlock | `string.anchored-count-text` | Text | Anchored nails placed: <n> of <max>, once the placement ends (anchored nails only) |
 
 ## Workshop (`workshop.`)
