@@ -128,23 +128,29 @@
                     </Grid.RowDefinitions>
                     <local:JobStage x:Name="Stage" />
                     <!-- Under the stage, on every sub-tab. The view boxes show or hide the path strings, the nails and the image only, and
-                         are not stored. -->
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24" Margin="0,8,0,0">
-                        <CheckBox x:Name="ShowStringsBox" Content="Show strings" IsChecked="True" IsEnabled="False"
-                                  Click="ShowStringsBox_Click"
-                                  AutomationProperties.Name="Show strings"
-                                  AutomationProperties.HelpText="Shows or hides the strings over the image, to check them against the original image."
-                                  AutomationProperties.AutomationId="string.show-strings-check" />
-                        <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
-                                  Click="ShowNailsBox_Click"
-                                  AutomationProperties.Name="Show nails"
-                                  AutomationProperties.HelpText="Shows or hides the nails of the String. Nothing is stored."
-                                  AutomationProperties.AutomationId="string.show-nails-check" />
-                        <CheckBox x:Name="ShowPictureBox" Content="Show image" IsChecked="True"
-                                  Click="ShowPictureBox_Click"
-                                  AutomationProperties.Name="Show image"
-                                  AutomationProperties.HelpText="Shows or hides the image under the strings, to see the strings better. Nothing is stored."
-                                  AutomationProperties.AutomationId="string.show-image-check" />
+                         are not stored. The anchored count sits under them. -->
+                    <StackPanel Grid.Row="1" Spacing="8" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="24">
+                            <CheckBox x:Name="ShowStringsBox" Content="Show strings" IsChecked="True" IsEnabled="False"
+                                      Click="ShowStringsBox_Click"
+                                      AutomationProperties.Name="Show strings"
+                                      AutomationProperties.HelpText="Shows or hides the strings over the image, to check them against the original image."
+                                      AutomationProperties.AutomationId="string.show-strings-check" />
+                            <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
+                                      Click="ShowNailsBox_Click"
+                                      AutomationProperties.Name="Show nails"
+                                      AutomationProperties.HelpText="Shows or hides the nails of the String. Nothing is stored."
+                                      AutomationProperties.AutomationId="string.show-nails-check" />
+                            <CheckBox x:Name="ShowPictureBox" Content="Show image" IsChecked="True"
+                                      Click="ShowPictureBox_Click"
+                                      AutomationProperties.Name="Show image"
+                                      AutomationProperties.HelpText="Shows or hides the image under the strings, to see the strings better. Nothing is stored."
+                                      AutomationProperties.AutomationId="string.show-image-check" />
+                        </StackPanel>
+                        <!-- The anchored count: the nails placed over the maximum, once the placement ends. Empty for a fixed nail set. -->
+                        <TextBlock x:Name="AnchoredCountBox" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="string.anchored-count-text" />
                     </StackPanel>
                 </Grid>
 
@@ -460,11 +466,6 @@
                                 AutomationProperties.Name="Save computation"
                                 AutomationProperties.AutomationId="string.save-result-button" />
                     </StackPanel>
-
-                    <!-- The anchored count: the nails placed over the maximum, once the placement ends. Empty for a fixed nail set. -->
-                    <TextBlock x:Name="AnchoredCountBox" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap"
-                               AutomationProperties.LiveSetting="Polite"
-                               AutomationProperties.AutomationId="string.anchored-count-text" />
 
                     <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
                     <StackPanel x:Name="ProgressPanel" AutomationProperties.AutomationId="string.progress-panel" Spacing="4">
