@@ -47,6 +47,7 @@ internal static class ImagesPageSelfTest
         CheckWidth(failures);
         CheckImageJsonWidth(failures);
         CheckAnchoredPreview(failures);
+        CheckAnchoredNailsOneFrame(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
         CheckStageImageOnList(failures);
@@ -250,6 +251,25 @@ internal static class ImagesPageSelfTest
         PlacementGray capped = ImagesPage.PlacementGrayOf(new RgbaImage(row, 4, 1), 2);
         Expect(failures, capped.Width == 2 && capped.Height == 1 && capped.Luma.SequenceEqual(new byte[] { 0, 255 }),
                "an image of 4 by 1 px capped to 2 px must keep the pixels 0 and 2 of its row");
+    }
+
+    // The nails shown on the stage belong to the frame they were placed for. A frame of another size shows none of them, so no nail of
+    // one size is drawn at another size. A refused state keeps the nails of its own frame, and no state shows nails without a run.
+    private static void CheckAnchoredNailsOneFrame(List<string> failures)
+    {
+        var nail = new Native.LoomoraNail { X = 10, Y = 5, Diameter = 1 };
+        var tenCm = new AnchoredPreviewShown(new[] { nail }, (100, 50), "1 of 1 nails created.", Refused: false);
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (100, 50)).Count == 1,
+               "the nails placed for a frame must show on that frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (200, 100)).Count == 0,
+               "the nails placed for a 10 cm frame must not show on a 20 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (0, 0)).Count == 0,
+               "the nails must not show without a frame");
+        AnchoredPreviewShown refused = tenCm with { Message = "The minimum distance is too large.", Refused = true };
+        Expect(failures, ImagesPage.NailsOnFrame(refused, (100, 50)).Count == 1,
+               "a refused state on the same frame must keep the nails of that frame, under its reason");
+        Expect(failures, ImagesPage.NailsOnFrame(null, (100, 50)).Count == 0,
+               "with no state shown, no nail must show");
     }
 
     // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour

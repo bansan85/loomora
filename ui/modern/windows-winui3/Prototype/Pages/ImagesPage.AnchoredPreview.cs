@@ -3,7 +3,8 @@
 // dots of their diameter. Nothing is stored: the run reads the editor and writes nothing. The preview is asked again on each
 // change, with no debounce. A newer request cancels the run in progress, and the runs go on the store queue (_stores), so a run
 // never overlaps a store of the page. A run that cannot start, or that is refused, shows its reason on the stage, under the last
-// nails shown.
+// nails shown for the same frame. DrawAnchoredPreview sets the frame and the nails together, and it draws a nail only on the
+// frame it was placed for.
 // The pure functions (LumaOf, CapSize, PlacementGrayOf, PreviewFrameMm) hold no rule of placement: they prepare the image the run
 // receives and size its frame. The run and the drawing are not pure.
 using System;
@@ -17,9 +18,10 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// What the stage shows of the anchored nails: the nails of the last run that placed them, and the line under the stage. Refused tells
-// that the line is a reason (not the report of a run).
-internal sealed record AnchoredPreviewShown(IReadOnlyList<Native.LoomoraNail> Nails, string Message, bool Refused);
+// What the stage shows of the anchored nails: the nails of the last run that placed them, the frame (in mm) the run placed them for,
+// and the line under the stage. Refused tells that the line is a reason (not the report of a run).
+internal sealed record AnchoredPreviewShown(IReadOnlyList<Native.LoomoraNail> Nails, (double WidthMm, double HeightMm) FrameMm,
+                                            string Message, bool Refused);
 
 public sealed partial class ImagesPage
 {
@@ -155,7 +157,8 @@ public sealed partial class ImagesPage
                 return;
             }
             using NailSet nails = outcome.Nails!;
-            _anchoredShown = new AnchoredPreviewShown(FixedNailsSession.CopyOf(nails), outcome.Report!.CountText(), Refused: false);
+            _anchoredShown = new AnchoredPreviewShown(FixedNailsSession.CopyOf(nails), (widthMm, heightMm), outcome.Report!.CountText(),
+                                                      Refused: false);
             DrawAnchoredPreview();
         }
         catch (ImageException ex)
@@ -185,13 +188,24 @@ public sealed partial class ImagesPage
     {
         _anchoredShown = _anchoredShown is { } last
             ? last with { Message = message, Refused = refused }
-            : new AnchoredPreviewShown(Array.Empty<Native.LoomoraNail>(), message, refused);
+            : new AnchoredPreviewShown(Array.Empty<Native.LoomoraNail>(), StageFrameMm(), message, refused);
         DrawAnchoredPreview();
     }
 
     // ---- the stage ----
 
-    // Shows the nails shown on the stage, and the line under it. The nails are drawn on the Anchored nails sub-tab only.
+    // The frame of the image on the stage in mm: its box at the width in cm, from the pixel size of the image as customised. Zero
+    // while the stage holds no image.
+    private (double WidthMm, double HeightMm) StageFrameMm() =>
+        _stagePixels is { } pixels ? PreviewFrameMm(WidthCmBox.Value, pixels.Width, pixels.Height) : (0.0, 0.0);
+
+    // The nails of the state shown when they were placed for `frameMm`, else none. A frame of another size shows no nail of an
+    // earlier run.
+    internal static IReadOnlyList<Native.LoomoraNail> NailsOnFrame(AnchoredPreviewShown? shown, (double WidthMm, double HeightMm) frameMm) =>
+        shown is { } state && state.FrameMm == frameMm ? state.Nails : Array.Empty<Native.LoomoraNail>();
+
+    // Shows the frame of the image, the nails shown on it, and the line under the stage. The frame and the nails are set in one step,
+    // and a nail placed for another frame is not drawn. The nails are drawn on the Anchored nails sub-tab only.
     private void DrawAnchoredPreview()
     {
         bool onTab = _tab == Tab.Anchored;
@@ -199,7 +213,9 @@ public sealed partial class ImagesPage
         SetTextOrCollapse(AnchoredPreviewText, message);
         AnchoredPreviewText.Foreground = (Brush)Application.Current.Resources[
             _anchoredShown is { Refused: true } ? "SystemFillColorCriticalBrush" : "TextFillColorPrimaryBrush"];
-        PreviewStage.SetNails(onTab && _anchoredShown is { } shown ? shown.Nails : Array.Empty<Native.LoomoraNail>());
+        (double widthMm, double heightMm) = StageFrameMm();
+        PreviewStage.SetFrame(widthMm, heightMm);
+        PreviewStage.SetNails(onTab ? NailsOnFrame(_anchoredShown, (widthMm, heightMm)) : Array.Empty<Native.LoomoraNail>());
     }
 
     // A check box under the stage changes the stage. Nothing is stored, and the set and its fields do not change.

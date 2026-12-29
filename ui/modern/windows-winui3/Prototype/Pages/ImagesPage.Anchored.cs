@@ -861,13 +861,13 @@ public sealed partial class ImagesPage
         other.IsExpanded = false;
     }
 
-    // The width is committed when the box commits its value (Enter, lost focus or a spin): the height follows at once.
+    // The width is committed when the box commits its value (Enter, lost focus or a spin): the height follows at once. The frame of the
+    // stage changes with the nails of the run that places them, so the old nails never sit on the new frame.
     private async void Width_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (_quiet || _edited == null)
             return;
         _ = ShowHeightAsync();
-        ShowStageFrame();
         ApplyEditorState();
         RefreshAnchoredPreview();
         await CommitAsync(StoreWidthAsync);
