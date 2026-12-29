@@ -32,6 +32,8 @@ internal static class StringPageSelfTest
         CheckStartRefusal(failures);
         CheckReadyTextOfRun(failures);
         CheckRunButton(failures);
+        CheckAutoSaveDecision(failures);
+        CheckRunStatus(failures);
         CheckLowerResolutionUsed(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
@@ -566,6 +568,41 @@ internal static class StringPageSelfTest
             "the run button must read Start, with the automation name Start, when the page opens");
         Expect(failures, page.FindName("StopButton") == null,
             "the String page must have no Stop button: the run button stops the run");
+    }
+
+    // A completed run is saved as a result. A stopped run, a failed run, a run that is not over and a save in progress are not.
+    private static void CheckAutoSaveDecision(List<string> failures)
+    {
+        uint finished = PathComputationSession.PhaseFinished;
+        uint stopped = PathComputationSession.PhaseStopped;
+        Expect(failures, StringPage.SavesRun(done: true, phase: finished, failed: false, saving: false),
+            "a completed run must be saved as a result");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: stopped, failed: false, saving: false),
+            "a stopped run must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: true, saving: false),
+            "a failed run must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: false, phase: finished, failed: false, saving: false),
+            "a run that is not over must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: false, saving: true),
+            "a save in progress must not be started again");
+        Expect(failures, new StringPage().FindName("SaveResultButton") == null,
+            "the String page must have no Save computation button: a completed run is saved on its own");
+    }
+
+    // The status under the run button gives why the run ended, and says that a stopped run is not saved. A refused save of a
+    // finished run gives its reason too.
+    private static void CheckRunStatus(List<string> failures)
+    {
+        Expect(failures, StringPage.JoinedStatus("Stopped by you", "The computation is not saved.")
+                         == "Stopped by you. The computation is not saved.",
+            "a stopped run must say that it is not saved");
+        Expect(failures, StringPage.JoinedStatus("Line limit reached", "Type a name for the result")
+                         == "Line limit reached. Type a name for the result.",
+            "a finished run that is not saved must give the reason of the refusal after its reason");
+        Expect(failures, StringPage.JoinedStatus("Line limit reached", null) == "Line limit reached.",
+            "a finished run that is saved must give its reason alone");
+        Expect(failures, StringPage.JoinedStatus(string.Empty, null) == string.Empty,
+            "a run with no reason and no refusal must give no status");
     }
 
     // The notice of a lower resolution shows when the run uses a higher level than the one chosen: level 0 is the standard

@@ -433,6 +433,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ShowProblem();
         ShowNailProblem();
         UpdateJob();
+        SaveFinishedRun();
     }
 
     // The sub-tabs: the one shown is selected. The sub-tabs are all reachable: a String is saved when the sub-tab changes.

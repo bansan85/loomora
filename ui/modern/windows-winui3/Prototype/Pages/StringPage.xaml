@@ -455,16 +455,11 @@
                                    AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="string.ready-text" />
                             </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <!-- One button: Start when idle, Stop while the run starts or runs. -->
-                        <Button x:Name="StartButton" Content="Start" Style="{StaticResource AccentButtonStyle}"
-                                Click="StartButton_Click"
-                                AutomationProperties.Name="Start"
-                                AutomationProperties.AutomationId="string.start-button" />
-                        <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
-                                AutomationProperties.Name="Save computation"
-                                AutomationProperties.AutomationId="string.save-result-button" />
-                    </StackPanel>
+                    <!-- One button: Start when idle, Stop while the run starts or runs. A completed run is saved on its own. -->
+                    <Button x:Name="StartButton" Content="Start" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
+                            Click="StartButton_Click"
+                            AutomationProperties.Name="Start"
+                            AutomationProperties.AutomationId="string.start-button" />
 
                     <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
                     <StackPanel x:Name="ProgressPanel" AutomationProperties.AutomationId="string.progress-panel" Spacing="4">

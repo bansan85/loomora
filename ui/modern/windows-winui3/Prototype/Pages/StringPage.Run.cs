@@ -139,7 +139,7 @@ public sealed partial class StringPage
         AutomationProperties.SetName(StartButton, label);
         StartButton.IsEnabled = running || (_editing && reason == null);
         AutomationProperties.SetHelpText(StartButton, running
-            ? "Stops the computation. The lines drawn so far are kept and can be saved."
+            ? "Stops the computation. The lines drawn so far are not saved."
             : reason ?? "Starts the computation of the path with the chosen inputs.");
     }
 
@@ -153,16 +153,45 @@ public sealed partial class StringPage
             _stopPending = true;
     }
 
-    private async void SaveResultButton_Click(object sender, RoutedEventArgs e)
+    // A completed run is saved as a result of the project, under its result name, once the name is valid and the editor shows its
+    // String. No question is asked. A refused save keeps the job, and its reason shows in the status.
+    private void SaveFinishedRun()
     {
-        SessionResult result = await PathComputationSession.Shared.SaveAsync(Session, ResultNameBox.Text);
+        PathComputationSession job = PathComputationSession.Shared;
+        if (!_editing || job.JobString != _stringId || !SavesRun(job.IsDone, job.Phase, job.Error != null, _saving)
+            || SaveRefusal(job) != null)
+            return;
+        _ = SaveRunAsync();
+    }
+
+    // Saves the completed run with the session's save. A saved job is dropped by the session.
+    private async Task SaveRunAsync()
+    {
+        _saving = true;
+        SessionResult result;
+        try
+        {
+            result = await PathComputationSession.Shared.SaveAsync(Session, ResultNameBox.Text);
+        }
+        finally
+        {
+            _saving = false;
+        }
         if (!result.Succeeded && !result.Cancelled)
         {
             Notice.Error("Save the computation", result.Reason,
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Try again.");
         }
         UpdateJob();
+        UpdateProgress();
     }
+
+    // Whether a run is saved as a result: it is over, it completed (it was not stopped nor failed), and no save of it is in progress.
+    internal static bool SavesRun(bool done, uint phase, bool failed, bool saving) =>
+        done && phase == PathComputationSession.PhaseFinished && !failed && !saving;
+
+    // True while the session saves the completed run (SaveRunAsync).
+    private bool _saving;
 
     // A ContentDialog cannot be shown twice at once: a second Start while the prompt is open keeps the computation, as Keep
     // does (the same rule as DependentsDialog). Showing it twice ends the application.
@@ -222,7 +251,7 @@ public sealed partial class StringPage
         ProgressLinesText.Text = "Lines: " + lines;
         ProgressLengthText.Text = "String used: " + Math.Round(job.LengthMm).ToString("N0", CultureInfo.InvariantCulture) + " mm";
         ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
-        ProgressReasonText.Text = job.Error ?? StopText(job);
+        ProgressReasonText.Text = RunStatusOf(job);
 
         ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
             ? "Lower resolution used: memory is limited"
@@ -231,6 +260,32 @@ public sealed partial class StringPage
         double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
         ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
     }
+
+    // The status of the run: the failure, else the reason it ended and whether it is saved. A run in progress has none.
+    private string RunStatusOf(PathComputationSession job)
+    {
+        if (job.Error != null)
+            return job.Error;
+        if (!job.IsDone)
+            return string.Empty;
+        return JoinedStatus(StopText(job), job.Phase == PathComputationSession.PhaseStopped ? StoppedNotSaved : SaveRefusal(job));
+    }
+
+    // The unsaved part of the status of a stopped run.
+    private const string StoppedNotSaved = "The computation is not saved.";
+
+    // The status of a run: its reason and its unsaved part, each as a sentence, joined. Empty when both are empty.
+    internal static string JoinedStatus(string reason, string? unsaved)
+    {
+        var sentences = new List<string>();
+        if (reason.Length > 0)
+            sentences.Add(Sentence(reason));
+        if (!string.IsNullOrEmpty(unsaved))
+            sentences.Add(Sentence(unsaved));
+        return string.Join(" ", sentences);
+    }
+
+    private static string Sentence(string text) => text.EndsWith('.') ? text : text + ".";
 
     // The reason the run stopped (ui-compute-path.md); empty while it runs.
     private string StopText(PathComputationSession job)
@@ -394,16 +449,13 @@ public sealed partial class StringPage
             ReadyText.Text = refusal;
     }
 
-    // The summary of the String, why Start is disabled (the text under it), the run button, the save state of the result, and the
-    // anchored count. Each change of the editor ends here.
+    // The summary of the String, why Start is disabled (the text under it), the run button, and the anchored count. Each change of
+    // the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
         ReadyText.Text = ReadyTextOf(reason);
         UpdateRunButton(reason);
-        string? saveReason = SaveRefusal(PathComputationSession.Shared);
-        SaveResultButton.IsEnabled = _editing && saveReason == null;
-        AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
         string? support = _supports.Find(item => item.Id == _supportId)?.Name;
         string image = _images.FirstOrDefault(item => item.Id == _imageId)?.Name ?? "no image";
         JobText.Text = "String " + NameBox.Text + " on " + (support ?? "no support") + ", image " + image + ".";
