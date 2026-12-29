@@ -1178,3 +1178,31 @@ TEST_CASE("test_anchored_string_without_motif_runs_as_photograph", "[anchored]")
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
+
+TEST_CASE("anchored String: a corner nail of a motif is written with corner true", "[anchored]") {
+    // The square has four sharp corners, and the motif run keeps them as corner nails (ADR 0043).
+    fstest::ScratchDir dir("anchored-motif-corner");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_anchored(dir.file("motif-corner.loomora"), 200, 2, &ids, &project, true));
+    const std::vector<std::uint8_t> target = square_rgba();
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, target, &job) == 0);
+    run_to_end(job);
+    REQUIRE(progress_of(job).phase == 2u);
+
+    rapidjson::Document doc;
+    doc.Parse(result_text(job).c_str());
+    REQUIRE(doc.IsObject());
+    REQUIRE(doc["nails"].IsArray());
+    std::size_t corners = 0;
+    for (rapidjson::SizeType i = 0; i < doc["nails"].Size(); ++i) {
+        const rapidjson::Value &nail = doc["nails"][i];
+        if (nail.HasMember("corner") && nail["corner"].GetBool())
+            ++corners;
+    }
+    CHECK(corners > 0u);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}

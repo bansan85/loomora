@@ -358,12 +358,14 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             out->layout = 0;
         }
 
-        // The spool.
+        // The spools: each one exists. The first one gives the string of the run.
         if (!rq.has_spool)
             return refuse(msg, cap, "spools", "a required member is missing");
+        for (std::size_t k = 0; k < rq.spools.size(); ++k) {
+            if (project.spool(rq.spools[k]) == nullptr)
+                return refuse(msg, cap, "spools", "no such spool in the project");
+        }
         const format::SpoolRecord *spool = project.spool(rq.spool);
-        if (spool == nullptr)
-            return refuse(msg, cap, "spools", "no such spool in the project");
 
         // The nails of the job: the nails of the request when it gives them (research Q5), else
         // those of the layout, moved to the layout offset of a String. An anchored String has none

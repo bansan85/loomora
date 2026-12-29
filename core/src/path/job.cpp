@@ -1441,6 +1441,9 @@ struct Job::Impl {
     std::uint32_t layout_id;
     std::uint32_t image_id;
     std::uint32_t spool_id;
+    Weaving weaving;                           // how the spools are woven (the strategy of the request)
+    std::vector<std::uint32_t> spool_ids;      // the spools of the request, in request order
+    std::vector<std::int64_t> spool_length_um; // the string drawn on each spool, micrometres, in request order
     std::uint64_t line_count;
     std::uint32_t level;
     std::uint32_t canvas_w;
@@ -1520,7 +1523,8 @@ struct Job::Impl {
     std::int32_t place_anchored(JobCallback cb, void *user);
 
     Impl()
-        : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
+        : frame_id(0), layout_id(0), image_id(0), spool_id(0), weaving(kWeaveSequential), line_count(0), level(0),
+          canvas_w(0), canvas_h(0),
           phase(kJobPrepare), stop_reason(0), lines(0), length_um(0.0), error_percent(100.0),
           runtime(nullptr), adapter_kind(gpu::AdapterKind::kHardware), clock(clock_for(nullptr)),
           gpu_search(nullptr) {
@@ -1619,6 +1623,7 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
         nail.y_mm = static_cast<double>(found.y_um) / 1000.0;
         nail.diameter_mm = nail_diameter_mm;
         nail.kind = static_cast<placement::NailKind>(found.kind);
+        nail.corner = found_nails[i].corner;
         placed_nails.push_back(nail);
 
         NailGeometry n;
@@ -1655,6 +1660,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         if (parsed != 0)
             return parsed;
         s.spool_id = rq.spool;
+        s.weaving = rq.strategy == kInterleaved ? kWeaveInterleaved : kWeaveSequential;
+        s.spool_ids = rq.spools;
+        s.spool_length_um.assign(rq.spools.size(), 0);
         s.line_count = rq.line_count;
         const std::int32_t paired = pairing_of_request(json, len, &s.vector_input.pairing, msg, cap);
         if (paired != 0)
@@ -1695,16 +1703,23 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         adjustments.solid = image_type_is_solid(image_entry);
         const json::Value *rules = checked.anchored ? &checked.anchored_rules : nullptr;
         // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
-        // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
+        // step of the job uses it, so the nail spacing, the admissibility and the canvas use it.
+        // shortcut: all spools use the first spool's diameter and opacity, per-spool values needed when spools differ
         const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
         // The opacity of one layer, the spool's: the same value for the layer counts of the target and for the greedy's
         // transmittance error (clamped to [0.001, 0.999] by the layer model, canvas.hpp).
         const double opacity = spool->spool.opacity;
-        double max_length_mm = rq.max_length_m * 1000.0;
-        if (spool->spool.has_available_length && spool->spool.available_length_mm < max_length_mm)
-            max_length_mm = spool->spool.available_length_mm;
-        const std::int64_t max_length_um = mm_to_um(max_length_mm);
+        // The string budget of each spool, in request order: max_length_m, or the available length of the spool when
+        // that is less.
+        std::vector<std::int64_t> budgets;
+        for (std::size_t k = 0; k < rq.spools.size(); ++k) {
+            const format::SpoolRecord *listed = project.spool(rq.spools[k]);
+            double max_length_mm = rq.max_length_m * 1000.0;
+            if (listed->spool.has_available_length && listed->spool.available_length_mm < max_length_mm)
+                max_length_mm = listed->spool.available_length_mm;
+            budgets.push_back(mm_to_um(max_length_mm));
+        }
 
         // The canvas at the level used (research D2, D9) and its mask: the frame, within the nail outline.
         const std::int64_t width_um = mm_to_um(frame->frame.width_mm);
@@ -1794,7 +1809,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         s.input.string_diameter = e_um;
         s.input.transparency = opacity;
-        s.input.max_length = max_length_um;
+        s.input.max_length = budgets[0];
+        s.input.spool_max_length = budgets;
         s.input.error_threshold_percent = rq.error_threshold_pct;
         s.v_min_distance_um = mm_to_um(min_distance_mm);
         s.v_outline = points_mm_of(frame->frame.outline);
@@ -1988,15 +2004,19 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
             for (std::size_t i = s.steps.size(); i < records.size(); ++i) {
                 JobStep st;
                 st.nail = s.nail_ids[records[i].nail];
-                st.spool_index = 0;
+                st.spool_index = static_cast<std::uint32_t>(records[i].spool);
                 st.rotation = static_cast<std::uint8_t>(records[i].winding);
                 st.type = records[i].kind == kStepStart ? 1 : 0;
                 st.level = 0;
                 st.kind = 0;
                 s.steps.push_back(st);
+                s.spool_length_um[records[i].spool] += records[i].length_um;
             }
         }
 
+        // One spool: its length is the length of the run, since the GPU search gives no step lengths.
+        if (s.spool_length_um.size() == 1)
+            s.spool_length_um[0] = static_cast<std::int64_t>(s.length_um);
         if (forward.cancelled || stop == kStopUser) {
             s.phase = kJobStopped;
             s.stop_reason = 5;
@@ -2099,6 +2119,7 @@ std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user
         s.v_length_um += rs.length_um;
         s.lines = s.v_steps.size();
         s.length_um = static_cast<double>(s.v_length_um);
+        s.spool_length_um[0] = s.v_length_um;
         ++drawn;
 
         // The checks after each string, in the order of research R-12. 1: user stop (5), the callback that reports the
@@ -2186,7 +2207,7 @@ void Job::start_search() {
         return;
     }
 #endif
-    s.search.reset(new GreedySearch(std::move(s.input), &s.budget));
+    s.search.reset(new GreedySearch(std::move(s.input), &s.budget, s.weaving));
 }
 
 std::uint64_t Job::step_count() const { return static_cast<std::uint64_t>(impl_->steps.size()); }
@@ -2240,8 +2261,6 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     if (s.lines == 0)
         return refuse(msg, cap, "lines", "a computation with no line cannot be saved");
 
-    // research D10: the length used, rounded up to the millimetre (the length is a whole number of micrometres).
-    const std::uint64_t length_mm = (static_cast<std::uint64_t>(s.length_um) + 999) / 1000;
     rapidjson::StringBuffer buffer;
     rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
     w.StartObject();
@@ -2268,6 +2287,10 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
             w.Double(nail.diameter_mm);
             w.Key("kind");
             w.String(kind_name_of(nail.kind));
+            if (nail.corner) {
+                w.Key("corner");
+                w.Bool(true);
+            }
             w.EndObject();
         }
         w.EndArray();
@@ -2282,14 +2305,19 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.Uint(s.image_id);
     w.EndObject();
     w.EndArray();
+    // Every spool of the request, in request order. The length is research D10: the length used, rounded up to the
+    // millimetre (the length is a whole number of micrometres).
     w.Key("spools");
     w.StartArray();
-    w.StartObject();
-    w.Key("spool");
-    w.Uint(s.spool_id);
-    w.Key("length_mm");
-    w.Uint64(length_mm);
-    w.EndObject();
+    for (std::size_t k = 0; k < s.spool_ids.size(); ++k) {
+        const std::uint64_t length_mm = (static_cast<std::uint64_t>(s.spool_length_um[k]) + 999) / 1000;
+        w.StartObject();
+        w.Key("spool");
+        w.Uint(s.spool_ids[k]);
+        w.Key("length_mm");
+        w.Uint64(length_mm);
+        w.EndObject();
+    }
     w.EndArray();
     w.Key("levels");
     w.Bool(false);

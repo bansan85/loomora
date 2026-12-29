@@ -40,7 +40,7 @@ typedef int32_t (*JobCallback)(void *user, uint64_t done, uint64_t total);
 // the run is the `from` of the first string, which only the result object carries.
 struct JobStep {
     std::uint32_t nail;        // identifier of the nail in its layout
-    std::uint32_t spool_index; // always 0 (one spool per computation)
+    std::uint32_t spool_index; // position of the spool in the spools of the request (0 for a vector run)
     std::uint8_t rotation;
     std::uint8_t type;
     std::uint8_t level;        // always 0 (research D10)
@@ -77,6 +77,7 @@ struct JobNail {
     double y_mm;
     double diameter_mm;
     placement::NailKind kind;
+    bool corner; // a corner nail of a motif (ADR 0043), written as "corner": true
 };
 
 // The project values the job copied at creation, for the settings and the preview.

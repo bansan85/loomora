@@ -150,17 +150,16 @@ std::uint32_t integer_in(const json::Value &v, const char *field, std::uint32_t 
     return static_cast<std::uint32_t>(d);
 }
 
-// The one spool of "spools": an array of exactly one identifier (research D15). Required unless the
-// request names a String, which gives it (spec 014). Returns whether the member is given; *out is
-// set in that case. The existence is checked by the project, not here.
-bool spool_of(const json::Fields &root, bool has_string, std::uint32_t *out) {
+// The spools of "spools": an array of one or more distinct identifiers, in weaving order (research D15). Required
+// unless the request names a String, which gives them (spec 014). Returns whether the member is given; *out holds
+// the ids in that case. The existence is checked by the project, not here.
+bool spools_of(const json::Fields &root, bool has_string, std::vector<std::uint32_t> *out) {
     const json::Value *list = root.find("spools");
     if (list == nullptr) {
         if (!has_string)
             refuse("spools", "a required member is missing");
         return false;
     }
-    const char *rule = "Select one spool: an array of exactly one spool id";
     std::size_t count = 0;
     bool is_array = true;
     try {
@@ -168,9 +167,16 @@ bool spool_of(const json::Fields &root, bool has_string, std::uint32_t *out) {
     } catch (const format::FormatError &) {
         is_array = false;
     }
-    if (!is_array || count != 1)
-        refuse("spools", rule);
-    *out = id_of(json::array_item(*list, 0, kEntry, std::string()), "spools");
+    if (!is_array)
+        refuse("spools", "must be an array of spool ids");
+    if (count == 0)
+        refuse("spools", "Select at least one spool.");
+    for (std::size_t i = 0; i < count; ++i) {
+        const std::uint32_t id = id_of(json::array_item(*list, i, kEntry, std::string()), "spools");
+        if (std::find(out->begin(), out->end(), id) != out->end())
+            refuse("spools", "spool " + json::dec(id) + " is listed twice");
+        out->push_back(id);
+    }
     return true;
 }
 
@@ -240,6 +246,8 @@ std::string motif_text(const std::string &token, const json::Value *object) {
 // after check_project, because the request holds no project. The GPU refusal is here, so that a vector request with the
 // engine gpu is refused before the GPU choice of c_api_path.cpp is reached.
 void check_vector(const json::Fields &root, Request &r) {
+    if (r.spools.size() > 1)
+        refuse("spools", "a vector run takes one spool");
     const std::string fill = token_of(root, "fill_pattern", "none", kFillPatternList);
     const bool none = fill == "none";
     const bool eulerian = fill == "eulerian_path";
@@ -353,7 +361,8 @@ void read_request(const char *text, std::size_t len, Request &r) {
     r.has_frame = image_id(root, "frame", r.has_string, &r.frame);
     r.has_layout = image_id(root, "layout", r.has_string, &r.layout);
     r.has_image = image_id(root, "image", r.has_string, &r.image);
-    r.has_spool = spool_of(root, r.has_string, &r.spool);
+    r.has_spool = spools_of(root, r.has_string, &r.spools);
+    r.spool = r.has_spool ? r.spools[0] : 0u;
 
     // start_nail: null, or absent, is the first nail of the layout.
     const json::Value *start = root.find("start_nail");
@@ -413,7 +422,7 @@ void read_request(const char *text, std::size_t len, Request &r) {
     else
         refuse("resolution", "must be standard, high_quality or low_memory");
 
-    // engine: auto, cpu or gpu. gpu_adapter: hardware or software. strategy: interleaved is refused.
+    // engine: auto, cpu or gpu. gpu_adapter: hardware or software.
     const std::string engine = word_of(root, "engine", "auto");
     if (engine == "auto")
         r.engine = kEngineAuto;
@@ -433,11 +442,19 @@ void read_request(const char *text, std::size_t len, Request &r) {
         refuse("gpu_adapter", "must be hardware or software");
 
     const std::string strategy = word_of(root, "strategy", "sequential");
-    if (strategy == "interleaved")
-        refuse("strategy", "interleaved is refused, only sequential is supported");
-    if (strategy != "sequential")
-        refuse("strategy", "must be sequential");
-    r.strategy = kSequential;
+    if (strategy == "sequential")
+        r.strategy = kSequential;
+    else if (strategy == "interleaved")
+        r.strategy = kInterleaved;
+    else
+        refuse("strategy", "must be sequential or interleaved");
+
+    // Several spools are woven on the CPU: the GPU search holds one string. auto takes the CPU, gpu is refused.
+    if (r.spools.size() > 1) {
+        if (r.engine == kEngineGpu)
+            refuse("engine", "several spools run on the CPU only");
+        r.engine = kEngineCpu;
+    }
 
     if (vector_mode)
         check_vector(root, r);

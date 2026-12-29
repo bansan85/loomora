@@ -22,8 +22,8 @@ enum Engine { kEngineAuto, kEngineCpu, kEngineGpu };
 // Adapter of the GPU engine: "hardware" is the system GPU, "software" is WARP, for the tests (spec 009).
 enum GpuAdapter { kGpuAdapterHardware, kGpuAdapterSoftware };
 
-// Weaving strategy of the request: "interleaved" is refused (field strategy).
-enum Strategy { kSequential };
+// Weaving strategy of the request, for several spools (field strategy).
+enum Strategy { kSequential, kInterleaved };
 
 // The members of the computation request that this feature reads (data-model.md, request table). A member absent
 // from the JSON takes its default; the members with a default that depends on the spool say so with a flag.
@@ -40,7 +40,8 @@ struct Request {
     bool has_image;
     std::uint32_t image;
     bool has_spool;                // false: no spools member (only possible with a String)
-    std::uint32_t spool;           // the one id of "spools"
+    std::uint32_t spool;           // the first id of "spools": the spool whose diameter and opacity the run uses
+    std::vector<std::uint32_t> spools; // the ids of "spools", distinct, in weaving order (one or more)
     bool has_start_nail;           // false when "start_nail" is null or absent: the first nail of the layout
     std::uint32_t start_nail;
     bool has_nails;                // true when "nails" is given: its nails replace the nails of the layout
