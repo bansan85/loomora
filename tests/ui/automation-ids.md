@@ -20,7 +20,7 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `string.job-text`, `string.ready-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `supports.fixed-refusal-text` (Assertive), `supports.fixed-report-text`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `string.job-text`, `string.ready-text`, `string.run-status-text`, `string.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -447,6 +447,14 @@ Every parameter of the former Compute path page, with the same members, ranges a
 |---------|----|------|-----------------|
 | TextBox | `string.result-name-box` | Edit | Name of the result |
 | Button | `string.start-button` | Button | Start, or Stop while a run is in progress: one button whose text and automation name change. Start saves the String, then starts the run. The text reads Stop from the moment the click starts the run, before the nail rules are saved. Start is disabled with the reason of the first missing item, as its help text |
+| TextBlock (live region, Polite) | `string.run-status-text` | Text | The status line of the run, for the String the job belongs to: the failure, else why the run ended (Line limit reached, String limit reached, Error threshold reached, No line improves the image, Stopped by you), then whether a stopped run is saved (The computation is not saved.). Empty while a run is in progress and when there is none |
+| StackPanel | `string.progress-panel` | Pane | Computation progress: the texts below |
+| TextBlock (live region, Polite) | `string.progress-phase` | Text | The phase of the run |
+| TextBlock | `string.progress-lines` | Text | `Lines: <n>` |
+| TextBlock | `string.progress-length` | Text | `String used: <n> mm` |
+| TextBlock | `string.progress-error` | Text | `Error: <n> %` |
+| TextBlock (live region, Polite) | `string.progress-reason` | Text | The reason the run stopped or failed, empty when there is none |
+| TextBlock (live region, Polite) | `string.progress-level` | Text | The notice "Lower resolution used: memory is limited", shown when the run uses a lower resolution than requested, empty otherwise (name: Resolution used) |
 | TextBlock | `string.anchored-count-text` | Text | Nails placed: <n> of <max>, under the stage check boxes, once the placement ends (anchored nails only) |
 
 ## Workshop (`workshop.`)
