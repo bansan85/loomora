@@ -333,7 +333,6 @@ public sealed partial class JobStage : UserControl
         _input = null;
         ClearBlurs();
         PreviewImage.Source = null;
-        TargetImage.Source = null;
         PreviewIcon.Visibility = Visibility.Collapsed;
         Render();
     }
@@ -770,11 +769,10 @@ public sealed partial class JobStage : UserControl
 
     // Shows the image processed with the current settings. The previews run on the preview copy of the image
     // (PreviewCopyOfAsync), with the blur scaled to the copy (ImageEditPipeline.WithPreviewBlur): a slider step blurs at most
-    // PreviewMaxSide px. On the String tab two images are shown: the source image, the whole image with the same
-    // settings and no crop (under the frame and outside it), and the String target (StringTargetAsync), the
-    // image that Compute nails and Compute path use, drawn in the crop frame. In the Compute path it is the job preview
-    // (ImageEditPipeline.PreviewAsync). The blurs of the target and of the source are kept (BlurCache) while the page is
-    // loaded. All run on a worker thread.
+    // PreviewMaxSide px. On the String tab the source image is shown: the whole image with the same settings and no crop
+    // (under the frame and outside it). The String target (StringTargetAsync) only sets the canvas of the stage, and it is
+    // not drawn. In the Compute path the job preview is shown (ImageEditPipeline.PreviewAsync). The blurs of the target and
+    // of the source are kept (BlurCache) while the page is loaded. All run on a worker thread.
     private async Task ShowPreviewAsync(LatestRunner run)
     {
         if (_image is not { } decoded)
@@ -796,7 +794,6 @@ public sealed partial class JobStage : UserControl
                 return;
             if (run.Superseded)
                 return;
-            byte[] png = await Images.MakeThumbnailPngAsync(processed, PreviewMaxSide);
             if (_layoutMode)
             {
                 // The source image: the whole image with the same settings, without the crop. Its blur is kept in its own
@@ -807,11 +804,11 @@ public sealed partial class JobStage : UserControl
                 if (run.Superseded)
                     return;
                 PreviewImage.Source = await ToBitmapAsync(sourcePng);
-                TargetImage.Source = await ToBitmapAsync(png);
                 PreviewIcon.Visibility = Visibility.Collapsed;
             }
             else
             {
+                byte[] png = await Images.MakeThumbnailPngAsync(processed, PreviewMaxSide);
                 if (run.Superseded)
                     return;
                 PreviewImage.Source = await ToBitmapAsync(png);
@@ -879,9 +876,7 @@ public sealed partial class JobStage : UserControl
         ImageMove.Y = _edit.PanY * view;
         Canvas.SetLeft(ImageBorder, cx - ImageBorder.Width / 2);
         Canvas.SetTop(ImageBorder, cy - ImageBorder.Height / 2);
-        // The source image moves and scales under the frame; the String target is not drawn over it (no duplicate).
-        TargetImage.Visibility = Visibility.Collapsed;
-        // On the String tab the crop shows by the dim outside it and the string image; the outline of the image shows its size.
+        // The crop frame is shown outside the String tab. On the String tab, the outline of the image shows its size.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
         // The layout shows its message only. The job mode shows its hint even without a message.
         bool hint = !_layoutMode && !_readOnly;
@@ -914,11 +909,6 @@ public sealed partial class JobStage : UserControl
         CropFrame.Height = height * view;
         Canvas.SetLeft(CropFrame, cx + left * view);
         Canvas.SetTop(CropFrame, cy + top * view);
-        // The string image fills the crop frame (LayoutMode).
-        TargetImage.Width = width * view;
-        TargetImage.Height = height * view;
-        Canvas.SetLeft(TargetImage, cx + left * view);
-        Canvas.SetTop(TargetImage, cy + top * view);
         // The outline of the image (LayoutMode): its handles scale it, and it is hidden while its size is not known.
         if (OutlineBounds() is { } outline)
         {
@@ -1499,7 +1489,7 @@ public sealed partial class JobStage : UserControl
 
     // The image scales with the handle the press grabbed: a corner keeps the opposite corner in place, an edge keeps the middle
     // of the opposite edge. The scale follows the pointer along the grabbed direction (uniform: the stored geometry has one
-    // zoom). The crop frame does not move, and the string image is rebuilt by Apply.
+    // zoom). The crop frame does not move, and the String target is rebuilt by Apply.
     private void MoveScale(Point pointer)
     {
         ImageEdit start = _dragEdit;
