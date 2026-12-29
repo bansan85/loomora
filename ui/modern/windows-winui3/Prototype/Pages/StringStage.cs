@@ -27,6 +27,9 @@ internal sealed record NoNailRefs(uint? Support, uint? Image, string? ImageType,
 internal sealed record AnchoredRunKey(AnchoredSource Source, ImageGeometry Geometry, ImageAdjustments Adjustments,
                                       StringPlacement Placement, FrameInfo Frame);
 
+// A copy of the image of a String at the stage preview size, and the blur scale of that copy (ImageEditPipeline.PreviewBlurScale).
+internal sealed record BandCopy(RgbaImage Image, double BlurScale);
+
 internal static class StringStage
 {
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
@@ -267,16 +270,35 @@ internal static class StringStage
     // True when `shown` and `wanted` are keys of the same run: both exist and hold the same inputs. A null key never is the same run.
     internal static bool SameAnchoredRun(AnchoredRunKey? shown, AnchoredRunKey? wanted) => wanted != null && wanted == shown;
 
+    // True when the solid rings of `shown` hold for `wanted`: the same image, geometry, adjustments, anchored set and support. The
+    // placement is not compared, since the rings are read again for each placement. A null key never holds.
+    internal static bool SameBandSource(AnchoredRunKey? shown, AnchoredRunKey? wanted) =>
+        wanted != null && shown != null && shown.Source == wanted.Source && shown.Geometry == wanted.Geometry
+        && shown.Adjustments == wanted.Adjustments && ReferenceEquals(shown.Frame, wanted.Frame);
+
     // The target of an anchored String at full size, with its adjustments applied: the image turned and mirrored, cut to the placement,
     // then adjusted. The job applies the same adjustments to the same target. Throws ImageException when the image cannot be read.
     internal static async Task<RgbaImage> TargetAsync(ProjectSession session, uint image, ImageGeometry geometry,
                                                       ImageAdjustments adjustments, StringPlacement placement)
     {
         DecodedImage source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, image));
-        var edit = new ImageEdit(Brightness: adjustments.Brightness, Contrast: adjustments.Contrast, Gamma: adjustments.Gamma,
-                                 Blur: adjustments.Blur, Threshold: adjustments.Threshold, Grayscale: adjustments.Grayscale,
-                                 Invert: adjustments.Invert);
-        return await ImageEditPipeline.BuildStringPreviewAsync(source.Image, edit, geometry, placement);
+        return await ImageEditPipeline.BuildStringPreviewAsync(source.Image, EditOf(adjustments), geometry, placement);
+    }
+
+    // The adjustments of an image as the edit of its target.
+    private static ImageEdit EditOf(ImageAdjustments adjustments) => new ImageEdit(
+        Brightness: adjustments.Brightness, Contrast: adjustments.Contrast, Gamma: adjustments.Gamma, Blur: adjustments.Blur,
+        Threshold: adjustments.Threshold, Grayscale: adjustments.Grayscale, Invert: adjustments.Invert);
+
+    // The gray of the target of a String built from its preview copy: the copy turned, cut to the placement and adjusted as TargetAsync
+    // does, its luminance capped to maxSide px, and cut to the proportions of the support box. The result is read at the size of the
+    // copy, so it costs little at each change of the placement. Throws ImageException when the target cannot be built.
+    internal static async Task<PlacementGray> PreviewGrayAsync(BandCopy copy, AnchoredRunKey key, int maxSide)
+    {
+        RgbaImage target = await ImageEditPipeline.BuildStringPreviewAsync(copy.Image,
+            ImageEditPipeline.WithPreviewBlur(EditOf(key.Adjustments), copy.BlurScale), key.Geometry, key.Placement);
+        (double width, double height) = PlacementGeometry.BoxOf(key.Frame);
+        return CoverGrayOf(ImagesPage.PlacementGrayOf(target, maxSide), width, height);
     }
 
     // The gray of a target cut to the proportions of its support box, centred, as the core cuts a job target (frame_window). The run
