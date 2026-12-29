@@ -48,8 +48,13 @@ internal sealed class StringRow
 
     public string ActionsName => "Edit or delete " + Name;
 
-    // One id per row (tests/ui/automation-ids.md, String): string.string<N>-actions-button, N the identifier of the String.
-    public string ActionsId => "string.string" + Stored.Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
+    // The "…" button of the row.
+    public string ActionsId => ControlId(Stored.Id, "actions-button");
+
+    // The automation id of a control of the row of a String: string.string<N>-<part>, N the identifier of the String
+    // (tests/ui/automation-ids.md, String).
+    public static string ControlId(uint stringId, string part) =>
+        "string.string" + stringId.ToString(CultureInfo.InvariantCulture) + "-" + part;
 
     public override string ToString() => Name;
 }
