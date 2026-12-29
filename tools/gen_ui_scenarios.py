@@ -2442,7 +2442,8 @@ STRING_SCENARIOS = (
             "the name is typed in string.result-name-box with set (text value) before the run. A finished run is saved under it: "
             "there is no Save step.",
             "A finished run shows Start again (run_idle_steps: the text of string.start-button is Start and the button is enabled). "
-            "The run of the fixture is short, and the 60 s timeout covers a slow machine.",
+            "The run of the fixture is short, and the 60 s timeout covers a slow machine. string.run-status-text gives the reason the "
+            "run ended as a sentence, which depends on the algorithm, so only the final period is checked (contains \".\").",
             "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on "
             "the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
             "the second and third blocks set string.lines-number to 100000 so that the run lasts longer than the poll interval "
@@ -2455,8 +2456,8 @@ STRING_SCENARIOS = (
             "which starts a new run.",
             "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the "
             "close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
-            "open point: contracts/ui.md has no id for the lines shown. The progress text and the stop reason have no id any more "
-            "(their controls are removed), so a stop is read from the text of string.start-button only, and the reason is not checked.",
+            "open point: contracts/ui.md has no id for the lines shown. A stop is read from the text of string.start-button, and its "
+            "reason and the unsaved part from string.run-status-text (Stopped by you. The computation is not saved.).",
         ],
         [PATH_FIXTURES[0]],
         open_steps(PATH_FIXTURES[0]) + [
@@ -2465,6 +2466,7 @@ STRING_SCENARIOS = (
             {"set": "string.result-name-box", "value": "Path test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_idle_steps(60000),
+            {"expect": "string.run-status-text", "contains": ".", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
@@ -2478,6 +2480,7 @@ STRING_SCENARIOS = (
             *run_running_steps(30000),
             {"invoke": "string.start-button", "timeout_ms": 1000},
             *run_idle_steps(30000),
+            {"expect": "string.run-status-text", "value": "Stopped by you. The computation is not saved.", "timeout_ms": 10000},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_idle_steps(1000),
@@ -4941,6 +4944,7 @@ PAGE_SCENARIOS = (
             {"expect_named": "window"},
             {"expect_live": "string.job-text", "setting": "polite"},
             {"expect_live": "string.ready-text", "setting": "polite"},
+            {"expect_live": "string.run-status-text", "setting": "polite"},
             {"expect_live": "string.engine-text", "setting": "polite"},
             {"go": "shell.nav-workshop"},
             {"expect_named": "window"},

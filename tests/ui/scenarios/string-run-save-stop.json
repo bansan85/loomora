@@ -5,13 +5,13 @@
     "tests/ui/fixtures/path-reference.loomora is the fixture of spec 006 T045 (python tools/gen_ui_scenarios.py --fixtures --path-fixture <loomora_path_fixture> writes it, not committed): one 2D frame with one nail layout of at least 2 nails, one image with a target of the frame's aspect ratio, exactly one spool, and the String Test on them (its support, layout and image, so Start is enabled).",
     "the String Test is opened on the String list. The job reads the saved project, and the page saves the String before the run starts (Start saves the String, contracts/ui.md, section 4), so the run needs no separate save step.",
     "the name is typed in string.result-name-box with set (text value) before the run. A finished run is saved under it: there is no Save step.",
-    "A finished run shows Start again (run_idle_steps: the text of string.start-button is Start and the button is enabled). The run of the fixture is short, and the 60 s timeout covers a slow machine.",
+    "A finished run shows Start again (run_idle_steps: the text of string.start-button is Start and the button is enabled). The run of the fixture is short, and the 60 s timeout covers a slow machine. string.run-status-text gives the reason the run ended as a sentence, which depends on the algorithm, so only the final period is checked (contains \".\").",
     "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
     "the second and third blocks set string.lines-number to 100000 so that the run lasts longer than the poll interval before Stop is pressed. Not verified by a UI run yet (no UI run was ordered).",
     "one spool is chosen, so the weaving strategy (string.weaving-group, shown with two or more spools) is absent from the Parameters sub-tab. The Compare sequential and interleaved check (string.compare-check) stays disabled with its reason.",
     "a stopped run is not saved: the Workshop lists no second result (workshop.result2-start-button is absent). Stop keeps the lines, and the prompt Discard the unsaved computation? appears on the next Start. Its Keep button keeps the stopped computation and starts no run (answer Keep before the invoke, as dependents.json does). The third block answers Discard, which starts a new run.",
     "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
-    "open point: contracts/ui.md has no id for the lines shown. The progress text and the stop reason have no id any more (their controls are removed), so a stop is read from the text of string.start-button only, and the reason is not checked."
+    "open point: contracts/ui.md has no id for the lines shown. A stop is read from the text of string.start-button, and its reason and the unsaved part from string.run-status-text (Stopped by you. The computation is not saved.)."
   ],
   "files": [
     "path-reference.loomora"
@@ -27,6 +27,7 @@
     {"invoke": "string.start-button", "timeout_ms": 10000},
     {"expect": "string.start-button", "value": "Start", "timeout_ms": 60000},
     {"expect_enabled": "string.start-button"},
+    {"expect": "string.run-status-text", "contains": ".", "timeout_ms": 10000},
     {"go": "shell.nav-workshop"},
     {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
     {"go": "shell.nav-string"},
@@ -43,6 +44,7 @@
     {"invoke": "string.start-button", "timeout_ms": 1000},
     {"expect": "string.start-button", "value": "Start", "timeout_ms": 30000},
     {"expect_enabled": "string.start-button"},
+    {"expect": "string.run-status-text", "value": "Stopped by you. The computation is not saved.", "timeout_ms": 10000},
     {"answer": "Keep"},
     {"invoke": "string.start-button", "timeout_ms": 10000},
     {"expect": "string.start-button", "value": "Start", "timeout_ms": 1000},
