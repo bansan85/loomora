@@ -23,6 +23,7 @@ internal static class StringOrderSelfTest
         CheckEndsDoNotMove(failures);
         CheckRequestSpoolsInOrder(failures);
         CheckMoveButtons(failures);
+        CheckResetPlacementTagged(failures);
     }
 
     // Choosing a spool keeps the places of the chosen ones: the new spool comes last.
@@ -122,6 +123,15 @@ internal static class StringOrderSelfTest
             "the move buttons must have the ids string.spool-up-button and string.spool-down-button");
         Expect(failures, AutomationProperties.GetAutomationId(order) == "string.spool-order-list",
             "the weaving order must have the id string.spool-order-list");
+    }
+
+    // The reset button of the Data sub-tab has its own handler (ResetPlacement_Click), so it is tagged window: the prototype notice
+    // would otherwise show "Not connected" on it.
+    private static void CheckResetPlacementTagged(List<string> failures)
+    {
+        var page = new StringPage();
+        Expect(failures, page.FindName("ResetPlacementButton") is Button { Tag: "window" },
+            "the reset position and size button must be tagged window, as it has its own handler");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

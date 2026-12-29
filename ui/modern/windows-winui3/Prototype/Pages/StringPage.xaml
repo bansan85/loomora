@@ -226,7 +226,7 @@
                                             AutomationProperties.Name="Size in percent"
                                             AutomationProperties.AutomationId="string.size-slider" />
                                     <Button x:Name="ResetPlacementButton" Content="Reset position and size" HorizontalAlignment="Left"
-                                            Click="ResetPlacement_Click"
+                                            Tag="window" Click="ResetPlacement_Click"
                                             AutomationProperties.Name="Reset position and size"
                                             AutomationProperties.AutomationId="string.reset-placement-button" />
                                     <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
