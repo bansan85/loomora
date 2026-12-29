@@ -263,6 +263,33 @@ std::int64_t max_layers_q8(double transparency) {
     return layers_of_luma(1, layer_coefficient_q32(layer_transparency_q32(transparency)));
 }
 
+void ink_absorbance_q32(const std::uint8_t rgb[3], double transparency,
+                        std::uint64_t absorbance[3]) {
+    const std::uint64_t a = layer_transparency_q32(transparency);
+    // round(2^32 / 255): the floor of tau, the transmittance of black (1/255).
+    const std::uint64_t floor_q32 = (kOneQ32 + 127) / 255;
+    for (std::size_t c = 0; c < 3; ++c) {
+        // 1 - rgb / 255 in Q32, rounded half up. The product a (1 - rgb / 255) is below 2^32: a
+        // < 1.
+        const std::uint64_t dark = (static_cast<std::uint64_t>(255 - rgb[c]) * kOneQ32 + 127) / 255;
+        std::uint64_t tau = kOneQ32 - mul_q32(a, dark);
+        if (tau < floor_q32)
+            tau = floor_q32;
+        absorbance[c] = static_cast<std::uint64_t>(-ln_q32(tau));
+    }
+}
+
+std::uint64_t target_absorbance_q32(std::uint8_t channel, bool solid) {
+    // A clean white of a solid shape is the paper itself: no absorbance, as luma_layers_q8 has no
+    // layer for it.
+    if (solid && channel >= kSolidWhite)
+        return 0;
+    const std::uint64_t v = channel < 1 ? 1u : channel;
+    // T = v / 255 in Q32, rounded half up: round(v 2^32 / 255) = (2 v 2^32 + 255) / 510.
+    const std::uint64_t t = (2 * v * kOneQ32 + 255) / 510;
+    return static_cast<std::uint64_t>(-ln_q32(t));
+}
+
 double vector_residual_percent(const std::vector<std::int64_t> &target, const std::vector<std::int64_t> &residual,
                                const std::vector<bool> &mask, double transparency) {
     // The same error as the photographic run: the sum of gap_q32 over the pixels, then percent_q32 (greedy.cpp), so the

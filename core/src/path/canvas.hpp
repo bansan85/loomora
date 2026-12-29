@@ -83,6 +83,21 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid);
 // a = 0.001 it is 5538 layers, about 1.418e6 units.
 std::int64_t max_layers_q8(double transparency);
 
+// Absorbance of one layer of an ink in each channel, Q32: d_c = -ln(tau_c), tau_c = 1 - a (1 -
+// rgb_c / 255), the transmittance of a layer over white. tau_c is clamped to [1/255, 1], the floor
+// of the luma model. a is clamped by layer_transparency. A white channel gives 0, and a black ink
+// gives -ln(1 - a) in every channel (the luma coefficient).
+/// @pre absorbance has room for three values.
+/// @return absorbance[c] for c = 0 to 2, non-negative.
+void ink_absorbance_q32(const std::uint8_t rgb[3], double transparency,
+                        std::uint64_t absorbance[3]);
+
+// Target absorbance of one channel of a pixel, Q32: -ln(T), T = channel / 255 with the channel read
+// as 1 when it is 0 (T >= 1/255, as luma_layers_q8). A solid shape (`solid`) has T = 1, that is 0,
+// from 250 up.
+/// @return a value in [0, ln 255] in Q32.
+std::uint64_t target_absorbance_q32(std::uint8_t channel, bool solid);
+
 // The residual error of a vector run (FR-011, ADR 0039 point 4): the transmittance error in percent, 100 times the mean
 // over the pixels of the shape (mask true) of |T_target - T_reached|, between 0 and 100. target holds the layer count of
 // each pixel (Q8, as luma_layers_q8) and residual what is left of it after the strings placed. It uses the error
