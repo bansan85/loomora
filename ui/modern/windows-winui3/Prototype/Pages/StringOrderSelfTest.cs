@@ -25,6 +25,7 @@ internal static class StringOrderSelfTest
         CheckMoveButtons(failures);
         CheckResetPlacementTagged(failures);
         CheckMoveDisabledWhileEditingDisabled(failures);
+        CheckDiameterFollowsOrder(failures);
     }
 
     // Choosing a spool keeps the places of the chosen ones: the new spool comes last.
@@ -146,6 +147,17 @@ internal static class StringOrderSelfTest
             "a spool with a neighbour must move while the editing controls are enabled");
         Expect(failures, !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Up) && !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Down),
             "no spool must move when no row is selected");
+    }
+
+    // The diameters are listed in the order of the String. A spool the project does not hold is left out.
+    private static void CheckDiameterFollowsOrder(List<string> failures)
+    {
+        (uint Id, double Diameter)[] spools = { (1u, 0.1), (2u, 0.2), (3u, 0.3) };
+        var ordered = SpoolOrder.InOrder(new uint[] { 3, 9, 1 }, spools, spool => spool.Id);
+        Expect(failures, ordered.Select(spool => spool.Id).SequenceEqual(new uint[] { 3, 1 }),
+            "the spools must be listed in the order of the String, and a spool the project does not hold must be left out");
+        Expect(failures, ordered.Select(spool => spool.Diameter).SequenceEqual(new double[] { 0.3, 0.1 }),
+            "the diameters must follow the order of the String");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

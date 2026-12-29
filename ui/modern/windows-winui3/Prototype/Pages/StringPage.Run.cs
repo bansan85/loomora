@@ -502,7 +502,7 @@ public sealed partial class StringPage
         if (StringDiameterText == null || SpoolPicker == null)
             return;
         var lines = new List<string>();
-        foreach (SpoolItem spool in SpoolPicker.SelectedItems.OfType<SpoolItem>())
+        foreach (SpoolItem spool in SpoolOrder.InOrder(_spools, PickerSpools(), item => item.Id))
             lines.Add(spool.Name + ": " + spool.Record.DiameterMm.ToString("0.0##", CultureInfo.InvariantCulture) + " mm");
         StringDiameterText.Text = lines.Count == 0
             ? "Choose a spool: the string diameter comes from it."

@@ -302,7 +302,7 @@ public sealed partial class StringPage
     // Shows the chosen spools in weaving order, each with its place (1 is woven first). The list is shown when a spool is chosen.
     private void ShowSpoolOrder()
     {
-        var all = SpoolPicker.ItemsSource as IEnumerable<SpoolItem> ?? Array.Empty<SpoolItem>();
+        IEnumerable<SpoolItem> all = PickerSpools();
         var rows = new List<WeavingRow>();
         for (int index = 0; index < _spools.Count; index++)
             if (all.FirstOrDefault(spool => spool.Id == _spools[index]) is SpoolItem spool)
@@ -318,6 +318,9 @@ public sealed partial class StringPage
     }
 
     private WeavingRow? SelectedOrderRow() => SpoolOrderList.SelectedItem as WeavingRow;
+
+    // The spools the picker lists, in the order of the project.
+    private IEnumerable<SpoolItem> PickerSpools() => SpoolPicker.ItemsSource as IEnumerable<SpoolItem> ?? Array.Empty<SpoolItem>();
 
     // The move buttons act on the row selected in the order list. Each is enabled when that spool has a neighbour in its direction,
     // and only while the editing controls are enabled.
@@ -528,6 +531,13 @@ internal static class SpoolOrder
         int to = step == SpoolStep.Up ? from - 1 : from + 1;
         (result[from], result[to]) = (result[to], result[from]);
         return result;
+    }
+
+    // The items in the order of the ids: each id gives its first item, and an id that no item has is left out.
+    internal static IReadOnlyList<T> InOrder<T>(IReadOnlyList<uint> order, IEnumerable<T> items, Func<T, uint> idOf)
+    {
+        List<T> list = items.ToList();
+        return order.SelectMany(id => list.Where(item => idOf(item) == id).Take(1)).ToList();
     }
 }
 
