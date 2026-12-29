@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -17,6 +18,10 @@ public sealed partial class StringPage
 {
     // The longest side of the stage preview copy, in px: the size of research R5 that the preview benchmark measures (spec 012, Q15).
     private const int StagePreviewMaxSide = 512;
+
+    // The view boxes under the stage (ShowNailsBox, ShowPictureBox): the nails and the image are shown. Not stored.
+    private bool _showNails = true;
+    private bool _showImage = true;
 
     // Sets the stage: the layout mode, its automation id and the image preview size. The stage's changes feed the placement.
     private void ConfigureStage()
@@ -43,10 +48,10 @@ public sealed partial class StringPage
         LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
         Stage.SetSupportColour(frame?.Background);
         RefreshAnchoredNails();
-        await StringStage.ShowSupportAsync(Stage, Session, frame, layout, () => ticket == _stageTicket);
+        await StringStage.ShowSupportAsync(Stage, Session, frame, layout, _showNails, () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
-        _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement,
+        _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement, _showImage,
                                                    () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
@@ -55,6 +60,23 @@ public sealed partial class StringPage
         ShowNoNailZone();
         await RefreshPreviewAsync();
     }
+
+    // A view box under the stage: the stage is drawn again with it. Show nails hides the nails, Show image hides the image. The fixed
+    // nails and the anchored nails do not depend on the image, so Show image leaves them drawn.
+    private void ShowNailsBox_Click(object sender, RoutedEventArgs e)
+    {
+        _showNails = ShowNailsBox.IsChecked == true;
+        _ = ShowStageAsync();
+    }
+
+    private void ShowPictureBox_Click(object sender, RoutedEventArgs e)
+    {
+        _showImage = ShowPictureBox.IsChecked == true;
+        _ = ShowStageAsync();
+    }
+
+    // The nails to draw: all of them when Show nails is checked, none otherwise. The nails of a run are kept whole, so they come back.
+    private IReadOnlyList<LayoutNailMm> NailsShown(IReadOnlyList<LayoutNailMm> nails) => _showNails ? nails : Array.Empty<LayoutNailMm>();
 
     // ---- the anchored nails ----
 
@@ -134,7 +156,7 @@ public sealed partial class StringPage
     private void DrawKeptAnchoredNails(FrameInfo? frame)
     {
         if (frame != null && _anchoredShown is { } shown && StringStage.SameAnchoredRun(shown.Key, CurrentAnchoredKey()))
-            StringStage.DrawAnchoredNails(Stage, frame, shown.Nails);
+            StringStage.DrawAnchoredNails(Stage, frame, NailsShown(shown.Nails));
     }
 
     // Places the anchored nails of the String and draws them, or shows the reason they are not placed. A String that shows no anchored
@@ -197,7 +219,7 @@ public sealed partial class StringPage
             using NailSet nails = outcome.Nails!;
             List<LayoutNailMm> layout = StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails));
             _anchoredShown = (key, layout);
-            StringStage.DrawAnchoredNails(Stage, frame, layout);
+            StringStage.DrawAnchoredNails(Stage, frame, NailsShown(layout));
             ShowAnchoredRefusal(null);
         }
         catch (ImageException ex)

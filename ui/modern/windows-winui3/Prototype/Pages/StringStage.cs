@@ -34,14 +34,15 @@ internal static class StringStage
 {
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
-    // Shows the support and the nails of a fixed nail set on the stage. A null frame shows no outline, a null layout no nails.
-    // current tells whether this call is still the latest one: an answer that is no longer current is dropped.
+    // Shows the support and the nails of a fixed nail set on the stage. A null frame shows no outline, a null layout no nails, and
+    // showNails false draws the support without its nails. current tells whether this call is still the latest one: an answer that
+    // is no longer current is dropped.
     internal static async Task ShowSupportAsync(JobStage stage, ProjectSession session, FrameInfo? frame, LayoutInfo? layout,
-                                                Func<bool> current)
+                                                bool showNails, Func<bool> current)
     {
         stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>(), frame?.Id);
         stage.SetLayoutNailingArea(null);
-        if (frame == null || layout == null)
+        if (frame == null || layout == null || !showNails)
             return;
         List<LayoutNailMm>? nails = await ReadNailsAsync(session, layout.Id);
         if (!current())
@@ -54,9 +55,10 @@ internal static class StringStage
     // Shows the image of a String on the stage with its rotation and mirrors, its adjustments and its placement. A null image
     // clears the stage's image. Returns the canvas the placement is stored against, or null when it is not known. The canvas is
     // read before the image starts, so the stage never shows the whole image at zoom 100 % while the placement is on its way.
+    // visible false clears the image from the stage and keeps the canvas, so the placement and the no-nail zone keep their size.
     internal static async Task<(int Width, int Height)?> ShowImageAsync(JobStage stage, ProjectSession session, uint? image,
                                                                         ImageGeometry geometry, ImageAdjustments adjustments,
-                                                                        StringPlacement placement, Func<bool> current)
+                                                                        StringPlacement placement, bool visible, Func<bool> current)
     {
         if (image == null)
         {
@@ -66,8 +68,17 @@ internal static class StringStage
         (int Width, int Height)? canvas = await CanvasOrNullAsync(session, image.Value, geometry.RotationDeg);
         if (!current())
             return null;
-        stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Value));
-        stage.Adjustments = ToStageAdjustments(adjustments);
+        if (visible)
+        {
+            stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Value));
+            stage.Adjustments = ToStageAdjustments(adjustments);
+        }
+        else
+        {
+            // shortcut: a hidden image is cleared, so showing it again decodes it again. Upgrade when JobStage can hide its image
+            // and keep it loaded.
+            stage.ClearImage();
+        }
         if (canvas != null)
             stage.Geometry = ToStage(geometry, placement, canvas.Value, stage.ImageBoxSize);
         return canvas;

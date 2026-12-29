@@ -127,12 +127,25 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <local:JobStage x:Name="Stage" />
-                    <!-- Under the stage, on every sub-tab. It shows or hides the path strings only, and is not stored. -->
-                    <CheckBox x:Name="ShowStringsBox" Grid.Row="1" Content="Show strings" IsChecked="True" IsEnabled="False"
-                              Margin="0,8,0,0" Click="ShowStringsBox_Click"
-                              AutomationProperties.Name="Show strings"
-                              AutomationProperties.HelpText="Shows or hides the strings over the image, to check them against the original image."
-                              AutomationProperties.AutomationId="string.show-strings-check" />
+                    <!-- Under the stage, on every sub-tab. The view boxes show or hide the path strings, the nails and the image only, and
+                         are not stored. -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24" Margin="0,8,0,0">
+                        <CheckBox x:Name="ShowStringsBox" Content="Show strings" IsChecked="True" IsEnabled="False"
+                                  Click="ShowStringsBox_Click"
+                                  AutomationProperties.Name="Show strings"
+                                  AutomationProperties.HelpText="Shows or hides the strings over the image, to check them against the original image."
+                                  AutomationProperties.AutomationId="string.show-strings-check" />
+                        <CheckBox x:Name="ShowNailsBox" Content="Show nails" IsChecked="True"
+                                  Click="ShowNailsBox_Click"
+                                  AutomationProperties.Name="Show nails"
+                                  AutomationProperties.HelpText="Shows or hides the nails of the String. Nothing is stored."
+                                  AutomationProperties.AutomationId="string.show-nails-check" />
+                        <CheckBox x:Name="ShowPictureBox" Content="Show image" IsChecked="True"
+                                  Click="ShowPictureBox_Click"
+                                  AutomationProperties.Name="Show image"
+                                  AutomationProperties.HelpText="Shows or hides the image under the strings, to see the strings better. Nothing is stored."
+                                  AutomationProperties.AutomationId="string.show-image-check" />
+                    </StackPanel>
                 </Grid>
 
                 <!-- The sub-tabs, above the rail of the chosen sub-tab. -->
