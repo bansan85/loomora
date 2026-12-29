@@ -48,6 +48,7 @@ internal static class ImagesPageSelfTest
         CheckImageJsonWidth(failures);
         CheckAnchoredPreview(failures);
         CheckAnchoredNailsOneFrame(failures);
+        CheckNailsOnOwnFrameChanges(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
         CheckStageImageOnList(failures);
@@ -271,6 +272,36 @@ internal static class ImagesPageSelfTest
                "a refused state on the same frame must keep the nails of that frame, under its reason");
         Expect(failures, ImagesPage.NailsOnFrame(null, (100, 50)).Count == 0,
                "with no state shown, no nail must show");
+    }
+
+    // Through quick successive width changes and a rotation, the nails shown on the stage are drawn only on the frame they were placed
+    // for. A frame set by a change without a run has no nails of an earlier frame.
+    private static void CheckNailsOnOwnFrameChanges(List<string> failures)
+    {
+        var nail = new Native.LoomoraNail { X = 10, Y = 5, Diameter = 1 };
+        var tenCm = new AnchoredPreviewShown(new[] { nail }, ImagesPage.StageFrameOf(10, (400, 200)), "1 of 1 nails created.", Refused: false);
+        Expect(failures, ImagesPage.StageFrameOf(20, (400, 200)) == (200, 100),
+               "a 20 cm image of 400 by 200 px must frame a box of 200 by 100 mm");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(20, (400, 200))).Count == 0,
+               "after a change to 20 cm, the nails placed for 10 cm must not show on the 20 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(25, (400, 200))).Count == 0,
+               "after a second change to 25 cm before the run ends, the nails placed for 10 cm must not show on the 25 cm frame");
+        var twentyFiveCm = new AnchoredPreviewShown(new[] { nail }, ImagesPage.StageFrameOf(25, (400, 200)), "1 of 1 nails created.",
+                                                    Refused: false);
+        Expect(failures, ImagesPage.NailsOnFrame(twentyFiveCm, ImagesPage.StageFrameOf(25, (400, 200))).Count == 1,
+               "the nails placed for 25 cm must show on the 25 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(twentyFiveCm, ImagesPage.StageFrameOf(20, (400, 200))).Count == 0,
+               "the nails placed for 25 cm must not show on the 20 cm frame");
+
+        Expect(failures, ImagesPage.StageFrameOf(10, (200, 400)) == (100, 200),
+               "a 10 cm image turned a quarter turn, 200 by 400 px, must frame a box of 100 by 200 mm");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(10, (200, 400))).Count == 0,
+               "after a rotation, the nails placed for the unturned frame must not show on the turned frame");
+
+        Expect(failures, ImagesPage.StageFrameOf(10, null) == (0, 0),
+               "with no image on the stage, the frame must be none");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(10, null)).Count == 0,
+               "with no frame, no nail must show");
     }
 
     // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour

@@ -43,7 +43,7 @@ public sealed partial class ImagesPage
     // Read and written on the UI thread only.
     private uint? _stageImageId;
 
-    // The pixel size of the image as customised, which frames it on the stage (ShowStageFrame). Null while the stage is empty.
+    // The pixel size of the image as customised, which frames it on the stage (StageFrameMm). Null while the stage is empty.
     private (int Width, int Height)? _stagePixels;
 
     // The controls of the Customisation tab. The threshold slider follows its check, so it is set apart.
@@ -213,17 +213,7 @@ public sealed partial class ImagesPage
         _stageImageId = id;
         _stagePixels = pixels;
         PreviewStage.SetPicture(source);
-        ShowStageFrame();
-    }
-
-    // Frames the image on the stage at the width in cm, with the height that follows the pixel ratio of the image as customised. With no
-    // image, the stage has no frame.
-    private void ShowStageFrame()
-    {
-        (double widthMm, double heightMm) = _stagePixels is { } pixels
-            ? PreviewFrameMm(WidthCmBox.Value, pixels.Width, pixels.Height)
-            : (0.0, 0.0);
-        PreviewStage.SetFrame(widthMm, heightMm);
+        DrawAnchoredPreview();
     }
 
     private async Task UpdatePreviewAsync()

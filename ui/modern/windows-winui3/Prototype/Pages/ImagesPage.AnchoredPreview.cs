@@ -81,6 +81,11 @@ public sealed partial class ImagesPage
         return (widthMm, widthMm * heightPx / widthPx);
     }
 
+    // The frame of the image on the stage in mm: its box at the width in cm, from the pixel size of the image as customised. Zero
+    // while the stage holds no image.
+    internal static (double WidthMm, double HeightMm) StageFrameOf(double widthCm, (int Width, int Height)? pixels) =>
+        pixels is { } size ? PreviewFrameMm(widthCm, size.Width, size.Height) : (0.0, 0.0);
+
     // ---- the run ----
 
     // Asks for the preview again. The run in progress is cancelled. The newest settings are read when the next run starts.
@@ -194,10 +199,8 @@ public sealed partial class ImagesPage
 
     // ---- the stage ----
 
-    // The frame of the image on the stage in mm: its box at the width in cm, from the pixel size of the image as customised. Zero
-    // while the stage holds no image.
-    private (double WidthMm, double HeightMm) StageFrameMm() =>
-        _stagePixels is { } pixels ? PreviewFrameMm(WidthCmBox.Value, pixels.Width, pixels.Height) : (0.0, 0.0);
+    // The frame of the image on the stage now: the width in the box and the image on the stage (StageFrameOf).
+    private (double WidthMm, double HeightMm) StageFrameMm() => StageFrameOf(WidthCmBox.Value, _stagePixels);
 
     // The nails of the state shown when they were placed for `frameMm`, else none. A frame of another size shows no nail of an
     // earlier run.
