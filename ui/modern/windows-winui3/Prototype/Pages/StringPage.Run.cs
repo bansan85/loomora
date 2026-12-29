@@ -216,12 +216,13 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The status line of the run, read from the job after each change of it.
+    // The status line of the run, read from the job after each change of it. The job is shown for the String it was started for.
     private void UpdateRunStatus()
     {
         if (RunStatusText == null)
             return;
-        RunStatusText.Text = RunStatusOf(PathComputationSession.Shared);
+        PathComputationSession job = PathComputationSession.Shared;
+        RunStatusText.Text = job.JobString == _stringId ? RunStatusOf(job) : string.Empty;
     }
 
     // The status of the run: the failure, else the reason it ended and whether it is saved. A run in progress has none.

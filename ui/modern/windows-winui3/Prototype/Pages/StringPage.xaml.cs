@@ -434,6 +434,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ShowNailProblem();
         ShowWeaving();
         UpdateJob();
+        UpdateRunStatus();
         SaveFinishedRun();
     }
 
