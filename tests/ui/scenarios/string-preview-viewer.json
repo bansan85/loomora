@@ -4,7 +4,7 @@
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora is the fixture of the String run scenario: its canvas is 2500 by 2500 px (500 mm / 0.2 mm), and the centre of the stage is the centre of the image at the base view.",
     "the viewer is string.path-viewer, an overlay of the shell window, hidden before the first tap and after the close button. Its size and position are not checked: the runner has no step that reads a bounding rectangle yet.",
-    "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The tap is the tap verb on string.path-stage: the centre of the stage is on the image, the corner (fractions 0.03 and 0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
+    "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The tap is the tap verb on string.stage: the centre of the stage is on the image, the corner (fractions 0.03 and 0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
     "the lower and higher levels (2 px: 5000 by 5000 px, 0.5 px: 1250 by 1250 px) are not covered: each needs its own run."
   ],
   "files": [
@@ -23,12 +23,12 @@
     {"expect_enabled": "string.save-result-button", "timeout_ms": 60000},
     {"expect_disabled": "string.stop-button"},
     {"expect_absent": "string.path-viewer"},
-    {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+    {"tap": "string.stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
     {"expect_absent": "string.path-viewer"},
-    {"tap": "string.path-stage", "timeout_ms": 10000},
+    {"tap": "string.stage", "timeout_ms": 10000},
     {"expect": "string.path-viewer", "timeout_ms": 10000},
     {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
-    {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+    {"tap": "string.stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
     {"expect": "string.path-viewer", "timeout_ms": 10000},
     {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
     {"expect_absent": "string.path-viewer"}

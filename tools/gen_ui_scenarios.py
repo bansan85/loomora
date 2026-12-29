@@ -2602,7 +2602,7 @@ STRING_SCENARIOS = (
             "the viewer is string.path-viewer, an overlay of the shell window, hidden before the first tap and after the close "
             "button. Its size and position are not checked: the runner has no step that reads a bounding rectangle yet.",
             "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The "
-            "tap is the tap verb on string.path-stage: the centre of the stage is on the image, the corner (fractions 0.03 and "
+            "tap is the tap verb on string.stage: the centre of the stage is on the image, the corner (fractions 0.03 and "
             "0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
             "the lower and higher levels (2 px: 5000 by 5000 px, 0.5 px: 1250 by 1250 px) are not covered: each needs its own run.",
         ],
@@ -2613,12 +2613,12 @@ STRING_SCENARIOS = (
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_finished_steps(60000),
             {"expect_absent": "string.path-viewer"},
-            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"tap": "string.stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
-            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"tap": "string.stage", "timeout_ms": 10000},
             {"expect": "string.path-viewer", "timeout_ms": 10000},
             {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
-            {"tap": "string.path-stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
+            {"tap": "string.stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
             {"expect": "string.path-viewer", "timeout_ms": 10000},
             {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
@@ -2627,16 +2627,16 @@ STRING_SCENARIOS = (
     (
         "string-preview-result-view",
         "String tab preview, result view (spec 006): the normal view shows the support fill as the background with the strings "
-        "drawn over it and no image. A click on the drawing opens the path viewer, and its close button returns to the normal view "
-        "with the same strings.",
+        "drawn over it, and the image of the stage stays visible. A click on the drawing opens the path viewer, and its close "
+        "button returns to the normal view with the same strings.",
         [
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
             "run holds 500 lines, and the canvas is 2500 by 2500 px.",
             "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour "
             "is not checked: the page gives the support background in a later change.",
-            "the image is imgedit.preview-image, inside the Image border, collapsed in the normal view: expect_absent expects "
-            "the runner not to find it there.",
-            "the strings are string.path-strings, a child of string.path-stage, read through their name (lines shown N), as in "
+            "the image is imgedit.preview-image, inside the Image border, and it stays visible in the normal view: expect checks "
+            "that the runner finds it there.",
+            "the strings are string.path-strings, a child of string.stage, read through their name (lines shown N), as in "
             "string-preview-layer.json.",
         ],
         [PATH_FIXTURES[0]],
@@ -2652,15 +2652,15 @@ STRING_SCENARIOS = (
             {"set": "string.layer-slider", "value": 500},
             {"expect": "string.support-fill", "contains": "Support fill", "timeout_ms": 10000},
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
-            {"expect_absent": "imgedit.preview-image"},
+            {"expect": "imgedit.preview-image", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
-            {"tap": "string.path-stage", "timeout_ms": 10000},
+            {"tap": "string.stage", "timeout_ms": 10000},
             {"expect": "string.path-viewer", "timeout_ms": 10000},
             {"expect": "string.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
             {"invoke": "string.path-viewer-close-button", "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
-            {"expect_absent": "imgedit.preview-image"},
+            {"expect": "imgedit.preview-image", "timeout_ms": 10000},
         ],
     ),
     (
@@ -2674,7 +2674,7 @@ STRING_SCENARIOS = (
             "length of 300 m, after 893 lines, and the slider's maximum is the number of lines of the path.",
             "the number of strings is read from the name of string.path-strings (lines shown N), a child of the stage. "
             "Each value is set with the set verb, so the scenario covers the wiring of the slider and not its "
-            "range, which string.layer-text does not show here.",
+            "range.",
             "the run is short and finishes (progress phase Finished). The 60 s timeout covers a slow machine.",
         ],
         [PATH_FIXTURES[0]],
