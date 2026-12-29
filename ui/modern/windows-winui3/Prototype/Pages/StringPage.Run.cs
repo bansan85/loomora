@@ -216,40 +216,56 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The status line of the run, read from the job after each change of it. The job is shown for the String it was started for.
+    // The progress of the run and its note, read from the job after each change of it. They show the job of the String the editor
+    // holds, and nothing when there is none.
     private void UpdateRunStatus()
     {
-        if (RunStatusText == null)
+        if (RunStatusText == null || ProgressPhaseText == null || LinesBox == null)
             return;
         PathComputationSession job = PathComputationSession.Shared;
-        RunStatusText.Text = job.JobString == _stringId ? RunStatusOf(job) : string.Empty;
+        if (!job.HasJob || job.JobString != _stringId)
+        {
+            ProgressPhaseText.Text = string.Empty;
+            ProgressLinesText.Text = string.Empty;
+            ProgressLengthText.Text = string.Empty;
+            ProgressErrorText.Text = string.Empty;
+            ProgressReasonText.Text = string.Empty;
+            ProgressLevelText.Text = string.Empty;
+            RunStatusText.Text = string.Empty;
+            return;
+        }
+
+        string lines = job.Lines.ToString("N0", CultureInfo.InvariantCulture);
+        ProgressPhaseText.Text = job.Phase switch
+        {
+            PathComputationSession.PhasePrepare => "Preparing: checking the nails",
+            PathComputationSession.PhaseRun => "Drawing: " + lines + " lines",
+            PathComputationSession.PhaseFinished => "Finished",
+            _ => "Stopped",
+        };
+        ProgressLinesText.Text = "Lines: " + lines;
+        ProgressLengthText.Text = "String used: " + Math.Round(job.LengthMm).ToString("N0", CultureInfo.InvariantCulture) + " mm";
+        ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
+        ProgressReasonText.Text = job.Error ?? StopText(job);
+        ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
+            ? "Lower resolution used: memory is limited"
+            : string.Empty;
+        RunStatusText.Text = job.IsDone ? UnsavedText(job.Phase, SaveRefusal(job)) : string.Empty;
     }
 
-    // The status of the run: the failure, else the reason it ended and whether it is saved. A run in progress has none.
-    private string RunStatusOf(PathComputationSession job)
-    {
-        if (job.Error != null)
-            return job.Error;
-        if (!job.IsDone)
-            return string.Empty;
-        return JoinedStatus(StopText(job), job.Phase == PathComputationSession.PhaseStopped ? StoppedNotSaved : SaveRefusal(job));
-    }
+    // The unsaved part of the status of a finished job: a stopped run is not saved, and a finished run that is not saved gives the
+    // reason of the refusal. Empty when the run is saved.
+    internal static string UnsavedText(uint phase, string? refusal) =>
+        phase == PathComputationSession.PhaseStopped ? StoppedNotSaved : refusal is null ? string.Empty : Sentence(refusal);
 
-    // The unsaved part of the status of a stopped run.
     private const string StoppedNotSaved = "The computation is not saved.";
 
-    // The status of a run: its reason and its unsaved part, each as a sentence, joined. Empty when both are empty.
-    internal static string JoinedStatus(string reason, string? unsaved)
-    {
-        var sentences = new List<string>();
-        if (reason.Length > 0)
-            sentences.Add(Sentence(reason));
-        if (!string.IsNullOrEmpty(unsaved))
-            sentences.Add(Sentence(unsaved));
-        return string.Join(" ", sentences);
-    }
-
     private static string Sentence(string text) => text.EndsWith('.') ? text : text + ".";
+
+    // The lower resolution of the run uses a level above the one chosen: the memory limit lowers it. The chosen index is clamped to
+    // the resolutions, as the resolution box is read.
+    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
+        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
 
     // The reason the run stopped (ui-compute-path.md); empty while it runs.
     private string StopText(PathComputationSession job)
