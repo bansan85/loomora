@@ -35,6 +35,7 @@ internal static class StringPageSelfTest
         CheckAutoSaveDecision(failures);
         CheckRunStatus(failures);
         CheckRunPanelLayout(failures);
+        CheckOwnHandlerButtonsNoNotice(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
         CheckNoNailsKeepsOtherSet(failures);
@@ -603,6 +604,16 @@ internal static class StringPageSelfTest
             "a finished run that is saved must give its reason alone");
         Expect(failures, StringPage.JoinedStatus(string.Empty, null) == string.Empty,
             "a run with no reason and no refusal must give no status");
+    }
+
+    // Add String and the run button have their own handlers, so they are tagged window: the prototype's notice (Notice.WireAll) leaves
+    // the tagged buttons alone and does not show "Not connected in this prototype" on them.
+    private static void CheckOwnHandlerButtonsNoNotice(List<string> failures)
+    {
+        var page = new StringPage();
+        foreach (string name in new[] { "AddButton", "StartButton" })
+            Expect(failures, page.FindName(name) is Microsoft.UI.Xaml.Controls.Button { Tag: "window" },
+                name + " must be tagged window, so the prototype notice is not shown on it");
     }
 
     // The run has no progress bar and no residual gauge: its status line is the one text of the run. The layer slider sits directly

@@ -94,7 +94,7 @@
                         </StackPanel>
                     </Grid>
                     <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
-                            HorizontalAlignment="Left" Click="Add_Click"
+                            HorizontalAlignment="Left" Click="Add_Click" Tag="window"
                             AutomationProperties.Name="Add String"
                             ToolTipService.ToolTip="Add String"
                             AutomationProperties.AutomationId="string.add-button" />
@@ -457,7 +457,7 @@
                             </StackPanel>
                     <!-- One button: Start when idle, Stop while the run starts or runs. A completed run is saved on its own. -->
                     <Button x:Name="StartButton" Content="Start" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
-                            Click="StartButton_Click"
+                            Click="StartButton_Click" Tag="window"
                             AutomationProperties.Name="Start"
                             AutomationProperties.AutomationId="string.start-button" />
 
