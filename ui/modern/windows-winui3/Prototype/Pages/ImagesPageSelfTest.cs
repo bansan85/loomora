@@ -3,7 +3,7 @@
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
 // fit of the box on the stage), the nail colour, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
-// shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
+// shown, the hint under the Width (cm) field, the row of the Width (cm) label, its field and the height, the nails shown only on their own frame, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
 // the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the order of the anchored groups
@@ -60,6 +60,7 @@ internal static class ImagesPageSelfTest
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
+        CheckWidthRow(failures);
         CheckSetBoxEnabled(failures);
         CheckSetLabel(failures);
         CheckStepMinimums(failures);
@@ -734,6 +735,34 @@ internal static class ImagesPageSelfTest
         int widthIndex = widthChild == null ? -1 : children.IndexOf(widthChild);
         Expect(failures, stageIndex >= 0 && widthIndex > stageIndex,
                "the width block must sit under the stage, after it in the left column");
+    }
+
+    // The label Width (cm), its field and the height share one row. The label is a text beside the field, so the field has no header
+    // above it. The field and the height keep their automation names and ids.
+    private static void CheckWidthRow(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("WidthRow") is not Microsoft.UI.Xaml.Controls.StackPanel row
+            || page.FindName("WidthLabelText") is not Microsoft.UI.Xaml.Controls.TextBlock label
+            || page.FindName("WidthCmBox") is not Microsoft.UI.Xaml.Controls.NumberBox widthBox
+            || page.FindName("HeightCmText") is not Microsoft.UI.Xaml.Controls.TextBlock height)
+        {
+            failures.Add("images page, the width row, its Width (cm) label, its field and the height text must exist on the page");
+            return;
+        }
+        Expect(failures, row.Orientation == Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+               "the Width (cm) label, its field and the height must sit on one row");
+        List<Microsoft.UI.Xaml.UIElement> children = row.Children.ToList();
+        Expect(failures, label.Text == "Width (cm)" && children.IndexOf(label) == 0
+                         && children.IndexOf(widthBox) == 1 && children.IndexOf(height) == 2,
+               "the row must hold the Width (cm) label, then its field, then the height, in this order");
+        Expect(failures, widthBox.Header == null,
+               "the Width (cm) field must have no header above it, since its label sits on its row");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(widthBox) == "Width of the image in centimetres"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(widthBox) == "images.anchored-width-number"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(height) == "Height of the image in centimetres"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(height) == "images.anchored-height-text",
+               "the Width (cm) field and the height text must keep their automation names and ids");
     }
 
     // The anchored set dropdown is enabled only with a set in the image and no reason to keep the editor off.
