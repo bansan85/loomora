@@ -1,12 +1,14 @@
 // The checks of the weaving order of the spools of a String: the order the picker keeps when a spool is chosen or unchosen, the
-// moves of the order (a spool swaps with its neighbour only, and the ends do not move), and the request, which carries the
-// spools in that order. The checks need no window. Called by Settings.SelfTest. Each failing check is added to the list as a
-// sentence.
+// moves of the order (a spool swaps with its neighbour only, and the ends do not move), the request, which carries the spools in
+// that order, and the move buttons of the Data sub-tab. The order checks need no window, the button checks build a page without
+// one. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -20,6 +22,7 @@ internal static class StringOrderSelfTest
         CheckMoveSwapsNeighbour(failures);
         CheckEndsDoNotMove(failures);
         CheckRequestSpoolsInOrder(failures);
+        CheckMoveButtons(failures);
     }
 
     // Choosing a spool keeps the places of the chosen ones: the new spool comes last.
@@ -70,7 +73,7 @@ internal static class StringOrderSelfTest
         Expect(failures, !SpoolOrder.CanMove(order, 2, SpoolStep.Down),
             "the last spool must not be movable down");
         Expect(failures, SpoolOrder.CanMove(order, 3, SpoolStep.Down) && SpoolOrder.CanMove(order, 2, SpoolStep.Up),
-            "a middle or last spool must be movable up, and a first or middle spool down");
+            "a first or middle spool must be movable down, and a middle or last spool up");
         Expect(failures, !SpoolOrder.CanMove(order, 9, SpoolStep.Up) && !SpoolOrder.CanMove(order, 9, SpoolStep.Down),
             "a spool that is not in the order must not be movable");
         Expect(failures, SpoolOrder.Moved(order, 3, SpoolStep.Up).SequenceEqual(order),
@@ -87,6 +90,38 @@ internal static class StringOrderSelfTest
         uint[] spools = request?["spools"]?.AsArray().Select(node => node!.GetValue<uint>()).ToArray() ?? Array.Empty<uint>();
         Expect(failures, spools.SequenceEqual(new uint[] { 3, 1, 2 }),
             "the request must carry every spool of the String in the order of the String");
+    }
+
+    // The order list sits under the spool picker, and the move buttons sit under the order list. Each button is named, described and
+    // has its id. Each is tagged window, as it has its own handler, and both start disabled with no row selected.
+    private static void CheckMoveButtons(List<string> failures)
+    {
+        var page = new StringPage();
+        if (page.FindName("DataPanel") is not StackPanel rail
+            || page.FindName("SpoolPicker") is not ListView picker
+            || page.FindName("SpoolOrderPanel") is not StackPanel orderPanel
+            || page.FindName("SpoolOrderList") is not ListView order
+            || page.FindName("SpoolUpButton") is not Button up
+            || page.FindName("SpoolDownButton") is not Button down)
+        {
+            failures.Add("string order, the spool picker, the order list and the move buttons must exist on the page");
+            return;
+        }
+        Expect(failures, rail.Children.IndexOf(orderPanel) > rail.Children.IndexOf(picker),
+            "the weaving order must sit under the spool picker");
+        Expect(failures, !up.IsEnabled && !down.IsEnabled,
+            "the move buttons must start disabled, with no row selected");
+        Expect(failures, (up.Tag as string) == "window" && (down.Tag as string) == "window",
+            "the move buttons must be tagged window, so the prototype notice is not shown on them");
+        Expect(failures, AutomationProperties.GetName(up) == "Move up" && AutomationProperties.GetName(down) == "Move down",
+            "the move buttons must be named Move up and Move down");
+        Expect(failures, AutomationProperties.GetHelpText(up).Length > 0 && AutomationProperties.GetHelpText(down).Length > 0,
+            "the move buttons must have a help text");
+        Expect(failures, AutomationProperties.GetAutomationId(up) == "string.spool-up-button"
+                         && AutomationProperties.GetAutomationId(down) == "string.spool-down-button",
+            "the move buttons must have the ids string.spool-up-button and string.spool-down-button");
+        Expect(failures, AutomationProperties.GetAutomationId(order) == "string.spool-order-list",
+            "the weaving order must have the id string.spool-order-list");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

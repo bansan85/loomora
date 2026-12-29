@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -273,6 +274,7 @@ public sealed partial class StringPage
                 if (spools.FirstOrDefault(spool => spool.Id == id) is SpoolItem chosen)
                     SpoolPicker.SelectedItems.Add(chosen);
         });
+        ShowSpoolOrder();
         UpdateOpacity();
     }
 
@@ -284,10 +286,66 @@ public sealed partial class StringPage
         IReadOnlyList<uint> chosen = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToList();
         IReadOnlyList<uint> added = e.AddedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToList();
         _spools = SpoolOrder.AfterSelection(_spools, chosen, added);
+        SpoolsChanged();
+    }
+
+    // The spools of the String changed: the order list, the opacity, the core defaults of a new String and the Start state follow.
+    private void SpoolsChanged()
+    {
+        ShowSpoolOrder();
         UpdateOpacity();
         if (_stringId == null)
             ShowCoreDefaults();
         ApplyState();
+    }
+
+    // Shows the chosen spools in weaving order, each with its place (1 is woven first). The list shows with one spool chosen.
+    private void ShowSpoolOrder()
+    {
+        var all = SpoolPicker.ItemsSource as IEnumerable<SpoolItem> ?? Array.Empty<SpoolItem>();
+        var rows = new List<WeavingRow>();
+        for (int index = 0; index < _spools.Count; index++)
+            if (all.FirstOrDefault(spool => spool.Id == _spools[index]) is SpoolItem spool)
+                rows.Add(new WeavingRow(spool, index + 1));
+        uint? selected = SelectedOrderRow()?.Id;
+        Quietly(() =>
+        {
+            SpoolOrderPanel.Visibility = Show(rows.Count > 0);
+            SpoolOrderList.ItemsSource = rows;
+            SpoolOrderList.SelectedIndex = rows.FindIndex(row => row.Id == selected);
+        });
+        ShowMoveButtons();
+    }
+
+    private WeavingRow? SelectedOrderRow() => SpoolOrderList.SelectedItem as WeavingRow;
+
+    // The move buttons act on the row selected in the order list. Each is enabled when that spool has a neighbour in its direction,
+    // and only while the editing controls are enabled.
+    private void ShowMoveButtons()
+    {
+        uint? selected = SelectedOrderRow()?.Id;
+        bool editable = Session.HasProject && EditingReason() == null;
+        SpoolUpButton.IsEnabled = editable && selected is uint up && SpoolOrder.CanMove(_spools, up, SpoolStep.Up);
+        SpoolDownButton.IsEnabled = editable && selected is uint down && SpoolOrder.CanMove(_spools, down, SpoolStep.Down);
+    }
+
+    private void SpoolOrderList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading)
+            ShowMoveButtons();
+    }
+
+    private void SpoolUp_Click(object sender, RoutedEventArgs e) => MoveSpool(SpoolStep.Up);
+
+    private void SpoolDown_Click(object sender, RoutedEventArgs e) => MoveSpool(SpoolStep.Down);
+
+    // Moves the spool selected in the order list one place in the step. Nothing moves while the editing controls are disabled.
+    private void MoveSpool(SpoolStep step)
+    {
+        if (SelectedOrderRow() is not WeavingRow row || !Session.HasProject || EditingReason() != null)
+            return;
+        _spools = SpoolOrder.Moved(_spools, row.Id, step);
+        SpoolsChanged();
     }
 
     // The image position and size, from the stage. Without an image they show their defaults.
@@ -418,6 +476,18 @@ public sealed partial class StringPage
         uint id = _spools[0];
         return SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id);
     }
+}
+
+// One row of the weaving order list: a chosen spool and its place, 1 for the spool woven first.
+internal sealed record WeavingRow(SpoolItem Spool, int Place)
+{
+    public uint Id => Spool.Id;
+
+    public string PlaceText => Place.ToString(CultureInfo.InvariantCulture);
+
+    public string Name => Spool.Name;
+
+    public Brush Fill => Spool.Fill;
 }
 
 // The weaving order of the spools of a String: the order of its spools array, where the first spool is woven first.
