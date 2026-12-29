@@ -75,6 +75,7 @@ internal static class StringPageSelfTest
         CheckImageRectangle(failures);
         CheckAnchoredRunKey(failures);
         CheckListCancelsAnchoredRun(failures);
+        CheckRunTimersStopOnUnload(failures);
     }
 
     // The image stays shown when a path is drawn on the stage: the strings go over it, so the image is what they are checked against.
@@ -162,6 +163,29 @@ internal static class StringPageSelfTest
             .GetField("_anchoredCancel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!;
         page.ShowList();
         Expect(failures, cancel.IsCancellationRequested, "leaving the String editor must cancel the anchored run in progress");
+    }
+
+    // The run timers stop when the page unloads, and a preview tick after the unload does nothing: a tick that finds a refresh in
+    // progress would otherwise ask for another one.
+    private static void CheckRunTimersStopOnUnload(List<string> failures)
+    {
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        var page = new StringPage();
+        var previewTimer = (Microsoft.UI.Dispatching.DispatcherQueueTimer)typeof(StringPage)
+            .GetField("_previewTimer", instance)!.GetValue(page)!;
+        var validateTimer = (Microsoft.UI.Dispatching.DispatcherQueueTimer)typeof(StringPage)
+            .GetField("_validateTimer", instance)!.GetValue(page)!;
+        previewTimer.Start();
+        validateTimer.Start();
+        typeof(StringPage).GetMethod("RunPage_Unloaded", instance)!
+            .Invoke(page, new object?[] { page, new Microsoft.UI.Xaml.RoutedEventArgs() });
+        Expect(failures, !previewTimer.IsRunning && !validateTimer.IsRunning, "the run timers must stop when the page unloads");
+
+        typeof(StringPage).GetField("_previewBusy", instance)!.SetValue(page, true);
+        typeof(StringPage).GetField("_previewAgain", instance)!.SetValue(page, false);
+        typeof(StringPage).GetMethod("PreviewTimer_Tick", instance)!.Invoke(page, new object?[] { previewTimer, null });
+        bool previewAgain = (bool)typeof(StringPage).GetField("_previewAgain", instance)!.GetValue(page)!;
+        Expect(failures, !previewAgain, "a preview tick after the unload must do nothing");
     }
 
     // The key of a run with the given support frame: the set 3 and the image 7 of the support 5, at 100 % with no pan or crop.

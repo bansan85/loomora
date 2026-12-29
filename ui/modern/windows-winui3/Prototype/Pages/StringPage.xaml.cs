@@ -93,9 +93,11 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // is kept here too and shown under the engine control.
     private string? _refusal;
 
-    // The timers of the run: the preview refresh during a run, and the validation 200 ms after a change.
+    // The timers of the run: the preview refresh during a run, and the validation 200 ms after a change. _runUnloaded is true
+    // from the unload of the page until it loads again: the timers do nothing then.
     private readonly DispatcherQueueTimer _previewTimer;
     private readonly DispatcherQueueTimer _validateTimer;
+    private bool _runUnloaded;
     private bool _previewBusy;
     private bool _previewAgain;
     private int _validationTicket;
