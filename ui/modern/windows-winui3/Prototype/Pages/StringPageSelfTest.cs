@@ -31,6 +31,7 @@ internal static class StringPageSelfTest
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
         CheckReadyTextOfRun(failures);
+        CheckRunButton(failures);
         CheckLowerResolutionUsed(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
@@ -534,16 +535,37 @@ internal static class StringPageSelfTest
             "a String with no nail source must give the reason of the nail source");
     }
 
-    // The text under Start computation is the reason it is refused, except for a run in progress: the help text of the disabled
+    // The text under Start is the reason it is refused, except for a run in progress: the help text of the disabled
     // button gives that reason.
     private static void CheckReadyTextOfRun(List<string> failures)
     {
         Expect(failures, StringPage.ReadyTextOf(StringPage.RunningRefusal) == string.Empty,
-            "a run in progress must leave the text under Start computation empty");
+            "a run in progress must leave the text under Start empty");
         Expect(failures, StringPage.ReadyTextOf(NameReason) == NameReason,
-            "a refusal other than a run in progress must show under Start computation");
+            "a refusal other than a run in progress must show under Start");
         Expect(failures, StringPage.ReadyTextOf(null) == string.Empty,
-            "a String with no refusal must leave the text under Start computation empty");
+            "a String with no refusal must leave the text under Start empty");
+    }
+
+    // The run button reads Start when no run is in progress, and Stop while one is (the click sets the run as started before its save
+    // is awaited). One button runs and stops: the page has no Stop button.
+    private static void CheckRunButton(List<string> failures)
+    {
+        Expect(failures, StringPage.RunButtonLabel(running: false) == "Start",
+            "the run button must read Start when no run is in progress");
+        Expect(failures, StringPage.RunButtonLabel(running: true) == "Stop",
+            "the run button must read Stop while a run is in progress");
+        var page = new StringPage();
+        if (page.FindName("StartButton") is not Microsoft.UI.Xaml.Controls.Button start)
+        {
+            failures.Add("string page, the run button must exist on the page");
+            return;
+        }
+        Expect(failures, (string?)start.Content == "Start"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(start) == "Start",
+            "the run button must read Start, with the automation name Start, when the page opens");
+        Expect(failures, page.FindName("StopButton") == null,
+            "the String page must have no Stop button: the run button stops the run");
     }
 
     // The notice of a lower resolution shows when the run uses a higher level than the one chosen: level 0 is the standard

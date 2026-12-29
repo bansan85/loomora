@@ -432,7 +432,6 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ApplyEditableState();
         ShowProblem();
         ShowNailProblem();
-        UpdateStop();
         UpdateJob();
     }
 

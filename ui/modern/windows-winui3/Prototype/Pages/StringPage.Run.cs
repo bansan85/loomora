@@ -119,15 +119,38 @@ public sealed partial class StringPage
         LayerSlider.Maximum = total;
     }
 
-    private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
+    // True from a click on Start until its start call returns. A Stop click in that time is kept in _stopPending and applied once
+    // the run starts.
+    private bool _runStarting;
+    private bool _stopPending;
 
-    private void UpdateStop()
+    // The run button: Start when idle, Stop while the run starts or runs. It is one button with the id string.start-button.
+    private bool RunInProgress => _runStarting || PathComputationSession.Shared.IsRunning;
+
+    // The label of the run button, which is also its accessible name.
+    internal static string RunButtonLabel(bool running) => running ? "Stop" : "Start";
+
+    // Stop stays enabled while a run is in progress. Start needs the String to be complete: reason is why it is not (null when it is).
+    private void UpdateRunButton(string? reason)
     {
-        bool running = PathComputationSession.Shared.IsRunning;
-        StopButton.IsEnabled = running;
-        AutomationProperties.SetHelpText(StopButton, running
+        bool running = RunInProgress;
+        string label = RunButtonLabel(running);
+        StartButton.Content = label;
+        AutomationProperties.SetName(StartButton, label);
+        StartButton.IsEnabled = running || (_editing && reason == null);
+        AutomationProperties.SetHelpText(StartButton, running
             ? "Stops the computation. The lines drawn so far are kept and can be saved."
-            : "No computation is running.");
+            : reason ?? "Starts the computation of the path with the chosen inputs.");
+    }
+
+    // Stop ends the run in progress. While the run is starting, it is stopped as soon as it starts.
+    private void StopRun()
+    {
+        PathComputationSession job = PathComputationSession.Shared;
+        if (job.IsRunning)
+            job.Stop();
+        else
+            _stopPending = true;
     }
 
     private async void SaveResultButton_Click(object sender, RoutedEventArgs e)
@@ -322,9 +345,32 @@ public sealed partial class StringPage
             LayerSlider.Value = lines;
     }
 
-    // Start computation: the String is saved through the core check, then the run starts on the saved String. An unsaved finished
-    // computation is discarded only after the person confirmed it. A refused save does not start the run.
+    // Start runs the computation, and the run button reads Stop from the click on, before the save is awaited. The String is saved
+    // through the core check, then the run starts on the saved String. A click while a run is in progress stops it.
     private async void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RunInProgress)
+        {
+            StopRun();
+            return;
+        }
+        _runStarting = true;
+        UpdateRunButton(StartRefusal());
+        try
+        {
+            await StartRunAsync();
+        }
+        finally
+        {
+            _runStarting = false;
+            _stopPending = false;
+            UpdateJob();
+        }
+    }
+
+    // The run of a click on Start. An unsaved finished computation is discarded only after the person confirmed it. A refused save
+    // does not start the run.
+    private async Task StartRunAsync()
     {
         PathComputationSession job = PathComputationSession.Shared;
         if (job.HasJob && !job.IsRunning)
@@ -334,33 +380,27 @@ public sealed partial class StringPage
             job.Discard();
         }
         if (!await SaveWithNailRuleAsync())
-        {
-            UpdateJob();
             return;
-        }
         StringParams? saved = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
         if (saved == null)
-        {
-            UpdateJob();
             return;
-        }
         string? refusal = await job.StartAsync(Session, saved);
+        if (refusal == null && _stopPending)
+            job.Stop();
         // An engine refusal is shown under the engine control. Nothing starts, and Start stays enabled.
         if (refusal != null && PathComputationSession.IsEngineRefusal(refusal))
             _refusal = refusal;
         else if (refusal != null)
             ReadyText.Text = refusal;
-        UpdateJob();
     }
 
-    // The summary of the String, why Start computation is disabled (its help text, and the text under it), the state of Save
-    // computation, and the anchored count. Each change of the editor ends here.
+    // The summary of the String, why Start is disabled (the text under it), the run button, the save state of the result, and the
+    // anchored count. Each change of the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
-        StartButton.IsEnabled = _editing && reason == null;
         ReadyText.Text = ReadyTextOf(reason);
-        AutomationProperties.SetHelpText(StartButton, reason ?? "Starts the computation of the path with the chosen inputs.");
+        UpdateRunButton(reason);
         string? saveReason = SaveRefusal(PathComputationSession.Shared);
         SaveResultButton.IsEnabled = _editing && saveReason == null;
         AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
@@ -387,10 +427,10 @@ public sealed partial class StringPage
         AnchoredCountBox.Text = AnchoredCountText(placed, rules.Fill.Count);
     }
 
-    // The refusal of a run in progress. Start computation gives it as its help text, and ReadyTextOf keeps it out of the text.
+    // The refusal of a run in progress. The run button gives it as its help text, and ReadyTextOf keeps it out of the text.
     internal const string RunningRefusal = "A computation is already running";
 
-    // The text under Start computation: the refusal, empty for a run in progress (the help text of the button gives that reason).
+    // The text under Start: the refusal, empty for a run in progress (the help text of the button gives that reason).
     internal static string ReadyTextOf(string? refusal) => refusal == RunningRefusal ? string.Empty : refusal ?? string.Empty;
 
     // Why a run cannot start: the project, the read-only state, a run in progress, then the String's own reason (StartRefusalOf).

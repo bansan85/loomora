@@ -438,7 +438,7 @@
                     </Expander>
                 </StackPanel>
 
-                        <!-- Run: the result name, the job, Start, Stop and Save computation, the progress and the layer. The path is drawn on the stage. -->
+                        <!-- Run: the result name, the job, Start and Save computation, the progress and the layer. The path is drawn on the stage. -->
                         <StackPanel x:Name="RunPanel" Spacing="20" Margin="0,0,12,0" Visibility="Collapsed">
                             <StackPanel Spacing="16">
                         <TextBlock Text="The job" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -456,12 +456,11 @@
                                    AutomationProperties.AutomationId="string.ready-text" />
                             </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
+                        <!-- One button: Start when idle, Stop while the run starts or runs. -->
+                        <Button x:Name="StartButton" Content="Start" Style="{StaticResource AccentButtonStyle}"
                                 Click="StartButton_Click"
-                                AutomationProperties.Name="Start computation"
+                                AutomationProperties.Name="Start"
                                 AutomationProperties.AutomationId="string.start-button" />
-                        <Button x:Name="StopButton" Content="Stop" Click="StopButton_Click" AutomationProperties.Name="Stop"
-                                AutomationProperties.AutomationId="string.stop-button" />
                         <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
                                 AutomationProperties.Name="Save computation"
                                 AutomationProperties.AutomationId="string.save-result-button" />
