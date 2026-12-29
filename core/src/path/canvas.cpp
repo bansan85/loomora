@@ -197,14 +197,18 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     return static_cast<std::uint8_t>(sum / 10000);
 }
 
-std::uint8_t luma_over_white(const std::uint8_t *rgba) {
-    // (c a + 255 (255 - a)) / 255 rounded: +127 gives the nearest integer, since 255 is odd and no value is a tie.
-    const std::uint32_t a = rgba[3];
+std::uint8_t composite_channel(std::uint8_t c, std::uint8_t alpha, std::uint8_t background) {
+    // (c a + b (255 - a)) / 255 rounded: +127 gives the nearest integer, since 255 is odd and no value is a tie.
+    const std::uint32_t a = alpha;
+    return static_cast<std::uint8_t>((static_cast<std::uint32_t>(c) * a +
+                                      static_cast<std::uint32_t>(background) * (255u - a) + 127u) /
+                                     255u);
+}
+
+std::uint8_t luma_over(const std::uint8_t *rgba, const std::uint8_t background[3]) {
     std::uint8_t over[3];
-    for (std::size_t k = 0; k < 3; ++k) {
-        const std::uint32_t c = rgba[k];
-        over[k] = static_cast<std::uint8_t>((c * a + 255u * (255u - a) + 127u) / 255u);
-    }
+    for (std::size_t k = 0; k < 3; ++k)
+        over[k] = composite_channel(rgba[k], rgba[3], background[k]);
     return luma_of(over[0], over[1], over[2]);
 }
 

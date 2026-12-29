@@ -393,3 +393,18 @@ TEST_CASE("path colour: a solid shape takes no absorbance from 250 up, a photogr
     const double at250 = -std::log(250.0 / 255.0) * 4294967296.0;
     CHECK(std::fabs(static_cast<double>(lp::target_absorbance_q32(250, false)) - at250) <= 64.0);
 }
+
+TEST_CASE("path canvas: a target pixel is composited over the support colour before its luma", "[path][canvas]") {
+    // A transparent pixel is the support colour, so its luma is the luma of the support.
+    const std::uint8_t dark[3] = {16, 16, 16};
+    const std::uint8_t black[3] = {0, 0, 0};
+    const std::uint8_t white[3] = {255, 255, 255};
+    const std::uint8_t transparent[4] = {255, 0, 0, 0};
+    CHECK(lp::luma_over(transparent, dark) == 16);
+    CHECK(lp::luma_over(transparent, white) == 255);
+    // Half-transparent white over black: each channel is 255 * 128 / 255 = 128, and the luma of grey 128 is 128.
+    const std::uint8_t half_white[4] = {255, 255, 255, 128};
+    CHECK(lp::luma_over(half_white, black) == 128);
+    CHECK(lp::composite_channel(0, 0, 200) == 200);
+    CHECK(lp::composite_channel(255, 255, 7) == 255);
+}

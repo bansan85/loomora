@@ -51,9 +51,13 @@ ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.
 std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 
-// Luma of an RGBA8 pixel over white (straight alpha, 4 bytes read): each channel c becomes c a / 255 + (255 - a),
-// rounded to the nearest integer, then luma_of. A transparent pixel is white.
-std::uint8_t luma_over_white(const std::uint8_t *rgba);
+// One channel over the support colour (straight alpha): c a / 255 + b (255 - a) / 255, rounded to the nearest integer,
+// where c is the channel of the pixel, a its alpha and b the channel of the support.
+std::uint8_t composite_channel(std::uint8_t c, std::uint8_t alpha, std::uint8_t background);
+
+// Luma of an RGBA8 pixel over the support colour (straight alpha, 4 bytes read): each channel is composite_channel over
+// background[k], then luma_of. A transparent pixel is the support colour. Pre: background has three values.
+std::uint8_t luma_over(const std::uint8_t *rgba, const std::uint8_t background[3]);
 
 // The support colour: the RGB of frame.background ("#rrggbb"). A text that is not that form gives white (the frame is
 // validated by the caller). The support is the paper of the drawing: the canvas colour (research D2, requirements

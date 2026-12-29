@@ -285,12 +285,13 @@ std::vector<std::uint8_t> adjusted_target(const std::uint8_t *rgba, std::uint32_
 }
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
-// the frame's proportions (frame_window, so that the image is not stretched), as luma over white
-// with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
+// the frame's proportions (frame_window, so that the image is not stretched), as luma over the support colour
+// `background` with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
 // entries. `alpha` receives the alpha of each of these pixels, in the same order.
 std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
                                          std::uint32_t th, const ImageWindow &win,
-                                         const Adjustments &adj, std::vector<std::uint8_t> &alpha) {
+                                         const Adjustments &adj, const std::uint8_t background[3],
+                                         std::vector<std::uint8_t> &alpha) {
     const std::vector<std::uint8_t> adjusted = adjusted_target(rgba, tw, th, adj);
     std::vector<std::uint8_t> luma(static_cast<std::size_t>(win.w) * win.h);
     alpha.assign(luma.size(), 0);
@@ -298,7 +299,7 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
         const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
         for (std::uint32_t x = 0; x < win.w; ++x) {
             const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
-            luma[row + x] = luma_over_white(p);
+            luma[row + x] = luma_over(p, background);
             alpha[row + x] = p[3];
         }
     }
@@ -318,14 +319,6 @@ std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma, 
     return layers;
 }
 
-// One channel of a target pixel over the support colour, straight alpha, rounded half up:
-// c a / 255 + b (255 - a) / 255. It is luma_over_white with the support colour in place of white.
-std::uint8_t channel_over(std::uint8_t c, std::uint8_t alpha, std::uint8_t background) {
-    return static_cast<std::uint8_t>((static_cast<std::uint32_t>(c) * alpha +
-                                      static_cast<std::uint32_t>(background) * (255u - alpha) + 127u) /
-                                     255u);
-}
-
 // The absorbance planes of the target for the colour model (colour separation, canvas.hpp): for each channel, the
 // adjusted target composited over the support colour, cut to the window and turned upside down as luma_of_target does,
 // box-resampled to nx by ny pixels, then converted to the target absorbance of each value. planes[c] receives nx * ny
@@ -343,7 +336,7 @@ void target_absorbance_planes(const std::vector<std::uint8_t> &adjusted, std::ui
             const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
             for (std::uint32_t x = 0; x < win.w; ++x) {
                 const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
-                channel[row + x] = channel_over(p[c], p[3], background[c]);
+                channel[row + x] = composite_channel(p[c], p[3], background[c]);
             }
         }
         const std::vector<std::uint8_t> small = box_resample(channel, win.w, win.h, nx, ny);
@@ -1836,14 +1829,15 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
         const ImageWindow window = frame_window(tw, th, width_um, height_um);
+        // The support colour: the target is composited over it, for one spool and for several (canvas.hpp).
+        std::uint8_t background[3];
+        background_rgb_of(frame->frame.background, background);
         std::vector<std::uint8_t> alpha;
         const std::vector<std::uint8_t> luma =
-            luma_of_target(target, tw, th, window, adjustments, alpha);
+            luma_of_target(target, tw, th, window, adjustments, background, alpha);
         if (rq.spools.size() > 1) {
             // Several spools: the search separates the colours, with one residual per channel, so the luma layers
             // stay unused by the run (colour separation).
-            std::uint8_t background[3];
-            background_rgb_of(frame->frame.background, background);
             target_absorbance_planes(adjusted_target(target, tw, th, adjustments), tw, window, background,
                                      adjustments.solid, size.nx, size.ny, canvas.target_absorbance);
         } else {
