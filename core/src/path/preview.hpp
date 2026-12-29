@@ -22,10 +22,17 @@ struct PreviewPoint {
     double radius;
 };
 
-// One step of the string: the nail, and the rotation of the string on it (geometry.hpp).
+// One step of the string: the nail, the rotation of the string on it (geometry.hpp), and the spool that draws it: its
+// index in PreviewInput::inks (0 with fewer than two inks).
 struct PreviewVisit {
     PreviewPoint nail;
     Rotation rotation;
+    std::size_t spool = 0;
+};
+
+// The colour of one ink, the spool colour of the drawing with two or more spools (PreviewInput::inks).
+struct PreviewInk {
+    std::uint8_t rgb[3];
 };
 
 // What the preview draws. The string joins consecutive steps: between two of them it is the tangent of their nail
@@ -40,6 +47,10 @@ struct PreviewVisit {
 // on a nail pixel and the support colour elsewhere. Each string layer lets (1 - alpha) of it through: a pixel crossed by
 // k layers has the transmittance T = (1 - alpha)^k, and its channel is under * T + spool * (1 - T), rounded half up. A
 // pixel that no string and no nail covers keeps the support colour.
+//
+// With two or more inks (`inks`, one per spool in weaving order), the inks mix per channel instead: a pixel crossed by
+// n_s layers of ink s keeps T_c = exp(-sum_s n_s d_s,c) of what lies under it, where d_s,c is the absorbance of one
+// layer of ink s in channel c (ink_absorbance_q32, canvas.hpp). The single-ink rule above does not change.
 struct PreviewInput {
     std::vector<PreviewVisit> visits;
     std::vector<PreviewPoint> nails;
@@ -53,6 +64,9 @@ struct PreviewInput {
     std::uint8_t spool_rgb[3];
     std::uint8_t background_rgb[3];
     double alpha;
+    // The colour of each spool in weaving order. Two or more inks give the mixed drawing. Fewer than two use the
+    // single-ink rule with spool_rgb.
+    std::vector<PreviewInk> inks;
 };
 
 // An opaque RGBA8 drawing: width * height * 4 bytes, the top row first.
@@ -69,6 +83,7 @@ struct PreviewSegment {
     double ay;
     double bx;
     double by;
+    std::size_t spool = 0; // the spool that draws the segment
 };
 
 // The string of the drawing: one segment per pair of consecutive visits, in visit order, as PreviewInput defines it. A pair

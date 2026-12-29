@@ -1026,3 +1026,62 @@ TEST_CASE("preview: a drawing with fewer than two steps has no string segment", 
     one.visits.pop_back();
     CHECK(loomora::path::string_segments(one).empty());
 }
+
+TEST_CASE("path preview: two inks mix per channel, (102, 102, 41) under both layers and (255, 102, 102) under red",
+          "[path][colour]") {
+    // A 3 by 3 grid over a 3 mm box, 1 mm pixels, on white. Both strings run along the middle row, y = 0: spool 0 from
+    // x = -1.5 to 1.5 (red ink), spool 1 from x = -1.5 to -0.5 (green ink). Nails are points and the string diameter is
+    // 0, so each segment is the line between its two nails. Alpha 0.6: a layer lets 0.4 through where it absorbs, so a
+    // red layer keeps 0.4 in green and blue and 1 in red, and a green layer keeps 0.4 in red and blue, and 1 in green.
+    // The left two pixels of the row are under both layers: T = (0.4, 0.4, 0.16), so 255 T = (102, 102, 40.8) -> 41.
+    // The right pixel is under the red layer only: T = (1, 0.4, 0.4), so (255, 102, 102). The other rows are white.
+    using loomora::path::PreviewInk;
+    using loomora::path::PreviewInput;
+    using loomora::path::PreviewPoint;
+    using loomora::path::PreviewVisit;
+    PreviewInput in;
+    // A step at x on the middle row, drawn by spool `spool`, clockwise.
+    const auto step_at = [](double x, std::size_t spool) -> PreviewVisit {
+        PreviewPoint nail = PreviewPoint();
+        nail.x = x;
+        nail.y = 0.0;
+        nail.radius = 0.0;
+        PreviewVisit visit;
+        visit.nail = nail;
+        visit.rotation = loomora::path::kClockwise;
+        visit.spool = spool;
+        return visit;
+    };
+    in.visits.push_back(step_at(-1.5, 0));
+    in.visits.push_back(step_at(1.5, 0));
+    in.visits.push_back(step_at(-1.5, 1));
+    in.visits.push_back(step_at(-0.5, 1));
+    in.string_diameter_mm = 0.0;
+    in.half_width_mm = 1.5;
+    in.half_height_mm = 1.5;
+    PreviewInk red = PreviewInk();
+    red.rgb[0] = 255;
+    PreviewInk green = PreviewInk();
+    green.rgb[1] = 255;
+    in.inks.push_back(red);
+    in.inks.push_back(green);
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 0;
+    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = 255;
+    in.alpha = 0.6;
+
+    const loomora::path::PreviewImage image = loomora::path::make_preview_at(in, 3, 3);
+    REQUIRE(image.width == 3u);
+    REQUIRE(image.height == 3u);
+    const std::size_t middle_row = 1 * 3 * 4;
+    CHECK(image.rgba[middle_row + 0] == 102);
+    CHECK(image.rgba[middle_row + 1] == 102);
+    CHECK(image.rgba[middle_row + 2] == 41);
+    CHECK(image.rgba[middle_row + 4] == 102);
+    CHECK(image.rgba[middle_row + 5] == 102);
+    CHECK(image.rgba[middle_row + 6] == 41);
+    CHECK(image.rgba[middle_row + 8] == 255);
+    CHECK(image.rgba[middle_row + 9] == 102);
+    CHECK(image.rgba[middle_row + 10] == 102);
+    CHECK(image.rgba[0] == 255);
+    CHECK(image.rgba[2 * 3 * 4 + 0] == 255);
+}

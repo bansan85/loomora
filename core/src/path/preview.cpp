@@ -5,7 +5,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <stdexcept>
 
+#include "path/canvas.hpp"
 #include "path/geometry.hpp"
 
 namespace loomora {
@@ -90,19 +93,27 @@ PreviewSegment string_between(const PreviewVisit &from, const PreviewVisit &to, 
     return s;
 }
 
-// The layers of each pixel of a width by height grid over the frame box: one for each string segment that crosses it.
-std::vector<std::uint32_t> layers_of(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
+// The layers of each ink on each pixel of a width by height grid over the frame box: entry [s][i] counts the
+// segments of ink s that cross pixel i. Fewer than two inks give one entry, which takes every segment.
+std::vector<std::vector<std::uint32_t> > layers_of(const PreviewInput &input, std::uint32_t width,
+                                                   std::uint32_t height) {
     const std::int64_t w = width;
     const std::int64_t h = height;
     const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
     const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
-    std::vector<std::uint32_t> layers(static_cast<std::size_t>(w * h), 0u);
+    const std::size_t inks = input.inks.size() < 2 ? 1 : input.inks.size();
+    const std::vector<std::uint32_t> empty(static_cast<std::size_t>(w * h), 0u);
+    std::vector<std::vector<std::uint32_t> > layers(inks, empty);
     for (const PreviewSegment &s : string_segments(input)) {
+        const std::size_t ink = inks == 1 ? 0 : s.spool;
+        if (ink >= inks)
+            throw std::invalid_argument("preview: a step is drawn by a spool that has no ink");
         const std::int64_t x0 = pixel_of(s.ax + input.half_width_mm, scale_x, w);
         const std::int64_t y0 = pixel_of(input.half_height_mm - s.ay, scale_y, h);
         const std::int64_t x1 = pixel_of(s.bx + input.half_width_mm, scale_x, w);
         const std::int64_t y1 = pixel_of(input.half_height_mm - s.by, scale_y, h);
-        draw_line(x0, y0, x1, y1, [&](std::int64_t x, std::int64_t y) { ++layers[static_cast<std::size_t>(y * w + x)]; });
+        draw_line(x0, y0, x1, y1,
+                  [&](std::int64_t x, std::int64_t y) { ++layers[ink][static_cast<std::size_t>(y * w + x)]; });
     }
     return layers;
 }
@@ -139,9 +150,58 @@ std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t widt
 // The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel covers grid pixels, and
 // is the grid pixel itself when the sizes are equal. The grid is at least as large as the output. The rule is the one of
 // PreviewInput.
+// The drawing of two or more inks, mixed per channel (preview.hpp). A grid pixel is under the nail colour on a nail
+// pixel and under the support colour elsewhere, and keeps T_c = exp(-sum_s n_s d_s,c) of it. A channel of an output
+// pixel is the mean over its grid pixels of under * T_c, rounded half up.
+PreviewImage mixed_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
+                           std::uint32_t out_h) {
+    const std::vector<std::vector<std::uint32_t> > layers = layers_of(input, grid_w, grid_h);
+    const std::vector<std::uint8_t> nail = nails_of(input, grid_w, grid_h);
+    // The absorbance of one layer of each ink in each channel, in double. Entry 3 s + c is ink s, channel c.
+    std::vector<double> absorbance(input.inks.size() * 3);
+    for (std::size_t s = 0; s < input.inks.size(); ++s) {
+        std::uint64_t d[3] = {0, 0, 0};
+        ink_absorbance_q32(input.inks[s].rgb, input.alpha, d);
+        for (std::size_t c = 0; c < 3; ++c)
+            absorbance[3 * s + c] = static_cast<double>(d[c]) / 4294967296.0;
+    }
+    PreviewImage out;
+    out.width = out_w;
+    out.height = out_h;
+    out.rgba.assign(static_cast<std::size_t>(out_w) * out_h * 4u, 255);
+    for (std::uint64_t oy = 0; oy < out_h; ++oy) {
+        const std::uint64_t y0 = oy * grid_h / out_h;
+        const std::uint64_t y1 = (oy + 1) * grid_h / out_h;
+        for (std::uint64_t ox = 0; ox < out_w; ++ox) {
+            const std::uint64_t x0 = ox * grid_w / out_w;
+            const std::uint64_t x1 = (ox + 1) * grid_w / out_w;
+            double sum[3] = {0.0, 0.0, 0.0};
+            for (std::uint64_t y = y0; y < y1; ++y) {
+                for (std::uint64_t x = x0; x < x1; ++x) {
+                    const std::size_t i = static_cast<std::size_t>(y * grid_w + x);
+                    for (std::size_t c = 0; c < 3; ++c) {
+                        double absorbed = 0.0;
+                        for (std::size_t s = 0; s < input.inks.size(); ++s)
+                            absorbed += static_cast<double>(layers[s][i]) * absorbance[3 * s + c];
+                        const std::uint8_t under = nail[i] != 0 ? kNailRgb[c] : input.background_rgb[c];
+                        sum[c] += static_cast<double>(under) * std::exp(-absorbed);
+                    }
+                }
+            }
+            const double count = static_cast<double>((x1 - x0) * (y1 - y0));
+            const std::size_t at = (static_cast<std::size_t>(oy) * out_w + static_cast<std::size_t>(ox)) * 4u;
+            for (std::size_t c = 0; c < 3; ++c)
+                out.rgba[at + c] = static_cast<std::uint8_t>(std::floor(sum[c] / count + 0.5));
+        }
+    }
+    return out;
+}
+
 PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
                           std::uint32_t out_h) {
-    const std::vector<std::uint32_t> layers = layers_of(input, grid_w, grid_h);
+    if (input.inks.size() >= 2)
+        return mixed_drawing(input, grid_w, grid_h, out_w, out_h);
+    const std::vector<std::uint32_t> layers = layers_of(input, grid_w, grid_h)[0];
     const std::vector<std::uint8_t> nail = nails_of(input, grid_w, grid_h);
     PreviewImage out;
     out.width = out_w;
@@ -185,8 +245,18 @@ PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::
 
 std::vector<PreviewSegment> string_segments(const PreviewInput &input) {
     std::vector<PreviewSegment> segments;
-    for (std::size_t i = 1; i < input.visits.size(); ++i)
-        segments.push_back(string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm));
+    // Each spool has its own string: a visit joins the previous visit of the same spool, if there is one.
+    std::map<std::size_t, std::size_t> last;
+    for (std::size_t i = 0; i < input.visits.size(); ++i) {
+        const PreviewVisit &to = input.visits[i];
+        const std::map<std::size_t, std::size_t>::const_iterator previous = last.find(to.spool);
+        if (previous != last.end()) {
+            PreviewSegment s = string_between(input.visits[previous->second], to, input.string_diameter_mm);
+            s.spool = to.spool;
+            segments.push_back(s);
+        }
+        last[to.spool] = i;
+    }
     return segments;
 }
 

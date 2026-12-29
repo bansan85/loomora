@@ -1981,6 +1981,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.canvas_w = static_cast<std::uint32_t>(size.nx);
         s.canvas_h = static_cast<std::uint32_t>(size.ny);
         s.source.spool_color = spool->spool.color;
+        for (std::size_t k = 0; k < rq.spools.size(); ++k)
+            s.source.spool_colors.push_back(project.spool(rq.spools[k])->spool.color);
         s.source.spool_diameter_mm = spool->spool.diameter_mm;
         s.source.min_distance_mm = min_distance_mm;
         s.source.string_diameter_mm = diameter_mm;
