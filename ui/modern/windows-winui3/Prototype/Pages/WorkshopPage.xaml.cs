@@ -76,8 +76,27 @@ public sealed partial class WorkshopPage : Page
         _pulseTimer.Tick += PulseTimer_Tick;
         RefreshResults();
         ShowPaths();
+        Loaded += WorkshopPage_Loaded;
+        Unloaded += WorkshopPage_Unloaded;
+    }
+
+    // True between Loaded and Unloaded. The page listens to the project only then: a page that is not shown is not refreshed.
+    internal bool IsListeningToProject { get; private set; }
+
+    // Shown each time the page is shown (ShowSettings). The page listens to the project while it is loaded.
+    internal void WorkshopPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        ShowSettings();
+        ProjectState.Changed -= ProjectState_Changed;
         ProjectState.Changed += ProjectState_Changed;
-        Loaded += (sender, e) => ShowSettings();
+        IsListeningToProject = true;
+    }
+
+    // Stops the listener at once, so a change of the project after the page is left does not refresh it.
+    internal void WorkshopPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        IsListeningToProject = false;
     }
 
     // Shown each time the page is shown: the pulse switch, the mode and the pace take the stored values, and an open result
