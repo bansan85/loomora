@@ -24,6 +24,7 @@ internal static class StringOrderSelfTest
         CheckRequestSpoolsInOrder(failures);
         CheckMoveButtons(failures);
         CheckResetPlacementTagged(failures);
+        CheckMoveDisabledWhileEditingDisabled(failures);
     }
 
     // Choosing a spool keeps the places of the chosen ones: the new spool comes last.
@@ -132,6 +133,19 @@ internal static class StringOrderSelfTest
         var page = new StringPage();
         Expect(failures, page.FindName("ResetPlacementButton") is Button { Tag: "window" },
             "the reset position and size button must be tagged window, as it has its own handler");
+    }
+
+    // A run in progress or a read-only project disables the editing controls, so no spool moves, even with a neighbour. The move is
+    // allowed again once they are enabled, and never without a row selected.
+    private static void CheckMoveDisabledWhileEditingDisabled(List<string> failures)
+    {
+        uint[] order = { 3, 1, 2 };
+        Expect(failures, !SpoolOrder.CanMoveNow(false, order, 1u, SpoolStep.Up) && !SpoolOrder.CanMoveNow(false, order, 1u, SpoolStep.Down),
+            "a spool must not move while the editing controls are disabled, during a run or on a read-only project");
+        Expect(failures, SpoolOrder.CanMoveNow(true, order, 1u, SpoolStep.Up) && SpoolOrder.CanMoveNow(true, order, 1u, SpoolStep.Down),
+            "a spool with a neighbour must move while the editing controls are enabled");
+        Expect(failures, !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Up) && !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Down),
+            "no spool must move when no row is selected");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

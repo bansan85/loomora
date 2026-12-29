@@ -67,6 +67,7 @@ public sealed partial class StringPage
     private IEnumerable<Control> EditingControls() => new Control[]
     {
         ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox,
+        SpoolOrderList,
         AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios, WeavingRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
@@ -560,6 +561,7 @@ public sealed partial class StringPage
                 ApplyEditing(control, normalHelp, NailReason(control));
             }
         }
+        ShowMoveButtons(); // the move buttons follow the same editing state
     }
 
     // The reason a nail source dropdown or the start nail is disabled, null for the other controls and for one that can be used.

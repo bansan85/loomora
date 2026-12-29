@@ -324,10 +324,13 @@ public sealed partial class StringPage
     private void ShowMoveButtons()
     {
         uint? selected = SelectedOrderRow()?.Id;
-        bool editable = Session.HasProject && EditingReason() == null;
-        SpoolUpButton.IsEnabled = editable && selected is uint up && SpoolOrder.CanMove(_spools, up, SpoolStep.Up);
-        SpoolDownButton.IsEnabled = editable && selected is uint down && SpoolOrder.CanMove(_spools, down, SpoolStep.Down);
+        bool editable = OrderEditable();
+        SpoolUpButton.IsEnabled = SpoolOrder.CanMoveNow(editable, _spools, selected, SpoolStep.Up);
+        SpoolDownButton.IsEnabled = SpoolOrder.CanMoveNow(editable, _spools, selected, SpoolStep.Down);
     }
+
+    // Whether the order can change now: a project is open, and the editing controls are enabled (not read-only, no run).
+    private bool OrderEditable() => Session.HasProject && EditingReason() == null;
 
     private void SpoolOrderList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -339,12 +342,13 @@ public sealed partial class StringPage
 
     private void SpoolDown_Click(object sender, RoutedEventArgs e) => MoveSpool(SpoolStep.Down);
 
-    // Moves the spool selected in the order list one place in the step. Nothing moves while the editing controls are disabled.
+    // Moves the spool selected in the order list one place in the step. Nothing moves while the move is not allowed (CanMoveNow).
     private void MoveSpool(SpoolStep step)
     {
-        if (SelectedOrderRow() is not WeavingRow row || !Session.HasProject || EditingReason() != null)
+        uint? selected = SelectedOrderRow()?.Id;
+        if (!SpoolOrder.CanMoveNow(OrderEditable(), _spools, selected, step) || selected is not uint id)
             return;
-        _spools = SpoolOrder.Moved(_spools, row.Id, step);
+        _spools = SpoolOrder.Moved(_spools, id, step);
         SpoolsChanged();
     }
 
@@ -509,6 +513,10 @@ internal static class SpoolOrder
         int index = order.ToList().IndexOf(id);
         return index >= 0 && (step == SpoolStep.Up ? index > 0 : index < order.Count - 1);
     }
+
+    // Whether a move is allowed now: the editing controls are enabled, and the selected spool can move in the step.
+    internal static bool CanMoveNow(bool editable, IReadOnlyList<uint> order, uint? selected, SpoolStep step) =>
+        editable && selected is uint id && CanMove(order, id, step);
 
     // The order with the spool swapped with its neighbour in the step. The order does not change when the spool cannot move.
     internal static IReadOnlyList<uint> Moved(IReadOnlyList<uint> order, uint id, SpoolStep step)
