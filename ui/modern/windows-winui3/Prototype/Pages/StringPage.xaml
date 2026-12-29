@@ -366,6 +366,39 @@
                               AutomationProperties.Name="Weaving and limits"
                               AutomationProperties.AutomationId="string.weaving-and-limits-section">
                         <StackPanel Spacing="24">
+                            <!-- The weaving strategy, with two or more spools only. With one spool the String is woven sequentially. -->
+                            <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0" Visibility="Collapsed"
+                                          SelectionChanged="SavedChoice_SelectionChanged"
+                                          AutomationProperties.Name="Weaving strategy"
+                                          AutomationProperties.HelpText="Sequential: one spool after the other, in the order of the list. Interleaved: at each step the spool that reduces the error most takes the next nail; ties go to the spool higher in the list."
+                                          AutomationProperties.AutomationId="string.weaving-group">
+                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential"
+                                             AutomationProperties.AutomationId="string.sequential-radio">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Path Style="{StaticResource ThumbStyle}" Data="M4,10 L36,10 M4,20 L36,20 M4,30 L36,30" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="One spool after the other, in the order of the list."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
+                                             AutomationProperties.AutomationId="string.interleaved-radio">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Path Style="{StaticResource ThumbStyle}" Data="M4,10 L36,30 M4,30 L36,10 M4,20 L36,20" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="The spool that reduces the error most takes the next nail."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                            </RadioButtons>
                             <Border x:Name="LinesFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                 <NumberBox x:Name="LinesBox" Header="Number of lines" Value="3000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"

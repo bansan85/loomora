@@ -36,6 +36,7 @@ internal static class StringPageSelfTest
         CheckRunStatus(failures);
         CheckRunPanelLayout(failures);
         CheckOwnHandlerButtonsNoNotice(failures);
+        CheckWeavingStrategy(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
         CheckNoNailsKeepsOtherSet(failures);
@@ -604,6 +605,48 @@ internal static class StringPageSelfTest
             "a finished run that is saved must give its reason alone");
         Expect(failures, StringPage.JoinedStatus(string.Empty, null) == string.Empty,
             "a run with no reason and no refusal must give no status");
+    }
+
+    // The weaving strategy shows with two or more spools. Its choice is stored in the strategy of the String, and a String with one spool
+    // is woven sequentially, whatever the choice.
+    private static void CheckWeavingStrategy(List<string> failures)
+    {
+        Expect(failures, !StringPage.WeavingShown(0) && !StringPage.WeavingShown(1),
+            "the weaving strategy must not be shown with fewer than two spools");
+        Expect(failures, StringPage.WeavingShown(2) && StringPage.WeavingShown(5),
+            "the weaving strategy must be shown with two or more spools");
+        Expect(failures, StringPage.StrategyOf(1, "interleaved") == "sequential",
+            "a String with one spool must be woven sequentially, whatever the choice");
+        Expect(failures, StringPage.StrategyOf(2, "interleaved") == "interleaved",
+            "a String with two spools and the interleaved choice must store interleaved");
+        Expect(failures, StringPage.StrategyOf(2, "sequential") == "sequential",
+            "a String with two spools and the sequential choice must store sequential");
+
+        var page = new StringPage();
+        if (page.FindName("WeavingRadios") is not Microsoft.UI.Xaml.Controls.RadioButtons group
+            || page.FindName("InterleavedRadio") is not Microsoft.UI.Xaml.Controls.RadioButton interleaved)
+        {
+            failures.Add("string page, the weaving strategy and its interleaved radio button must exist on the page");
+            return;
+        }
+        Expect(failures, group.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+            "the weaving strategy must be hidden when no spool is chosen");
+        Expect(failures, (string?)group.Header == "Weaving strategy"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(group) == "string.weaving-group",
+            "the weaving strategy must have the header Weaving strategy and the id string.weaving-group");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(interleaved) == "string.interleaved-radio",
+            "the interleaved radio button must have the id string.interleaved-radio");
+
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(StringPage).GetField("_spools", instance)!.SetValue(page, new uint[] { 1, 2 });
+        group.SelectedIndex = 1;
+        var stored = (ComputePathParams)typeof(StringPage).GetMethod("PageParameters", instance)!.Invoke(page, null)!;
+        Expect(failures, stored.Strategy == "interleaved",
+            "the interleaved choice of a String with two spools must be stored as its strategy");
+        typeof(StringPage).GetField("_spools", instance)!.SetValue(page, new uint[] { 1 });
+        stored = (ComputePathParams)typeof(StringPage).GetMethod("PageParameters", instance)!.Invoke(page, null)!;
+        Expect(failures, stored.Strategy == "sequential",
+            "a String with one spool must store the sequential strategy, whatever the choice");
     }
 
     // Add String and the run button have their own handlers, so they are tagged window: the prototype's notice (Notice.WireAll) leaves
