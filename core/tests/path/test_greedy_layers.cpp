@@ -321,3 +321,40 @@ TEST_CASE("greedy spools: interleaved gives a tie of gains to the earlier spool"
     CHECK(steps[2].nail == 0);
     CHECK(search.lines() == 2);
 }
+
+TEST_CASE("greedy spools: interleaved takes the spool of larger gain at the next line", "[path][greedy][spools]") {
+    // Pixels (4, 5) and (4, 4), centres (450, 550) and (450, 450) um, with 3 and 1 layers. The first line of spool 0
+    // is the internal tangent from nail 0 (340, 620) to nail 1 (660, 380), which covers only (4, 5) and arrives
+    // counter-clockwise. At line 2, spool 1 (unused, clockwise at nail 1) reaches (4, 5), now at 2 layers, by the same
+    // tangent reversed. Spool 0 (counter-clockwise at nail 1) reaches only (4, 4), at 1 layer. A pixel of r layers adds
+    // 2 r - 1 units of gain, so spool 1 has 3 units against 1 unit and draws next, from nail 1.
+    Scene s = one_pixel(3 * kLayer, 0.5, 0.0);
+    s.input.canvas.mask[64] = 0;
+    s.input.canvas.residual[64] = 0;
+    s.input.canvas.mask[54] = 1;
+    s.input.canvas.residual[54] = 3 * kLayer;
+    s.input.canvas.mask[44] = 1;
+    s.input.canvas.residual[44] = kLayer;
+    s.input.spool_max_length.push_back(1000000000);
+    s.input.spool_max_length.push_back(1000000000);
+    lp::GreedySearch search(s.input, nullptr, lp::kWeaveInterleaved);
+    CHECK(search.run(2, nullptr, nullptr) == lp::kStopLineLimit);
+
+    const std::vector<lp::GreedyStep> &steps = search.steps();
+    REQUIRE(steps.size() == 4);
+    CHECK(steps[0].kind == lp::kStepStart);
+    CHECK(steps[0].spool == 0);
+    CHECK(steps[0].nail == 0);
+    CHECK(steps[1].kind == lp::kStepSegment);
+    CHECK(steps[1].spool == 0);
+    CHECK(steps[1].nail == 1);
+    CHECK(steps[1].winding == lp::kCounterClockwise);
+    CHECK(steps[1].length_um == 400);
+    CHECK(steps[2].kind == lp::kStepStart);
+    CHECK(steps[2].spool == 1);
+    CHECK(steps[2].nail == 1);
+    CHECK(steps[3].kind == lp::kStepSegment);
+    CHECK(steps[3].spool == 1);
+    CHECK(steps[3].nail == 0);
+    CHECK(search.lines() == 2);
+}
