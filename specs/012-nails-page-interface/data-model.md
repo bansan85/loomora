@@ -33,7 +33,7 @@ A composition is one nail set: a name, a nailing area, at most one image with it
 | rotation | `geometry.rotation` | Rotation slider | -180 to 180 degrees (FR-011) |
 | flip horizontal, vertical | `geometry.flip_horizontal`, `geometry.flip_vertical` | Mirror toggles | Boolean |
 | size | `geometry.zoom` (to confirm, research R9) | Size slider | 10 to 300 percent, default 100 |
-| image x, y | `geometry.pan` | Image x (mm), Image y (mm) | Millimetres from the centre of the crop frame |
+| image x, y | `geometry.pan` | Image x (mm), Image y (mm) | Millimeters from the center of the crop frame |
 | brightness | `adjustments.brightness` | Brightness slider | -100 to 100, default 0 |
 | contrast | `adjustments.contrast` | Contrast slider | -100 to 100, default 0 |
 | gamma | `adjustments.gamma` | Gamma slider | 0.1 to 3, default 1 |

@@ -51,7 +51,7 @@ Decided without question (orchestrator):
 - Delete composition shows no confirmation dialog, because the spec names none (T003 decision 4). Accepted.
 - The seven regenerated files of the UI worktree (`compute-engine-*`, `open-*`, `roundtrip-matrix`) differ from HEAD only in line endings. They are not in the branch and are discarded with the worktree.
 
-- [ ] Q7 (iteration 1, T003): Four scenarios outside T003's list still use wizard ids: `compute-path-unsaved.json` (16 references), `large-project.json` (8), `support-layouts-workshop-colour.json` (11) and `workshop-unsaved.json` (12). Who updates them? Why it matters: the runner would fail on them after iteration 2.
+- [ ] Q7 (iteration 1, T003): Four scenarios outside T003's list still use wizard ids: `compute-path-unsaved.json` (16 references), `large-project.json` (8), `support-layouts-workshop-color.json` (11) and `workshop-unsaved.json` (12). Who updates them? Why it matters: the runner would fail on them after iteration 2.
   - A (Recommended): T009 updates them to the ids of the contract, as part of its step 2 gap work, because T009 owns the whole suite.
   - B: a separate task in iteration 3, run by its own worktree in parallel with T009. This risks two agents on the same test folder.
   - C: delete the four scenarios and their coverage. This loses coverage of the Compute path and of the workshop, which the spec still needs.
@@ -66,16 +66,16 @@ Decided without question (orchestrator):
 - [ ] Q9 (iteration 1, T003): The page uses automation ids that the contract's section 2 does not list (the add and remove buttons of the lists, the nailing area delete, the Next and Back buttons, the stage zoom, and the refusal text). Should the contract list them? Why it matters: the contract is the reference for T007 and for the scenarios.
   - A (Recommended): add them to section 2 of `contracts/nails-page.md` in the iteration 1 progress commit, so the contract lists every id that a test uses.
   - B: keep the contract as it is, and let T003's `automation-ids.md` be the only list of the extra ids.
-  - C: remove the extra ids from the tests, and check their behaviour by name only.
+  - C: remove the extra ids from the tests, and check their behavior by name only.
   - Taken: A (no answer).
 
 - [ ] Q10 (iteration 2, T005): The circular fit writes "no image" as luma 255, but density reads `rho = (1 - s) + s * darkness`, so a masked pixel still gets density and the outer nails are still placed there. `test_circular_fit_masks_outside_ellipse` will fail. Who makes the outside of the ellipse produce no nails? Why it matters: the spec says the pixels outside the ellipse count as no image (research R4), and the test requires it.
   - A (Recommended): iteration 3, T009 step 4 (its owner rule: fix the failures in `core/src/placement/`) adds a no-image plane to `Raster`, and makes `density.cpp`, `edges.cpp` and `singular.cpp` read it. The failing test drives the change.
-  - B: after placement, remove the nails whose centre lies outside the ellipse. This is smaller, but the density is then wasted outside the disc and the count of nails falls.
+  - B: after placement, remove the nails whose center lies outside the ellipse. This is smaller, but the density is then wasted outside the disc and the count of nails falls.
   - C: clip the stage in the UI only. This breaks constitution II (no rule in the UI), so it is listed only to show that it was rejected.
   - Taken: A (no answer). T009 receives this in its step 4.
 
-- [ ] Q11 (iteration 2, T005): `run_motif` and `read_motif_request` do not read the `fit` key, so a circular fit on a motif request is ignored. Should the motif path honour it? Why it matters: the crop to the support is an image setting, and the motif fill is offered on the same page.
+- [ ] Q11 (iteration 2, T005): `run_motif` and `read_motif_request` do not read the `fit` key, so a circular fit on a motif request is ignored. Should the motif path honor it? Why it matters: the crop to the support is an image setting, and the motif fill is offered on the same page.
   - A (Recommended): yes, in iteration 3 T009 step 4, the motif path reads `fit` through the same parser, and uses the same mask.
   - B: refuse a `fit` key on a motif request with a field refusal, and let the UI disable the circular option for the motif fill.
   - C: leave it ignored and record it as a known gap.
@@ -156,7 +156,7 @@ Decided for T011 (orchestrator): the three spec 005 texts that still scope the n
 - [ ] Q23 (iteration 3, T009c): `nails-name-rename-delete` still fails in every run, at steps 27, 37 and 44: `expect nails.composition-list contains "<name>"` reads "" because the list has no selected item. The page clears the selection after each list refresh, and `UiTest/Peers.cs` reads only the selected item of a selection list. Which change fixes it? Why it matters: the scenario covers the rename and delete of FR-024 and the list after a save, and the check itself is right.
   - A (Recommended, taken): the runner reads the row texts of a selection list that has no selection, as it already does for plain lists. Reads with a selection keep their meaning. Then run the scenario four times, and the whole battery, to check that the other scenarios that read lists still pass.
   - B: replace the three `contains` checks with `expect_list` row checks in `nails-name-rename-delete.json`. This is equally valid, and it changes only this scenario.
-  - C: keep the last saved or renamed composition selected after Back. This changes the page behaviour, which the spec does not ask for.
+  - C: keep the last saved or renamed composition selected after Back. This changes the page behavior, which the spec does not ask for.
   - Taken: A (no answer). The owner's approval was not requested: this is test tooling, and the choice follows the recommendation, as the rules of this run say. Sent to a new continuation of T009.
 
 - [ ] Q24 (iteration 3, T009e): `compute-opacity` fails at step 13 with and without commit 30456621, so the runner change is not its cause. The scenario and the page name (`ComputePage.xaml` line 416, commit 1060a2ad, and the scenario of c0f713bb) are both on master, so the failure predates spec 012. The TextBlock has a static accessible name, "Value not saved", so the runner reads that name instead of the message. Which fix? Why it matters: a static name on a text that changes hides the message from a screen reader too, so the page is at fault, not only the runner.

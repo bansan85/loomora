@@ -20,9 +20,9 @@
 
 ## Scope
 
-The Nail positioning page exports the nail plan of the nailing area of the layout chosen on the page as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the nailing area outline, a centring crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
+The Nail positioning page exports the nail plan of the nailing area of the layout chosen on the page as a PDF file. The plan is drawn at actual size on A4 or A3 sheets. Each nail is drawn with its diameter and carries its number. The sheets also show the nailing area outline, a centering crosshair and registration marks, so a person can print them and lay them on the support to place the nails.
 
-**Included**: the export command on the Nail positioning page, the paper size choice, the numbered nail plan at actual size, the tiling of plans larger than one sheet, the caption of each sheet, the numbers and the centring crosshair on the sheets of the Positioning template, the refusal and reason rules, and the file save.
+**Included**: the export command on the Nail positioning page, the paper size choice, the numbered nail plan at actual size, the tiling of plans larger than one sheet, the caption of each sheet, the numbers and the centering crosshair on the sheets of the Positioning template, the refusal and reason rules, and the file save.
 
 **Not included**:
 
@@ -39,7 +39,7 @@ The Nail positioning page exports the nail plan of the nailing area of the layou
 
 | Item | Impact |
 |---|---|
-| `core/src/exports/` (PDF writer and nail template) | Adds the nail numbers and the centring crosshair to every sheet of the nail template, which serves the nail plan and the Positioning template. Adds the nailing area name to the nail plan sheets only. |
+| `core/src/exports/` (PDF writer and nail template) | Adds the nail numbers and the centering crosshair to every sheet of the nail template, which serves the nail plan and the Positioning template. Adds the nailing area name to the nail plan sheets only. |
 | Positioning template (spec 004, FR-026) and its export tests in `core/tests/exports/` | Its sheets gain the numbers and the crosshair. The export tests that compare its sheets are updated, and the change is reported. |
 | Requirements §8.1 and §12 | §8.1: the nail plan export and its command on the Nail positioning page. §12: points to §8.1. |
 | `tests/ui/automation-ids.md` and the UI scenarios of the Nail positioning page | Gain the export command. The Nails page loses it. |
@@ -80,7 +80,7 @@ The person sees the export command for the nailing area at all times on the Nail
 
 ---
 
-### User Story 3 - A failed or cancelled export changes nothing (Priority: P3)
+### User Story 3 - A failed or canceled export changes nothing (Priority: P3)
 
 The person cancels the save dialog, or the save location cannot be written. The project and the files at that location stay as they were, and the person sees the reason and the next step.
 
@@ -97,7 +97,7 @@ The person cancels the save dialog, or the save location cannot be written. The 
 
 ### User Story 4 - The Positioning template shows the same numbers and crosshair (Priority: P2)
 
-A person prints the nail template of a result on the Positioning page. Each nail carries the number that the instructions show for it, and the sheets show the centring crosshair, as the nail plan does.
+A person prints the nail template of a result on the Positioning page. Each nail carries the number that the instructions show for it, and the sheets show the centering crosshair, as the nail plan does.
 
 **Why this priority**: requirements §8.1 asks for both marks on the nail template. Without the numbers, the printed template cannot be matched to the instructions.
 
@@ -106,7 +106,7 @@ A person prints the nail template of a result on the Positioning page. Each nail
 **Acceptance Scenarios**:
 
 1. **Given** a result with nails that have a label and nails that have none, **When** the person exports the template, **Then** each nail shows its label, or its identifier when it has none, the same number as the instructions show.
-2. **Given** a frame, **When** the person exports its template, **Then** the centring crosshair sits at the centre of the frame's bounding box, on the sheet that holds that point.
+2. **Given** a frame, **When** the person exports its template, **Then** the centering crosshair sits at the center of the frame's bounding box, on the sheet that holds that point.
 3. **Given** the template of any frame, **When** the person looks for an option to turn the numbers or the crosshair off, **Then** no option exists in this version, as for the registration marks.
 
 ---
@@ -129,22 +129,22 @@ A person prints the nail template of a result on the Positioning page. Each nail
 - **FR-002**: The export command MUST be enabled when that layout has stored nails and the project can be exported (saved, with no unsaved changes, no operation running). It MUST NOT require a composition name.
 - **FR-003**: When the export command is disabled, the command MUST give its reason as its help text, with no reason text beside it: "The layout chosen above has no nail to draw on the plan." when the layout has no nails, or the reason of the project otherwise.
 - **FR-004**: Before the file is written, the person MUST choose the paper size, A4 or A3. A4 is the default.
-- **FR-005**: The plan MUST be drawn at actual size (1:1): one millimetre of the nailing area is one millimetre on the printed sheet.
+- **FR-005**: The plan MUST be drawn at actual size (1:1): one millimeter of the nailing area is one millimeter on the printed sheet.
 - **FR-006**: Each nail MUST be drawn as a circle at its position, with its stored diameter.
 - **FR-007**: Each nail MUST carry the number that the manual instructions show for it: its label when it has one, otherwise its identifier. The export MUST NOT renumber the nails.
 - **FR-008**: The numbers MUST read upright when a sheet is viewed in portrait orientation.
-- **FR-009**: The plan MUST show the outline of the nailing area and a centring crosshair at the centre of the nailing area's bounding box.
-- **FR-010**: A plan larger than one sheet MUST be split across sheets, with an overlap of 10 mm between neighbouring sheets and a print margin of 5 mm on all four edges.
+- **FR-009**: The plan MUST show the outline of the nailing area and a centering crosshair at the center of the nailing area's bounding box.
+- **FR-010**: A plan larger than one sheet MUST be split across sheets, with an overlap of 10 mm between neighboring sheets and a print margin of 5 mm on all four edges.
 - **FR-011**: Each sheet MUST show registration marks at the four corners of its printable area, and a caption with the nailing area name, the tile number, the column and the row.
 - **FR-012**: A nail in an overlap band MUST appear on each sheet that shows its area, with the same number.
 - **FR-013**: The file MUST open in common PDF readers and MUST print at actual size when the print dialog is set to 100 % or to no scaling.
 - **FR-014**: The plan MUST be black on white, whatever the display theme (requirements §2.1).
 - **FR-015**: The person MUST choose the file name and the location with the system save dialog. The export MUST NOT write a file before the location is chosen.
 - **FR-016**: The export MUST NOT change the project, the composition, the nailing area or the nails.
-- **FR-017**: A failed or cancelled export MUST NOT leave a partial file at the chosen location, and MUST NOT replace an existing file there.
+- **FR-017**: A failed or canceled export MUST NOT leave a partial file at the chosen location, and MUST NOT replace an existing file there.
 - **FR-018**: Every error of the export MUST be shown with the reason, what stayed unchanged and the next step, and MUST be announced to screen readers (spec 004, FR-037).
 - **FR-019**: Exporting the same plan twice MUST give identical files.
-- **FR-020**: The Positioning template (spec 004, FR-026) MUST show on its sheets the nail numbers of FR-007 and the centring crosshair of FR-009. The numbers and the crosshair are always drawn: no option turns them off in this version.
+- **FR-020**: The Positioning template (spec 004, FR-026) MUST show on its sheets the nail numbers of FR-007 and the centering crosshair of FR-009. The numbers and the crosshair are always drawn: no option turns them off in this version.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -161,15 +161,15 @@ A person prints the nail template of a result on the Positioning page. Each nail
 - **SC-003**: In 100 % of the plans tested, the number printed next to each nail is the number that the manual instructions show for the same nail.
 - **SC-004**: The file opens without error in at least three PDF readers on at least three operating systems.
 - **SC-005**: A plan of 500 nails, the default count, is written in under 5 seconds on the Windows test machine.
-- **SC-006**: In 100 % of the cancelled or failed exports tested, the project is unchanged and no new file is left at the chosen location.
+- **SC-006**: In 100 % of the canceled or failed exports tested, the project is unchanged and no new file is left at the chosen location.
 - **SC-007**: In 100 % of the pairs of exports tested, the two files are identical.
-- **SC-008**: In 100 % of the Positioning template exports tested, each nail shows the number that the instructions show for it, and the crosshair lies at the centre of the frame's bounding box.
+- **SC-008**: In 100 % of the Positioning template exports tested, each nail shows the number that the instructions show for it, and the crosshair lies at the center of the frame's bounding box.
 
 ## Assumptions
 
 - The plan is the nailing area of the composition on screen, drawn with the nails of its last successful Generate nails. When several compositions share a stored nailing area and its nails, each of them gives the same plan.
 - A nail shows its label as its number when it has one, otherwise its identifier, as the format defines it (requirements §9, `nails.json`). The format checks the length of a label, up to 64 bytes, but not its uniqueness, so two nails can show the same number.
-- The defaults are: A4, actual size, a print margin of 5 mm on each edge and an overlap of 10 mm between neighbouring sheets.
+- The defaults are: A4, actual size, a print margin of 5 mm on each edge and an overlap of 10 mm between neighboring sheets.
 - The sheets use the standard PDF font, which covers basic Latin letters, digits and punctuation. Other characters print as "?".
 - This spec covers the Windows Modern UI (WinUI 3) only, as the Nails page does. Each other UI gets the plan with its own Nails page.
 - The person prints the saved file with any PDF reader or print dialog. The application does not send the plan to a printer in this version.

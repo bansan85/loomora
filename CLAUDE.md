@@ -18,11 +18,11 @@
 
 - `docs/implementation` is part of the Loomora project. Claude modifies it without asking, like the rest of the repository, and follows the commit conventions and branch rules of this file for it.
 - Documentation tied to the implementation (not user documentation) lives in a git **submodule**, not in the main repository: the architecture decision records (`adr/`) and the whole validation folder (`validation/`: platforms, verdicts, deliverables, spikes, sources, fallbacks, `evidence/`, `results/<spec>/` for the measurement and test-run records of a spec, and `bug-reports/`). The submodule repository is `../loomora-docs`, checked out at `docs/implementation/`. Building the product never needs it; `git -c protocol.file.allow=always submodule update --init docs/implementation` fetches it when working on the implementation (the relative URL is a local sibling repository, which git refuses as a submodule transport unless `protocol.file.allow=always` is given). `tools/build.py` writes the deliverable records into `docs/implementation/validation/deliverables/` when the submodule is checked out; without it the build still works, prints a warning and writes no record (`tools/validate_records.py` then exits with status 2 and a message). The Spec Kit files stay in `specs/` while a spec is being implemented. **When the implementation of a spec is finished, the whole spec folder moves to `docs/implementation/specs/<id>/`** (a commit on a docs branch that adds it, then a commit in the main repository that removes it from `specs/` and fixes the references); spec 002 (`.loomora` format) was the first one archived, spec 001 (cross-platform) the second. Tools that read a file of an archived spec (the JSON schemas used by `tools/check_loomora.py`) read it there and need the submodule.
-- The owner authorises Claude to modify `docs/implementation`, merge its docs branches and move the submodule pointer without asking. Adding an image still needs the owner's approval (see "Verification and cost").
+- The owner authorizes Claude to modify `docs/implementation`, merge its docs branches and move the submodule pointer without asking. Adding an image still needs the owner's approval (see "Verification and cost").
 - The test drivers (scripts that produced evidence: `gui-driver.py`, `trial-driver.py`, `probe-series.py`, ...) are tooling, not evidence: they live in the main repository under `tools/trials/<platform-id>/` (marked `-text`, because their sha256 is recorded in the verdicts).
 - The requirements document is `docs/requirements-specification.md` (English), in the main repository.
 - Evidence is sorted: each piece goes in a subfolder dedicated to the ADR or the change it belongs to, then to the platform (`validation/evidence/<adr-or-change>/<platform-id>/`).
-- Store evidence only when it proves something new (a new feature or behaviour). Do not store again the same documents that were already validated: the tests (`run_vectors.py`, selftests, Catch2) are the proof that the behaviour is unchanged. A re-run is mentioned in the verdict notes, with its result, not stored again.
+- Store evidence only when it proves something new (a new feature or behavior). Do not store again the same documents that were already validated: the tests (`run_vectors.py`, selftests, Catch2) are the proof that the behavior is unchanged. A re-run is mentioned in the verdict notes, with its result, not stored again.
 
 ## Fallbacks
 
@@ -45,7 +45,7 @@
 
 ## User interfaces
 
-- Every UI, on every platform (Legacy, Modern, MAUI, web), has the **same features and the same interface**: the same screens, controls, texts and behaviour. The functional reference is `docs/requirements-specification.md` (§2.2.1, functional parity).
+- Every UI, on every platform (Legacy, Modern, MAUI, web), has the **same features and the same interface**: the same screens, controls, texts and behavior. The functional reference is `docs/requirements-specification.md` (§2.2.1, functional parity).
 - The layout adapts to the device (responsive design: window or screen size, phone or tablet, input method). The features do not change with the device.
 - A function a platform cannot provide is disabled explicitly and listed in §2.3 of the requirements, never left out silently. A function planned for a later phase is listed in §2.3 as postponed, with its phase.
 - Each UI lives in `ui/<legacy|modern>/<platform>/`, the MAUI UI included (`ui/modern/windows-maui/`).
@@ -62,7 +62,7 @@
 
 ## Development method: TDD
 
-- The project is developed **test-driven (TDD)**. For every change, the tests come first: write the test(s) that describe the expected behaviour, then write the code that makes them pass, then refactor.
+- The project is developed **test-driven (TDD)**. For every change, the tests come first: write the test(s) that describe the expected behavior, then write the code that makes them pass, then refactor.
 - Writing the tests does not mean running them. The tests are run (`verify.py`, `ctest`, `run_vectors.py`, selftests, ...) only when the project owner asks for it; do not run them on your own initiative, not even to see them fail. The report says which tests were written and that they have not been run.
 - This rule overrides the default runs described in "Verification and cost" below for the tests.
 - It applies to every change, whoever makes it: a sub-agent's prompt states it inline (tests first, no test run).
