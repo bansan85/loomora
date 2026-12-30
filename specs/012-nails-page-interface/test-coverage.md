@@ -23,7 +23,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-010 | Stored nailing area read only, name and use count | UI: `nails-stored-nailing-area` |
 | FR-011 | Image tab: the groups Position and size, Orientation, Tone and Filters, collapsed by default, with their controls. Reset all edits outside them | UI: `nails-image-edits` (presence). The collapsed state of the groups is an **owner** check |
 | FR-012 | Rotate left and right by 90 degrees, mirror toggles | UI: `nails-image-edits` |
-| FR-013, FR-014 | Not used: no crop to the support, no centring | none |
+| FR-013, FR-014 | Not used: no crop to the support, no centering | none |
 | FR-015 | Adjustments, and each slider redraws the stage while dragged | UI: `nails-image-edits` (sliders). The continuous redraw is an **owner** check, and its timing is the benchmark of T008 (not run in this task). **gap** for the drag itself |
 | FR-016 | Reset all edits restores the defaults | UI: `nails-image-edits` |
 | FR-017 | Image controls disabled while No image is chosen | UI: `nails-image-edits` |
@@ -36,7 +36,7 @@ Windows desktop, through `python tools/verify.py ui-test-<name>`. The `all` batt
 | FR-024 | Rename and Delete on the Nailing area tab | UI: `nails-name-rename-delete`. Core: `test_composition_rename_to_stored_name_is_refused` in `core/tests/format/test_composition_name.cpp` |
 | FR-025 | WinUI 3 only, controls match the approved design | **owner** check. The design is outside the repository |
 | FR-026 | Automation id and accessible name of each control, listed in `tests/ui/automation-ids.md` | UI: `a11y-names` (part 1 on the tabs it reaches), `nails-saved-and-names` (new, `expect_named` on each tab). The removal of the wizard ids is checked by grep only: **gap** (see gaps) |
-| FR-027 | Scenarios cover each tab, each dropdown, name, rename and delete | UI: the ten `nails-*.json` scenarios and the four Q7 scenarios (`compute-path-unsaved`, `large-project`, `support-layouts-workshop-colour`, `workshop-unsaved`) |
+| FR-027 | Scenarios cover each tab, each dropdown, name, rename and delete | UI: the ten `nails-*.json` scenarios and the four Q7 scenarios (`compute-path-unsaved`, `large-project`, `support-layouts-workshop-color`, `workshop-unsaved`) |
 | FR-028 | Nailing area name unique in the project | Core: `core/tests/placement/test_nailing_area_name_project.cpp` (2 tests) |
 
 ## Acceptance scenarios

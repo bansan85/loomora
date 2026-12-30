@@ -56,7 +56,7 @@ Each entry gives the question, the recommendation and the choice. A line marked 
   - C: draw the name on one line and let the overflow be clipped by the sheet. The name is cut without any sign, so the plan prints a wrong label.
   - Taken: A (no answer). Sent to the core agent.
 
-- [ ] Q10 (group 2, T007): the wasm export list `bridge/wasm/exports.txt` names the PDF export, and the new nail template export is not listed there. Should it be listed? Why it matters: the project rules say a new name is propagated to every list that names its neighbours.
+- [ ] Q10 (group 2, T007): the wasm export list `bridge/wasm/exports.txt` names the PDF export, and the new nail template export is not listed there. Should it be listed? Why it matters: the project rules say a new name is propagated to every list that names its neighbors.
   - A (Recommended, taken): add the new function name to the list, in the same format as the other lines, in its own commit.
   - B: leave the list alone and report it, because the wasm build is not part of this spec.
   - C: remove the nail template from the C API so that no list needs it. This removes a function the spec requires.
@@ -86,9 +86,9 @@ Each entry gives the question, the recommendation and the choice. A line marked 
   - C: leave the branch for the owner to merge alone, and tick the tasks on a separate branch. This splits the task list in two places.
   - Taken: A (no answer).
 
-- [ ] Q15 (group 4, T016): the registration marks are a cross centred on the printable corner, and `mark_inset` keeps the cross on the page with `max(margin, 3 mm)`. So for margins from 1 to 3 mm the marks sit 3 mm inside the page edge, not on the printable corner, and at margin 0 half of each arm is cut by the page edge. How should the corner marks be drawn? Why it matters: FR-011 says the marks are at the four corners of the printable area, and a mark that is off the corner, or cut, does not help the person align the sheets.
+- [ ] Q15 (group 4, T016): the registration marks are a cross centered on the printable corner, and `mark_inset` keeps the cross on the page with `max(margin, 3 mm)`. So for margins from 1 to 3 mm the marks sit 3 mm inside the page edge, not on the printable corner, and at margin 0 half of each arm is cut by the page edge. How should the corner marks be drawn? Why it matters: FR-011 says the marks are at the four corners of the printable area, and a mark that is off the corner, or cut, does not help the person align the sheets.
   - A (Recommended, taken): each corner mark is two arms of 3 mm that start at the printable corner and point into the printable area, for every margin. No arm leaves the page. The nail plan and the Positioning template change together, because they share the function, so the byte expectations that cover the marks change and are listed in the report.
-  - B: keep the centred cross, and use the printable corner only for margins of 3 mm and more. Margins from 0 to 3 mm keep the current drawing, and the deviation is listed in the coverage report. This keeps the Positioning output the same for the usual margins, but the marks differ by margin.
+  - B: keep the centered cross, and use the printable corner only for margins of 3 mm and more. Margins from 0 to 3 mm keep the current drawing, and the deviation is listed in the coverage report. This keeps the Positioning output the same for the usual margins, but the marks differ by margin.
   - C: keep the drawing, and refuse margins below 3 mm with `LOOMORA_ERR_INVALID`. This changes the contract and the UI minimum, which the spec does not ask for.
   - Taken: A (no answer).
 

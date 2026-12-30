@@ -9,7 +9,7 @@ The plan is an output, not a stored entity (spec 013, Key Entities). This docume
 | Nails | `loomora_nail` array | placement output (`loomora_placement_read`) or a stored layout (`loomora_layout_read_nails`) | Positions and diameters in mm, placement frame, y up. `id` is unique within the array. |
 | Labels | one entry per nail, `NULL` when the nail has none | `loomora_layout_nail_label`, or `NULL` for placement output | UTF-8, at most 64 bytes (format rule). |
 | Shape | JSON text, the nailing area parameters | the nailing area on the Nails page | Resolved by `loomora_shape_resolve`. `NULL` for the Positioning template. |
-| Frame box | `width_mm`, `height_mm` | the frame of the Positioning template | Used only when the shape is `NULL`. The origin is the centre of the box. |
+| Frame box | `width_mm`, `height_mm` | the frame of the Positioning template | Used only when the shape is `NULL`. The origin is the center of the box. |
 | Nailing area name | UTF-8 text, or `NULL` | the nailing area | Printed in the caption of each sheet. |
 | Paper | `A4` or `A3` | the person | Default A4. |
 | Margin | 0 to 50 mm | the page | Default 5 mm. |
@@ -18,8 +18,8 @@ The plan is an output, not a stored entity (spec 013, Key Entities). This docume
 
 ## 2. Frame and box
 
-1. When the shape is given, the core resolves the outline, converts it to the placement frame, and takes its bounding box. The origin of the sheets is the centre of that box.
-2. When the shape is `NULL`, the box is `width_mm` by `height_mm`, centred on the origin (the frame centre, as today).
+1. When the shape is given, the core resolves the outline, converts it to the placement frame, and takes its bounding box. The origin of the sheets is the center of that box.
+2. When the shape is `NULL`, the box is `width_mm` by `height_mm`, centered on the origin (the frame center, as today).
 3. Every nail and every outline point is moved by the same offset, so the outline and the nails stay in one frame.
 
 ## 3. Numbers
@@ -33,8 +33,8 @@ Numbers are unique per array only when the labels are unique. The format does no
 
 ## 4. Sheets
 
-- The sheets follow the existing tiling: the printable area is the page less the margin, and neighbouring tiles overlap by the overlap value.
-- Each sheet has the outline (nail plan only), the nails that fall in its area (a nail in an overlap band is drawn on both sheets with the same number), the crosshair when its centre lies on the sheet, the registration marks at the corners of the printable area, and a caption.
+- The sheets follow the existing tiling: the printable area is the page less the margin, and neighboring tiles overlap by the overlap value.
+- Each sheet has the outline (nail plan only), the nails that fall in its area (a nail in an overlap band is drawn on both sheets with the same number), the crosshair when its center lies on the sheet, the registration marks at the corners of the printable area, and a caption.
 - The caption has the nailing area name (nail plan only), the scale, the overlap, the tile number, the column and the row.
 
 ## 5. Refusals
@@ -47,4 +47,4 @@ Numbers are unique per array only when the labels are unique. The format does no
 | A nail with a non-finite value or a negative diameter | `LOOMORA_ERR_INVALID_ITEM` |
 | A label longer than 64 bytes, or not UTF-8 | `LOOMORA_ERR_INVALID_ITEM` |
 | A shape refused by `loomora_shape_resolve` | the code of the resolver |
-| The sink or the progress callback stops the export | `LOOMORA_ERR_CANCELLED` |
+| The sink or the progress callback stops the export | `LOOMORA_ERR_CANCELED` |

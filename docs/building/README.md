@@ -133,7 +133,7 @@ The pages are the `dist/` folders under `$LOOMORA_BUILD_DIR` (default `$HOME/loo
 
 ## Continuous integration
 
-Seven workflows in `.github/workflows/` build and test on GitHub what a hosted runner can run (decisions and measured facts: ADR 0018, `docs/implementation/adr/0018-ci-github-hosted-runners.md`). Every one of them runs on each push to any branch and on each pull request from a fork (a pull request from this repository is already covered by the push of its branch). Rules common to all: actions pinned by full commit SHA, `permissions: contents: read`, `persist-credentials: false`, outdated runs cancelled, a timeout on every job, a `changes` job that skips what a change cannot affect, and a final `gate` job.
+Seven workflows in `.github/workflows/` build and test on GitHub what a hosted runner can run (decisions and measured facts: ADR 0018, `docs/implementation/adr/0018-ci-github-hosted-runners.md`). Every one of them runs on each push to any branch and on each pull request from a fork (a pull request from this repository is already covered by the push of its branch). Rules common to all: actions pinned by full commit SHA, `permissions: contents: read`, `persist-credentials: false`, outdated runs canceled, a timeout on every job, a `changes` job that skips what a change cannot affect, and a final `gate` job.
 
 | Workflow file | Trigger | Runner | What it checks | Artifacts (14 days) | Local equivalent |
 |---|---|---|---|---|---|

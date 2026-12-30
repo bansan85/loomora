@@ -60,7 +60,7 @@ The Nails page keeps its list of nailing areas and compositions. A new item open
 
 ### User Story 1 - Choose the support, the nailing area and the image from dropdowns (Priority: P1)
 
-A person opens the Source tab. Support and Image are dropdowns, and the nailing area is chosen in the Nailing area dropdown of the Nailing area tab. The Nailing area and Image dropdowns show a thumbnail for each entry, so the person recognises a shape or an image without reading its name.
+A person opens the Source tab. Support and Image are dropdowns, and the nailing area is chosen in the Nailing area dropdown of the Nailing area tab. The Nailing area and Image dropdowns show a thumbnail for each entry, so the person recognizes a shape or an image without reading its name.
 
 **Why this priority**: every composition starts here. No other tab can be used before a support is chosen.
 
@@ -206,9 +206,9 @@ The Source tab has a Name field. The name is required before Generate, which sav
 
 **Image tab**
 
-- **FR-011**: The Image tab holds these groups, collapsed by default. Position and size holds Image x and Image y (mm, from the centre of the crop frame) and Size (10 to 300 percent, default 100). Orientation holds rotate left, rotate right, mirror horizontal, mirror vertical and Rotation (from -180 to 180 degrees). Tone holds Brightness, Contrast and Gamma. Filters holds Blur, Threshold, Grayscale and Invert. Reset all edits sits outside the groups.
+- **FR-011**: The Image tab holds these groups, collapsed by default. Position and size holds Image x and Image y (mm, from the center of the crop frame) and Size (10 to 300 percent, default 100). Orientation holds rotate left, rotate right, mirror horizontal, mirror vertical and Rotation (from -180 to 180 degrees). Tone holds Brightness, Contrast and Gamma. Filters holds Blur, Threshold, Grayscale and Invert. Reset all edits sits outside the groups.
 - **FR-012**: Rotate left and rotate right turn the image by 90 degrees. Mirror horizontal and mirror vertical are toggles.
-- FR-013 and FR-014 are not used: the image has no crop to the support and no centring.
+- FR-013 and FR-014 are not used: the image has no crop to the support and no centering.
 - **FR-015**: The adjustments are Brightness (-100 to 100, default 0), Contrast (-100 to 100, default 0), Gamma (0.1 to 3, default 1), Blur (0 to 100, default 0), Threshold (0 to 255, off until its check is on, the slider then sets the value) and two checkboxes, Grayscale and Invert. Each adjustment changes the image on the stage continuously while its slider is dragged.
 - **FR-016**: Reset all edits restores Image x, Image y, orientation, rotation, size and the adjustments to their defaults.
 - **FR-017**: Every image control is disabled while No image is chosen.
@@ -264,5 +264,5 @@ The Source tab has a Name field. The name is required before Generate, which sav
 - The rules of spec 011 (availability, storage, refusals, sharing and Compute path) stay as they are. Files saved before this change are not supported (see Not included).
 - Open point: whether Generate should also write the `.loomora` file is not decided. Today only the title-bar Save writes it.
 - Open point: a filter that would keep only the nailing areas whose nails do not depend on the image content is not implemented. The model has no flag for it, because only the fills depend on the image. The Nailing area dropdown lists every stored nailing area of the support.
-- The Compute path page fills, when it opens, only the fields the project does not hold. These are the composition (when the project has exactly one), the first spool, the maximum string length in metres (the length of that spool) and the number of lines. The number of lines is the spool length in millimetres divided by the smaller side of the extent of the nails of the layout, rounded to the nearest integer and kept between 1 and the field maximum. It stays empty when there is no composition, no spool, no nail, or when that side is 0. A choice made later on the page fills nothing. The opacity field shows the opacity of the chosen spool, and 0.1 is the default of a new spool.
+- The Compute path page fills, when it opens, only the fields the project does not hold. These are the composition (when the project has exactly one), the first spool, the maximum string length in meters (the length of that spool) and the number of lines. The number of lines is the spool length in millimeters divided by the smaller side of the extent of the nails of the layout, rounded to the nearest integer and kept between 1 and the field maximum. It stays empty when there is no composition, no spool, no nail, or when that side is 0. A choice made later on the page fills nothing. The opacity field shows the opacity of the chosen spool, and 0.1 is the default of a new spool.
 - Open point: when the page opens with a composition and no spool, the line count stays empty and the maximum string length keeps its value. The computed defaults need a spool, so the static defaults (3000 lines, 300 m) do not apply in that case. Whether they should is not decided.

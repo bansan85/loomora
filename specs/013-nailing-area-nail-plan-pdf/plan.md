@@ -6,7 +6,7 @@
 
 ## Summary
 
-The Nails page exports the nail plan of the nailing area on screen as a PDF: the nailing area outline, each nail as a circle with its number, a centring crosshair and registration marks, drawn at actual size on A4 or A3 sheets. The Positioning template (spec 004) gets the same numbers and crosshair.
+The Nails page exports the nail plan of the nailing area on screen as a PDF: the nailing area outline, each nail as a circle with its number, a centering crosshair and registration marks, drawn at actual size on A4 or A3 sheets. The Positioning template (spec 004) gets the same numbers and crosshair.
 
 Technical approach: the PDF is built by the core, in the existing PDF template writer (`core/src/exports/`, spec 004 research D8). One new additive C function takes the nails, their labels and an optional nailing area outline, and returns the PDF through the sink the UI already uses. The core resolves the outline from the nailing area's shape parameters and converts it to the placement frame, so no geometry is computed in the UI (constitution II). The WinUI 3 UI adds the export command to the Nails page and reuses the partial-file save of `PrintExport.cs`.
 
@@ -89,7 +89,7 @@ core/
 
 ui/modern/windows-winui3/
 ├── Native.cs                       # + LibraryImport of loomora_export_nail_template
-├── Session/PrintExport.cs          # + plan export, and Positioning uses the labelled call
+├── Session/PrintExport.cs          # + plan export, and Positioning uses the labeled call
 └── Prototype/Pages/
     ├── NailsPage.xaml              # export command removed (moved to PositioningPage.xaml)
     ├── NailsPage.xaml.cs           # + enable and disable rules of the command
@@ -116,13 +116,13 @@ Resolved in [research.md](research.md). No `NEEDS CLARIFICATION` marker remains.
 
 **Tests first** (constitution IV, to be written before any code):
 
-1. `test_nail_template.cpp`: numbers from labels and from ids. The 64-byte label limit is checked. A nailing area outline gives a box centred on its bounding box, and the crosshair sits at the centre. A plan of 10,001 sheets is refused, and a NULL input is refused. A cancelled sink gives `LOOMORA_ERR_CANCELLED`.
+1. `test_nail_template.cpp`: numbers from labels and from ids. The 64-byte label limit is checked. A nailing area outline gives a box centered on its bounding box, and the crosshair sits at the center. A plan of 10,001 sheets is refused, and a NULL input is refused. A canceled sink gives `LOOMORA_ERR_CANCELED`.
 2. `test_pdf_writer.cpp` and `test_exports.cpp`: the numbers and the crosshair are in the content of every sheet. The output of two runs is identical.
-3. UI scenario `nails-nailing-area-plan-pdf.json`: the command is disabled with each reason, the export writes a file, a cancelled export writes nothing.
+3. UI scenario `nails-nailing-area-plan-pdf.json`: the command is disabled with each reason, the export writes a file, a canceled export writes nothing.
 
 ## Post-design Constitution Check
 
-Re-checked after Phase 1: all principles still pass. The contract adds one C function and one struct. No existing signature changes. `loomora_export_pdf_template` keeps its signature and gains the numbers and the crosshair in its output (spec 013, FR-020). That output change is a documented behaviour change, not a signature break.
+Re-checked after Phase 1: all principles still pass. The contract adds one C function and one struct. No existing signature changes. `loomora_export_pdf_template` keeps its signature and gains the numbers and the crosshair in its output (spec 013, FR-020). That output change is a documented behavior change, not a signature break.
 
 ## Risks and open points
 

@@ -14,7 +14,7 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Decision**: the UI passes the nailing area's shape parameters as JSON, the same text it passes to placement in the `shape` member. The core resolves the outline with `loomora_shape_resolve`, then converts it to the placement frame.
 
-**Rationale**: `loomora_shape_resolve` returns points in y-down order, centred at the origin (`core/src/shape/shape.hpp`). The placement frame is y-up. The conversion already exists in the placement code (`core/src/placement/params.cpp`), and reusing it keeps the outline and the nails in one frame. The UI never computes geometry.
+**Rationale**: `loomora_shape_resolve` returns points in y-down order, centered at the origin (`core/src/shape/shape.hpp`). The placement frame is y-up. The conversion already exists in the placement code (`core/src/placement/params.cpp`), and reusing it keeps the outline and the nails in one frame. The UI never computes geometry.
 
 **Alternatives considered**: the UI passes the outline points (rejected: the UI would convert y and resolve shapes, which breaks constitution II). The UI passes the points already converted (same problem).
 
@@ -24,7 +24,7 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Rationale**: the format defines the label as "the number displayed on the template and in the player, if it differs from `id`" (requirements §9, `nails.json`). This gives the number the instructions show. Placement output has no labels: `loomora_placement_read` writes ids 1 to N in generation order.
 
-**Alternatives considered**: always the identifier (rejected: the plan would not match labelled instructions). A new numbering 1 to N in stored order (rejected by the owner, spec 013 Clarifications).
+**Alternatives considered**: always the identifier (rejected: the plan would not match labeled instructions). A new numbering 1 to N in stored order (rejected by the owner, spec 013 Clarifications).
 
 **Decided by the owner**: the nails that an image-dependent fill computes are numbered with the identifiers of their run. The string playback uses the same numbers.
 
@@ -38,11 +38,11 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 ## R5: Drawing the numbers and the crosshair
 
-**Decision**: each number is drawn in Helvetica at 6 pt, starting 0.5 mm to the right of the circle and centred vertically on it. The crosshair is the existing `Content::cross` at the origin of the box (the centre of the frame or of the outline's bounding box). The outline is a new `Content::polygon`, a closed path of `m l ... h S`.
+**Decision**: each number is drawn in Helvetica at 6 pt, starting 0.5 mm to the right of the circle and centered vertically on it. The crosshair is the existing `Content::cross` at the origin of the box (the center of the frame or of the outline's bounding box). The outline is a new `Content::polygon`, a closed path of `m l ... h S`.
 
 **Rationale**: the writer has `text`, `cross` and `circle`. Helvetica digits all have the same width (556 units of 1000), so numbers of identifiers need no width table. Labels may contain letters, whose widths differ. The plan accepts a small overlap risk for labels (plan.md, risk 3) and does not add a width table in this version.
 
-**Alternatives considered**: centre the number in the circle (rejected: small nails cannot hold a number legibly). A width table for every letter (rejected: more code for a rare case).
+**Alternatives considered**: center the number in the circle (rejected: small nails cannot hold a number legibly). A width table for every letter (rejected: more code for a rare case).
 
 ## R6: Caption and nailing area name
 
@@ -54,7 +54,7 @@ Each decision answers one question of the Technical Context of [plan.md](plan.md
 
 **Decision**: the UI reuses the partial-file save of `PrintExport.cs`: the bytes go to a partial file, which replaces the destination only when the export succeeds. Cancel uses the operation of the session that `PrintExport.cs` already uses.
 
-**Rationale**: spec 013, FR-015 to FR-017 and SC-006 match the existing behaviour of the Positioning template export. Reusing it avoids a second save path.
+**Rationale**: spec 013, FR-015 to FR-017 and SC-006 match the existing behavior of the Positioning template export. Reusing it avoids a second save path.
 
 ## R8: Where the nails come from on the Nails page
 

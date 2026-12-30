@@ -23,7 +23,7 @@ LOOMORA_API int32_t loomora_export_nail_template(const loomora_pdf_template_opti
                                                  loomora_progress_fn cb);
 ```
 
-### Behaviour
+### Behavior
 
 - Every nail is drawn as a circle of its diameter, at its position, with its number (data-model.md, section 3).
 - The crosshair is drawn at the origin of the box, on each sheet that holds it.
@@ -37,7 +37,7 @@ LOOMORA_API int32_t loomora_export_nail_template(const loomora_pdf_template_opti
 |------|------|
 | `LOOMORA_ERR_INVALID` | NULL options, input or sink. `nail_count` above 0 with NULL `nails`. An option out of range. More than 10,000 sheets. `scale_percent` not 100 with a shape. |
 | `LOOMORA_ERR_INVALID_ITEM` | A non-finite position or a negative diameter. A label that is not UTF-8 or is longer than 64 bytes. A shape refused by `loomora_shape_resolve` (the code and field of the resolver are kept). |
-| `LOOMORA_ERR_CANCELLED` | The sink or the progress callback stops the export |
+| `LOOMORA_ERR_CANCELED` | The sink or the progress callback stops the export |
 | `LOOMORA_ERR_NO_MEMORY` | Memory runs out |
 | `LOOMORA_ERR_INTERNAL` | Any other failure |
 
@@ -67,4 +67,4 @@ The page reads the nails of the layout (`CompositionStage.ReadNailsAsync`), thei
 
 ## 3. Positioning template
 
-The Positioning page calls `loomora_export_nail_template` with the labels of its layout and no shape, so the sheets show the labels. Its options are the paper, the overlap and the margin (`positioning.tiling-paper-size-combo`, `positioning.overlap-in-millimetres-box`, `positioning.margin-box`). The page has no scale control.
+The Positioning page calls `loomora_export_nail_template` with the labels of its layout and no shape, so the sheets show the labels. Its options are the paper, the overlap and the margin (`positioning.tiling-paper-size-combo`, `positioning.overlap-in-millimeters-box`, `positioning.margin-box`). The page has no scale control.
