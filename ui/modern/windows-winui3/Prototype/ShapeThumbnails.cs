@@ -25,7 +25,7 @@ internal static class ShapeThumbnails
     // The space left around an outline in its thumbnail, in px, so that the line of the outline stays inside the square.
     private const double ThumbnailMargin = 2;
 
-    // An outline scaled to fit a square of `side` px with `margin` px around it: the proportions are kept and the outline is centred
+    // An outline scaled to fit a square of `side` px with `margin` px around it: the proportions are kept and the outline is centered
     // on both axes. The points are x, y pairs with y up, so the greatest y is drawn at the top. The caller gives at least one point.
     internal static List<Point> FitPoints(IReadOnlyList<(double X, double Y)> points, double side, double margin)
     {
@@ -67,8 +67,8 @@ internal static class ShapeThumbnails
             show(bitmap);
     }
 
-    // The thumbnail of a support, as the Supports page lists it: the outline filled with the colour of the support, and the outline in
-    // the accent colour (black or white where the accent does not read on the fill), at the thickness of the support outline.
+    // The thumbnail of a support, as the Supports page lists it: the outline filled with the color of the support, and the outline in
+    // the accent color (black or white where the accent does not read on the fill), at the thickness of the support outline.
     internal static UIElement SupportThumbnail(FrameInfo support)
     {
         IReadOnlyList<(double X, double Y)> outline = StringStage.OutlineOf(support).Points;

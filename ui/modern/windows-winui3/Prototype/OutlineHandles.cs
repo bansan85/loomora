@@ -41,14 +41,14 @@ internal static class OutlineHandles
     {
         double middleX = (bounds.Left + bounds.Right) / 2;
         double middleY = (bounds.Top + bounds.Bottom) / 2;
-        Point[] centres =
+        Point[] centers =
         {
             new Point(bounds.Left, bounds.Top), new Point(middleX, bounds.Top), new Point(bounds.Right, bounds.Top),
             new Point(bounds.Left, middleY), new Point(bounds.Right, middleY),
             new Point(bounds.Left, bounds.Bottom), new Point(middleX, bounds.Bottom), new Point(bounds.Right, bounds.Bottom),
         };
         var group = new GeometryGroup();
-        foreach (Point c in centres)
+        foreach (Point c in centers)
             group.Children.Add(new RectangleGeometry
             {
                 Rect = new Rect(c.X - GripHalfPx, c.Y - GripHalfPx, 2 * GripHalfPx, 2 * GripHalfPx),

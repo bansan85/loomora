@@ -1,7 +1,7 @@
 // The --ui-test process as the user starts it: it does not show a window. It prepares the work
 // directory (the fixtures of the scenario's `files`), starts the application as a child process
 // that runs the window steps (UiTestApp, a "segment"), relays its result lines, and does itself
-// what must happen outside the application: the file steps (UiTestFiles) and the judgement of
+// what must happen outside the application: the file steps (UiTestFiles) and the judgment of
 // close and restart, which pass only when the application process really exits.
 //
 // Talk with the child: its standard output carries the result lines, and the line

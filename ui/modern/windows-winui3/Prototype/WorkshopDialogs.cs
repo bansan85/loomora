@@ -13,7 +13,7 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class WorkshopDialogs
 {
-    // Asks for a new name, pre-filled with the current one. Returns null when cancelled or left empty.
+    // Asks for a new name, pre-filled with the current one. Returns null when canceled or left empty.
     public static async Task<string?> RenameAsync(XamlRoot root, string current)
     {
         TextBox box = new TextBox { Text = current, MinWidth = 320 };
@@ -36,7 +36,7 @@ internal static class WorkshopDialogs
     }
 
     // The unweaving wizard (§10.3), one dialog that moves from stage to stage. The nails answered go to the backend
-    // (loomora_workshop_unweave). Returns the step to resume at when the user chooses Resume here, null when cancelled.
+    // (loomora_workshop_unweave). Returns the step to resume at when the user chooses Resume here, null when canceled.
     // The spools are the spools of the project (SpoolItems), listed when the result is interleaved. The convention is the
     // winding convention of the settings (WindingConvention), used for the steps the candidates are read in.
     public static async Task<int?> UnweaveAsync(XamlRoot root, WorkshopReader reader, int currentStep, bool interleaved,
@@ -227,7 +227,7 @@ internal static class WorkshopDialogs
             _spoolChoice = new RadioButtons
             {
                 Header = "Spool of the last nail",
-                ItemsSource = spools.Select(spool => spool.Name + ", " + spool.Colour).ToList(),
+                ItemsSource = spools.Select(spool => spool.Name + ", " + spool.Color).ToList(),
             };
             AutomationProperties.SetAutomationId(_spoolChoice, "unweave.spool-group");
 

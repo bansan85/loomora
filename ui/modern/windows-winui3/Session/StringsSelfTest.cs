@@ -223,7 +223,7 @@ internal static class StringsSelfTest
         Expect(failures, source?.Sets.Any(s => s.Id == f.Set.Id) == true, "the nail source of the image must list its set");
     }
 
-    // The defaults of a String come from the core: the spool length in metres, and the length over the smaller side of an anchored
+    // The defaults of a String come from the core: the spool length in meters, and the length over the smaller side of an anchored
     // support (200 mm here). A String without a spool has neither.
     private static async Task CheckStringDefaults(List<string> failures, Fixture f)
     {
@@ -404,7 +404,7 @@ internal static class StringsSelfTest
         if (!created.Succeeded)
             return Refused(failures, "the project cannot be created", created.Reason);
 
-        string spoolJson = SpoolItems.NewJson("Spool", "#000000", SpoolItems.NewOpacity, 0.1, 1000 * SpoolItems.MillimetresPerMetre);
+        string spoolJson = SpoolItems.NewJson("Spool", "#000000", SpoolItems.NewOpacity, 0.1, 1000 * SpoolItems.MillimetersPerMeter);
         uint spool = 0;
         SessionResult spoolAdded = await session.EditAsync(editor => Native.EditorAddSpool(editor, spoolJson, out spool));
         if (!spoolAdded.Succeeded)
@@ -443,9 +443,9 @@ internal static class StringsSelfTest
             },
         }.ToJsonString();
         JobsCheck check = await session.CheckJobsAsync(typeText);
-        if (!check.Succeeded || check.Normalised == null)
+        if (!check.Succeeded || check.Normalized == null)
             return Refused(failures, "the image type cannot be checked", check.Message);
-        SessionResult typed = await session.SetComputeAsync(check.Normalised);
+        SessionResult typed = await session.SetComputeAsync(check.Normalized);
         if (!typed.Succeeded)
             return Refused(failures, "the image type cannot be stored", typed.Reason);
 

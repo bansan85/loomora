@@ -322,7 +322,7 @@ public sealed partial class StringPage
     // The spools the picker lists, in the order of the project.
     private IEnumerable<SpoolItem> PickerSpools() => SpoolPicker.ItemsSource as IEnumerable<SpoolItem> ?? Array.Empty<SpoolItem>();
 
-    // The move buttons act on the row selected in the order list. Each is enabled when that spool has a neighbour in its direction,
+    // The move buttons act on the row selected in the order list. Each is enabled when that spool has a neighbor in its direction,
     // and only while the editing controls are enabled.
     private void ShowMoveButtons()
     {
@@ -372,7 +372,7 @@ public sealed partial class StringPage
         });
     }
 
-    // The position is in millimetres from the centre of the support. The stage turns it into the stored pan and crop.
+    // The position is in millimeters from the center of the support. The stage turns it into the stored pan and crop.
     private void Image_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (_loading || double.IsNaN(ImageXBox.Value) || double.IsNaN(ImageYBox.Value))
@@ -469,8 +469,8 @@ public sealed partial class StringPage
             _ = RefreshPreviewAsync();
             return;
         }
-        UpdateOpacity(); // the field shows the stored opacity again: a refused or cancelled change is not kept
-        if (!result.Cancelled)
+        UpdateOpacity(); // the field shows the stored opacity again: a refused or canceled change is not kept
+        if (!result.Canceled)
             Notice.Error("Save the opacity", result.Reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
                          "Change the opacity, then try again.");
     }
@@ -521,7 +521,7 @@ internal static class SpoolOrder
     internal static bool CanMoveNow(bool editable, IReadOnlyList<uint> order, uint? selected, SpoolStep step) =>
         editable && selected is uint id && CanMove(order, id, step);
 
-    // The order with the spool swapped with its neighbour in the step. The order does not change when the spool cannot move.
+    // The order with the spool swapped with its neighbor in the step. The order does not change when the spool cannot move.
     internal static IReadOnlyList<uint> Moved(IReadOnlyList<uint> order, uint id, SpoolStep step)
     {
         if (!CanMove(order, id, step))

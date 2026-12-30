@@ -671,7 +671,7 @@ internal sealed partial class ScenarioRunner
     }
 
     // `{"tap": "<id>"[, "at": {"x": fx, "y": fy}]}`: a tap on a stage at a point given as fractions of its width and height
-    // (the centre when `at` is absent). The pointer cannot be sent to a window that may not be in front, so the step gives the
+    // (the center when `at` is absent). The pointer cannot be sent to a window that may not be in front, so the step gives the
     // point to the handler the stage's own Tapped event calls (as `drop` calls the drop handler when no OLE target is reachable).
     private async Task TapAsync(JsonElement step, string label, int timeout)
     {

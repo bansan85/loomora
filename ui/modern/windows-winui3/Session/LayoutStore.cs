@@ -19,7 +19,7 @@ using Microsoft.UI.Xaml;
 namespace Loomora.WinUI.Session;
 
 // A support of the project, with what a preview and an import need: its size, its outline (x, y pairs in mm from
-// the centre, y up), its colour and its JSON, which the import checks the nails against.
+// the center, y up), its color and its JSON, which the import checks the nails against.
 internal sealed class FrameInfo
 {
     internal FrameInfo(uint id, string name, bool is3D, double widthMm, double heightMm, double[] outline, string background,
@@ -42,7 +42,7 @@ internal sealed class FrameInfo
     public double HeightMm { get; }
     public double[] Outline { get; }
 
-    // The colour of the support ("#rrggbb"), read with the frame: SupportStore.DefaultBackground when it has none or is invalid.
+    // The color of the support ("#rrggbb"), read with the frame: SupportStore.DefaultBackground when it has none or is invalid.
     public string Background { get; }
     public string Json { get; }
 
@@ -188,9 +188,9 @@ internal sealed class LayoutStore
                         }
                     }
                 }
-                string? colour = root.TryGetProperty("background", out JsonElement b) && b.ValueKind == JsonValueKind.String
+                string? color = root.TryGetProperty("background", out JsonElement b) && b.ValueKind == JsonValueKind.String
                     ? b.GetString() : null;
-                string background = Prototype.SupportStore.NormaliseColour(colour) ?? Prototype.SupportStore.DefaultBackground;
+                string background = Prototype.SupportStore.NormalizeColor(color) ?? Prototype.SupportStore.DefaultBackground;
                 frames.Add(new FrameInfo(id, name, is3D, width, height, outline.ToArray(), background, json));
             }
             catch (JsonException)
@@ -398,7 +398,7 @@ internal sealed class LayoutStore
             await session.EditAsync(handle => Native.EditorRemoveItem(handle, Native.KindLayout, id, 0));
             return SessionResult.Fail(refused.Code, refused.Reason, "The layout was not added.");
         }
-        SessionResult stored = await session.SetComputeAsync(check!.Normalised);
+        SessionResult stored = await session.SetComputeAsync(check!.Normalized);
         if (!stored.Succeeded)
         {
             await session.EditAsync(handle => Native.EditorRemoveItem(handle, Native.KindLayout, id, 0));
@@ -419,7 +419,7 @@ internal sealed class LayoutStore
                              edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm ||
                              edit.MaxNails != current.MaxNails || !SameNailingArea(edit.NailingAreaJson, current.NailingAreaJson) ||
                              edit.Outline != current.Outline || (edit.Method != null && edit.Method != current.Method);
-        byte[]? normalisedJobs = null;
+        byte[]? normalizedJobs = null;
         if (paramsChanged)
         {
             string? jobs = BuildJobs(existing.Id, edit, out string problem);
@@ -428,10 +428,10 @@ internal sealed class LayoutStore
             JobsCheck check = await session.CheckJobsAsync(jobs);
             if (!check.Succeeded)
                 return SessionResult.Fail(Native.ErrInvalidItem, check.Message, Untouched);
-            normalisedJobs = check.Normalised;
+            normalizedJobs = check.Normalized;
         }
 
-        // 2. The name (never has dependents; it is undone when the nails are then refused or cancelled).
+        // 2. The name (never has dependents; it is undone when the nails are then refused or canceled).
         bool nameChanged = edit.Name != existing.Name;
         if (nameChanged)
         {
@@ -455,7 +455,7 @@ internal sealed class LayoutStore
             if (removesUsedNail && !await RunPrompt.ConfirmStopAsync(root,
                     "A nail of the layout \"" + edit.Name + "\" is removed, and a computation is running that uses it.",
                     "Stop and remove"))
-                replaced = SessionResult.Fail(Native.ErrCancelled, "The change was cancelled.", Untouched);
+                replaced = SessionResult.Fail(Native.ErrCanceled, "The change was canceled.", Untouched);
             else
             {
                 if (removesUsedNail)
@@ -480,9 +480,9 @@ internal sealed class LayoutStore
         // 4. The labels, the parameters and the offset: the nails are in the project now, so a refusal here keeps them.
         if (failure == null)
             failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
-        if (failure == null && normalisedJobs != null)
+        if (failure == null && normalizedJobs != null)
         {
-            SessionResult stored = await session.SetComputeAsync(normalisedJobs);
+            SessionResult stored = await session.SetComputeAsync(normalizedJobs);
             if (!stored.Succeeded)
                 failure = stored;
         }

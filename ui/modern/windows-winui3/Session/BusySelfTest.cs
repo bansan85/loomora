@@ -21,7 +21,7 @@ internal static class BusySelfTest
             failures.Add("the project of the busy check cannot be created: " + created.Reason);
             return;
         }
-        string spoolJson = SpoolItems.NewJson("Spool", "#000000", SpoolItems.NewOpacity, 0.1, 1000 * SpoolItems.MillimetresPerMetre);
+        string spoolJson = SpoolItems.NewJson("Spool", "#000000", SpoolItems.NewOpacity, 0.1, 1000 * SpoolItems.MillimetersPerMeter);
         SessionResult added = await session.EditAsync(editor => Native.EditorAddSpool(editor, spoolJson, out _));
         if (!added.Succeeded)
         {

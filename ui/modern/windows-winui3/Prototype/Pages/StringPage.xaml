@@ -8,13 +8,13 @@
     <Page.Resources>
         <DataTemplate x:Key="SpoolPickTemplate">
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <!-- The spool drawn in its colour, as on the Spools page. -->
+                <!-- The spool drawn in its color, as on the Spools page. -->
                 <local:SpoolIcon WoundString="{Binding Fill}" Width="22" Height="22" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
 
-        <!-- The row of a String, as the Supports rows draw it: the outline of its support, filled with the colour of the support, and the
+        <!-- The row of a String, as the Supports rows draw it: the outline of its support, filled with the color of the support, and the
              image of the String over it, in one 48 px box. Each part is drawn only when the String has it. The "…" button opens the menu. -->
         <DataTemplate x:Key="StringItemTemplate">
             <Grid Style="{StaticResource ListRow}">
@@ -219,11 +219,11 @@
                                     <StackPanel x:Name="ImagePositionRow" Orientation="Horizontal" Spacing="12">
                                         <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.5"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Image_ValueChanged"
-                                                   AutomationProperties.Name="Image x in millimetres from the centre of the support"
+                                                   AutomationProperties.Name="Image x in millimeters from the center of the support"
                                                    AutomationProperties.AutomationId="string.image-x-number" />
                                         <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.5"
                                                    SpinButtonPlacementMode="Compact" ValueChanged="Image_ValueChanged"
-                                                   AutomationProperties.Name="Image y in millimetres from the centre of the support"
+                                                   AutomationProperties.Name="Image y in millimeters from the center of the support"
                                                    AutomationProperties.AutomationId="string.image-y-number" />
                                     </StackPanel>
                                     <Slider x:Name="SizeSlider" Header="Size (%)" Minimum="10" Maximum="300" StepFrequency="1"
@@ -350,11 +350,11 @@
                                        AutomationProperties.AutomationId="string.greedy-params-hint-text" />
                             <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
                                 <Border x:Name="LambdaFrame" Style="{StaticResource FieldFrame}">
-                                    <NumberBox x:Name="LambdaBox" Header="Regularisation λ" Value="0.1" SmallChange="0.01"
+                                    <NumberBox x:Name="LambdaBox" Header="Regularization λ" Value="0.1" SmallChange="0.01"
                                            SpinButtonPlacementMode="Compact"
-                                           AutomationProperties.Name="Regularisation lambda"
-                                           AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation."
-                                           AutomationProperties.AutomationId="string.regularisation-lambda-number" />
+                                           AutomationProperties.Name="Regularization lambda"
+                                           AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularization."
+                                           AutomationProperties.AutomationId="string.regularization-lambda-number" />
                                 </Border>
                                 <CheckBox x:Name="NonNegativeCheck" Content="Non-negative (NNLS)" Click="SavedToggle_Click"
                                           AutomationProperties.Name="Non-negative least squares"

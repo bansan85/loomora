@@ -200,7 +200,7 @@ internal static class ResultRowSource
         SessionResult removed = await DependentsDialog.EditAsync(root, session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindResult, row.Id, confirm),
             Native.KindResult, row.Id, DependentsChange.Remove, "Removing the result \"" + row.Name + "\"");
-        if (removed.Cancelled)
+        if (removed.Canceled)
             return;
         if (!removed.Succeeded)
             Notice.Error("Removal of \"" + row.Name + "\"", removed.Reason, removed.Unchanged,

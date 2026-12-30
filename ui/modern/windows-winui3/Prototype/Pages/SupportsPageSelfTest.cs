@@ -1,6 +1,6 @@
 // The checks of the Supports editor that need no UI: the Shape and Fixed nails sub-tabs share one layout (the rail beside the
 // stage on a wide page, under it on a narrow one), the stage of Shape names the size of the support, and the outline of a support
-// is the accent colour where it reads on the fill, else black or white (SupportStore.OutlineColour), and it is drawn 2 px wide
+// is the accent color where it reads on the fill, else black or white (SupportStore.OutlineColor), and it is drawn 2 px wide
 // (DrawingStyle.SupportThickness). The Shape and Fixed nails sub-tabs, the ranges and the reasons of the fixed nail sets, the
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
 // changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
@@ -38,7 +38,7 @@ internal static class SupportsPageSelfTest
         CheckRunEnds(failures);
         CheckGridSpacingRule(failures);
         CheckAreaHandles(failures);
-        CheckOutlineColour(failures);
+        CheckOutlineColor(failures);
         CheckOutlineThickness(failures);
         CheckExplodedViewsShipped(failures);
         CheckIntroBlink(failures);
@@ -75,7 +75,7 @@ internal static class SupportsPageSelfTest
         CheckViewOptions(failures);
         CheckSupportNameFollows(failures);
         CheckEnlargedNails(failures);
-        CheckColourCase(failures);
+        CheckColorCase(failures);
         CheckFixedSetNames(failures);
         CheckSessionListenerFollowsLoad(failures);
     }
@@ -91,17 +91,17 @@ internal static class SupportsPageSelfTest
             "a new fixed nail set takes the lowest free number after its description");
     }
 
-    // A colour is stored as typed: its letter case is kept, and the other text is refused.
-    private static void CheckColourCase(List<string> failures)
+    // A color is stored as typed: its letter case is kept, and the other text is refused.
+    private static void CheckColorCase(List<string> failures)
     {
-        Expect(failures, SupportStore.NormaliseColour("#1A2B3C") == "#1A2B3C",
-            "a colour typed in upper case must be stored in upper case");
-        Expect(failures, SupportStore.NormaliseColour("#1a2b3c") == "#1a2b3c",
-            "a colour typed in lower case must be stored in lower case");
-        Expect(failures, SupportStore.NormaliseColour("#1A2b3C") == "#1A2b3C",
-            "a colour with mixed case must keep its case");
-        Expect(failures, SupportStore.NormaliseColour("#12345") == null,
-            "a colour with five digits must be refused");
+        Expect(failures, SupportStore.NormalizeColor("#1A2B3C") == "#1A2B3C",
+            "a color typed in upper case must be stored in upper case");
+        Expect(failures, SupportStore.NormalizeColor("#1a2b3c") == "#1a2b3c",
+            "a color typed in lower case must be stored in lower case");
+        Expect(failures, SupportStore.NormalizeColor("#1A2b3C") == "#1A2b3C",
+            "a color with mixed case must keep its case");
+        Expect(failures, SupportStore.NormalizeColor("#12345") == null,
+            "a color with five digits must be refused");
     }
 
     // The sub-tabs of the support editor are Shape, then Fixed nails. The SelectorBar items of the XAML follow this order.
@@ -201,7 +201,7 @@ internal static class SupportsPageSelfTest
     }
 
     // The thumbnails of the Nailing area dropdown draw the nailing area as the stage does: its outline only, dashed, in the one
-    // nailing area colour of the app (DrawingStyle.NailingAreaColor).
+    // nailing area color of the app (DrawingStyle.NailingAreaColor).
     private static void CheckNailingAreaThumbnails(List<string> failures)
     {
         foreach (string token in SupportsPage.NailingAreaKeys.Where(token => token != "free"))
@@ -213,13 +213,13 @@ internal static class SupportsPageSelfTest
             if (outline == null)
                 continue;
             Expect(failures, outline.Stroke is Microsoft.UI.Xaml.Media.SolidColorBrush stroke && SameArgb(stroke.Color, DrawingStyle.NailingAreaColor),
-                "the outline of the " + token + " thumbnail must take the nailing area colour");
+                "the outline of the " + token + " thumbnail must take the nailing area color");
             Expect(failures, outline.StrokeDashArray.Count > 0, "the outline of the " + token + " thumbnail must be dashed");
             Expect(failures, outline.Fill == null, "the " + token + " thumbnail must draw the outline only, with no fill");
         }
     }
 
-    private static bool SameArgb(Windows.UI.Color colour, Windows.UI.Color expected) => colour.A == expected.A && SameRgb(colour, expected);
+    private static bool SameArgb(Windows.UI.Color color, Windows.UI.Color expected) => color.A == expected.A && SameRgb(color, expected);
 
     // A shape thumbnail takes the nailing area defaults: 200 by 150 mm, and a 200 mm square for the circle and the square.
     private static void CheckShapeBoxes(List<string> failures)
@@ -292,16 +292,16 @@ internal static class SupportsPageSelfTest
             "the minimum distance of a new fixed nail set must be 10 mm (1 cm)");
     }
 
-    // The minimum distance is labelled Minimum distance. Its help text keeps the meaning: nail centres, and the support edge.
+    // The minimum distance is labeled Minimum distance. Its help text keeps the meaning: nail centers, and the support edge.
     private static void CheckMinDistanceLabel(List<string> failures)
     {
         Expect(failures, SupportsPage.FixedMinDistanceLabel == "Minimum distance (mm)",
-            "the minimum distance of Fixed nails must be labelled Minimum distance (mm)");
-        Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum distance in millimetres",
-            "the minimum distance of Fixed nails must be named Minimum distance in millimetres");
+            "the minimum distance of Fixed nails must be labeled Minimum distance (mm)");
+        Expect(failures, SupportsPage.FixedMinDistanceName == "Minimum distance in millimeters",
+            "the minimum distance of Fixed nails must be named Minimum distance in millimeters");
         Expect(failures,
-            SupportsPage.FixedMinDistanceHelp == "The smallest distance between the centres of two nails, and between a nail centre and the edge of the support, in millimetres.",
-            "the help text of the minimum distance must say that it applies between nail centres and between a nail centre and the support edge");
+            SupportsPage.FixedMinDistanceHelp == "The smallest distance between the centers of two nails, and between a nail center and the edge of the support, in millimeters.",
+            "the help text of the minimum distance must say that it applies between nail centers and between a nail center and the support edge");
     }
 
     // A new fixed nail set takes a grid spacing of 1 cm, a multiple of its default minimum distance, so its Grid placement is valid.
@@ -443,7 +443,7 @@ internal static class SupportsPageSelfTest
             "a refusal of a name that is not a duplicate must keep the text of the core");
     }
 
-    // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centred on both axes.
+    // A 200 by 150 mm outline in a 40 px square with a 2 px margin: 36 by 27 px (the proportions kept), centered on both axes.
     private static void CheckFit(List<string> failures)
     {
         var rectangle = new (double X, double Y)[] { (-100, -75), (100, -75), (100, 75), (-100, 75) };
@@ -460,7 +460,7 @@ internal static class SupportsPageSelfTest
     private static bool NearExact(double read, double expected) => Math.Abs(read - expected) < 1e-9;
 
     // The top tip of a star is the point highest on the support picker: the core is y up, so the tip has the greatest y, lies
-    // above the centre, and the picker draws it above the centre too (centre - y * scale).
+    // above the center, and the picker draws it above the center too (center - y * scale).
     private static void CheckStarTipAtTop(List<string> failures)
     {
         double[] star = SupportStore.Resolve(new ShapeSpec("Star", 200, 200, new ShapeDetails()), null, out _) ?? Array.Empty<double>();
@@ -470,12 +470,12 @@ internal static class SupportsPageSelfTest
             if (star[i + 1] > star[2 * top + 1])
                 top = i / 2;
         }
-        Expect(failures, star[2 * top + 1] > 0, "the top tip of a star must lie above the centre in the core (y up)");
+        Expect(failures, star[2 * top + 1] > 0, "the top tip of a star must lie above the center in the core (y up)");
         var drawn = LayoutDrawing.PolylinePoints(star, 1, 100);
-        Expect(failures, drawn[top].Y < 100, "the picker must draw the top tip of a star above the centre");
+        Expect(failures, drawn[top].Y < 100, "the picker must draw the top tip of a star above the center");
     }
 
-    // The tip of a heart (the point lowest on the support picker) is drawn below the centre in the core (y up): the tip has the
+    // The tip of a heart (the point lowest on the support picker) is drawn below the center in the core (y up): the tip has the
     // least y. The stage takes y up, as the nails do, so the stage outline is the core outline.
     private static void CheckStageOrientation(List<string> failures)
     {
@@ -487,10 +487,10 @@ internal static class SupportsPageSelfTest
                 tip = i / 2;
         }
         double lowest = heart[2 * tip + 1];
-        Expect(failures, lowest < 0, "the tip of the heart must lie below the centre in the core (y up)");
+        Expect(failures, lowest < 0, "the tip of the heart must lie below the center in the core (y up)");
         SupportOutlineMm stage = SupportsPage.StagePointsOf(heart);
         Expect(failures, Near(stage.Points[tip].Y, lowest), "the Fixed nails stage outline must be the core outline");
-        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the Fixed nails stage must draw the heart tip below the centre");
+        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the Fixed nails stage must draw the heart tip below the center");
     }
 
     // The exploded views (ExplodedView) are shown from Assets, next to the executable. The build copies them from ui/assets/exploded-view.
@@ -549,18 +549,18 @@ internal static class SupportsPageSelfTest
     }
 
     // The accent is passed in, so the checks hold whatever the theme accent of the user is. On white the accent reads and is the
-    // outline. On pure blue the accent does not read (contrast under 3:1), so the outline is white, the colour that contrasts most.
-    private static void CheckOutlineColour(List<string> failures)
+    // outline. On pure blue the accent does not read (contrast under 3:1), so the outline is white, the color that contrasts most.
+    private static void CheckOutlineColor(List<string> failures)
     {
         Windows.UI.Color accent = Windows.UI.Color.FromArgb(255, 0x00, 0x78, 0xD4);
-        Expect(failures, SameRgb(SupportStore.OutlineColour(Microsoft.UI.Colors.White, accent), accent),
-            "the outline of a support on white must be the accent colour");
-        Expect(failures, SameRgb(SupportStore.OutlineColour(Windows.UI.Color.FromArgb(255, 0x00, 0x00, 0xFF), accent), Microsoft.UI.Colors.White),
+        Expect(failures, SameRgb(SupportStore.OutlineColor(Microsoft.UI.Colors.White, accent), accent),
+            "the outline of a support on white must be the accent color");
+        Expect(failures, SameRgb(SupportStore.OutlineColor(Windows.UI.Color.FromArgb(255, 0x00, 0x00, 0xFF), accent), Microsoft.UI.Colors.White),
             "the outline of a support on pure blue must be white, as the accent does not read on it");
     }
 
-    private static bool SameRgb(Windows.UI.Color colour, Windows.UI.Color expected) =>
-        colour.R == expected.R && colour.G == expected.G && colour.B == expected.B;
+    private static bool SameRgb(Windows.UI.Color color, Windows.UI.Color expected) =>
+        color.R == expected.R && color.G == expected.G && color.B == expected.B;
 
     // The Shape and Fixed nails sub-tabs are laid out alike: the stage, then a rail of RailWidth px beside it from a page of
     // 960 px, or under it on a narrower page.
@@ -674,13 +674,13 @@ internal static class SupportsPageSelfTest
             "the stage must start with Enlarge nails on, as its check box shows");
         Expect(failures, (string?)enlarge.Content == "Enlarge nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails",
-            "the Enlarge nails check box must be labelled and named Enlarge nails");
+            "the Enlarge nails check box must be labeled and named Enlarge nails");
         Expect(failures, (string?)area.Content == "Show fixed nail area"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(area) == "Show fixed nail area",
-            "the Show fixed nail area check box must be labelled and named Show fixed nail area");
+            "the Show fixed nail area check box must be labeled and named Show fixed nail area");
         Expect(failures, (string?)nails.Content == "Show nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails",
-            "the Show nails check box must be labelled and named Show nails");
+            "the Show nails check box must be labeled and named Show nails");
         Expect(failures, !SupportsPage.ViewOptionsShown(SupportTab.Shape) && SupportsPage.ViewOptionsShown(SupportTab.FixedNails),
             "the view options must be shown on the Fixed nails sub-tab only");
         Expect(failures, page.FindName("ViewOptionsPanel") is StackPanel { Visibility: Visibility.Collapsed },

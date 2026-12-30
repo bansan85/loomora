@@ -37,17 +37,17 @@ public sealed partial class ShellWindow : Window
 
     // The Spools icon: the same drawing as the spool of the Spools page (SpoolIcon.xaml), as an SVG loaded from memory
     // (the app is unpackaged: no Assets folder). The string is transparent, with vertical lines for the wound string.
-    // The colour follows the theme: mid-grey on the light theme, white on the dark theme (the colour of the other
+    // The color follows the theme: mid-gray on the light theme, white on the dark theme (the color of the other
     // navigation icons there). Drawn on the 16 px grid: the strokes sit on whole pixels, so the lines stay sharp at the
     // size of the navigation icons.
     internal static string SpoolSvg(bool dark)
     {
-        string colour = dark ? "#FFFFFF" : "#555555";
+        string color = dark ? "#FFFFFF" : "#555555";
         return "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>" +
-            $"<rect x='0' y='1' width='2' height='14' fill='{colour}'/>" +
-            $"<rect x='14' y='1' width='2' height='14' fill='{colour}'/>" +
-            $"<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='{colour}' stroke-width='1'/>" +
-            $"<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='{colour}' stroke-width='1'/>" +
+            $"<rect x='0' y='1' width='2' height='14' fill='{color}'/>" +
+            $"<rect x='14' y='1' width='2' height='14' fill='{color}'/>" +
+            $"<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='{color}' stroke-width='1'/>" +
+            $"<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='{color}' stroke-width='1'/>" +
             "</svg>";
     }
 

@@ -41,7 +41,7 @@ void set_label_text_start(Gtk::Label& label) {
 #endif
 }
 
-// The text of the greeting: centred, 1.8 times the size of the theme font, wrapped on words and
+// The text of the greeting: centered, 1.8 times the size of the theme font, wrapped on words and
 // on characters for text without spaces.
 void style_greeting_label(Gtk::Label& greeting) {
 #ifdef LOOMORA_GTK4
@@ -54,7 +54,7 @@ void style_greeting_label(Gtk::Label& greeting) {
     greeting.set_justify(compat::kJustifyCenter);
     greeting.set_halign(compat::kAlignCenter);
     greeting.set_valign(compat::kAlignCenter);
-    Pango::AttrList attrs;  // colours come from the theme
+    Pango::AttrList attrs;  // colors come from the theme
     Pango::AttrFloat scale = Pango::Attribute::create_attr_scale(1.8);
     attrs.insert(scale);
     greeting.set_attributes(attrs);

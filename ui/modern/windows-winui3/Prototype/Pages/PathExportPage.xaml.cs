@@ -191,7 +191,7 @@ public sealed partial class PathExportPage : Page
             string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(choice.Name) + "-list",
                 new[] { ("Text list", new[] { ".txt" }), ("CSV list", new[] { ".csv" }) });
             if (path == null)
-                return; // a cancelled picker is not an error
+                return; // a canceled picker is not an error
             bool csv = string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase);
             int format = csv ? Native.InstructionsCsvList : Native.InstructionsTextList;
             await WriteAsync(csv ? "CSV list" : "Text list", choice, path,
@@ -209,7 +209,7 @@ public sealed partial class PathExportPage : Page
             string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(choice.Name) + "-sheet",
                 new[] { ("Illustrated data sheet", new[] { ".pdf" }) });
             if (path == null)
-                return; // a cancelled picker is not an error
+                return; // a canceled picker is not an error
             await WriteAsync("Illustrated data sheet", choice, path,
                 file => Session.ExportInstructionsAsync(file, choice.Id, Native.InstructionsSheet, options));
         });
@@ -230,7 +230,7 @@ public sealed partial class PathExportPage : Page
             string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(choice.Name) + machine.Suffix,
                 new[] { (machine.Label, machine.Extensions) });
             if (path == null)
-                return; // a cancelled picker is not an error
+                return; // a canceled picker is not an error
             await WriteAsync(machine.Label, choice, path,
                 file => Session.ExportMachineAsync(file, choice.Id, machine.Format, options));
         });
@@ -271,8 +271,8 @@ public sealed partial class PathExportPage : Page
     {
         SessionResult result = await write(path);
         string file = "\"" + Path.GetFileName(path) + "\"";
-        if (result.Cancelled)
-            ShellWindow.Current?.Notify("Export to " + file + " cancelled. " + result.Unchanged +
+        if (result.Canceled)
+            ShellWindow.Current?.Notify("Export to " + file + " canceled. " + result.Unchanged +
                                         " Export again when you are ready.");
         else if (!result.Succeeded)
             Notice.Error("Export to " + file, result.Reason, result.Unchanged, ProjectCommands.ExportNextStep(result.Code));

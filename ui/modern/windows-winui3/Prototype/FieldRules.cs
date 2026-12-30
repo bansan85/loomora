@@ -7,7 +7,7 @@ internal static class FieldRules
 {
     // ---- Compute path (ComputePage): core/src/jobs/jobs.cpp ----
 
-    public static readonly FieldRule Lambda = new FieldRule("Regularisation λ", 0, 1000);
+    public static readonly FieldRule Lambda = new FieldRule("Regularization λ", 0, 1000);
     public static readonly FieldRule Iterations = new FieldRule("Iterations", 1, 1000000, Whole: true);
     public static readonly FieldRule Seed = new FieldRule("Seed", 0, 2147483647, Whole: true);
     public static readonly FieldRule Lines = new FieldRule("Number of lines", 1, 100000, Whole: true);

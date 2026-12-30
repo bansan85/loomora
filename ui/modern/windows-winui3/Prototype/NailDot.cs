@@ -6,7 +6,7 @@ using Loomora.WinUI.Session;
 namespace Loomora.WinUI.Prototype;
 
 // A nail of a layout as the nail image draws it: its number and its position in mm from the top left corner of the
-// support's box (the layout stores it from the centre of the support).
+// support's box (the layout stores it from the center of the support).
 internal sealed record NailDot(uint Id, double X, double Y)
 {
     // The size of the box of a support, in mm: its dimensions, else the extent of its outline, else 200 mm.

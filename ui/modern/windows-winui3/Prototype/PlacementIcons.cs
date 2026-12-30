@@ -18,8 +18,8 @@ internal static class PlacementIcons
     private const double Top = 1;
     private const double Side = 34;
 
-    // The shape of the image: a black circle at the centre of the support.
-    private static readonly Point Centre = new Point(18, 18);
+    // The shape of the image: a black circle at the center of the support.
+    private static readonly Point Center = new Point(18, 18);
     private const double ShapeRadius = 11;
 
     // The radius of a nail (px). A fixed nail set draws its nails at FixedSetNailRadius, twice as large.
@@ -28,14 +28,14 @@ internal static class PlacementIcons
 
     // Draws the icon of a placement index (the order of the radio buttons) in the canvas of its icon: the support, the
     // shape and the nails. The support has no fill here, so its outline is the default one of DrawingStyle. The nails take the
-    // nail colour (DrawingStyle.NailColor). The shape keeps black.
+    // nail color (DrawingStyle.NailColor). The shape keeps black.
     public static void Fill(Canvas icon, int placement)
     {
         icon.Children.Clear();
         icon.Children.Add(SupportPath());
         icon.Children.Add(new Path
         {
-            Data = new EllipseGeometry { Center = Centre, RadiusX = ShapeRadius, RadiusY = ShapeRadius },
+            Data = new EllipseGeometry { Center = Center, RadiusX = ShapeRadius, RadiusY = ShapeRadius },
             Fill = new SolidColorBrush(Colors.Black),
         });
         icon.Children.Add(NailPath(Nails(placement, NailRadius)));
@@ -71,7 +71,7 @@ internal static class PlacementIcons
         return group;
     }
 
-    // The centres of the nails of a placement index (0 to 5, see the header). Any other index is a programming error.
+    // The centers of the nails of a placement index (0 to 5, see the header). Any other index is a programming error.
     internal static IReadOnlyList<Point> NailPoints(int placement) => placement switch
     {
         0 => OnFrame(),
@@ -117,7 +117,7 @@ internal static class PlacementIcons
     // Denser where the image is darker: seven nails inside the black shape, three on the white support.
     private static List<Point> Density()
     {
-        var nails = new List<Point> { Centre };
+        var nails = new List<Point> { Center };
         for (int i = 0; i < 6; i++)
             nails.Add(OnCircle(5.5, 2 * Math.PI * i / 6));
         nails.Add(new Point(6, 6));
@@ -149,7 +149,7 @@ internal static class PlacementIcons
                 // `across` is the offset between two lines and `along` the step on a line. The lines run from the lower left to the upper right.
                 if (Math.Sqrt(across * across + along * along) > ShapeRadius - 1.5)
                     continue;
-                nails.Add(new Point(Centre.X + (across + along) / Math.Sqrt(2), Centre.Y + (across - along) / Math.Sqrt(2)));
+                nails.Add(new Point(Center.X + (across + along) / Math.Sqrt(2), Center.Y + (across - along) / Math.Sqrt(2)));
             }
         }
         return nails;
@@ -170,10 +170,10 @@ internal static class PlacementIcons
             nails.Add(OnCircle(radius, 2 * Math.PI * i / count));
     }
 
-    // The point at an angle of the circle around the centre, with y up (the frame of the nails): the screen y is taken
+    // The point at an angle of the circle around the center, with y up (the frame of the nails): the screen y is taken
     // downwards.
     private static Point OnCircle(double radius, double angle)
     {
-        return new Point(Centre.X + radius * Math.Cos(angle), Centre.Y - radius * Math.Sin(angle));
+        return new Point(Center.X + radius * Math.Cos(angle), Center.Y - radius * Math.Sin(angle));
     }
 }

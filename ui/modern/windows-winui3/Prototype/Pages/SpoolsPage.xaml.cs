@@ -42,17 +42,17 @@ internal sealed class SpoolItem
     // The "..." button of the row: the identifier of the spool is in its id.
     public string ActionsId => "spools.spool" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
-    // The accessible name of the row (the name the list items peer reports): the text name of the colour.
+    // The accessible name of the row (the name the list items peer reports): the text name of the color.
     public override string ToString() => Record.Name;
 
-    // The string of the spool in its real colour (grey when the colour cannot be read).
+    // The string of the spool in its real color (gray when the color cannot be read).
     public Brush Fill
     {
         get
         {
             try
             {
-                return Swatch.Of(Record.Colour);
+                return Swatch.Of(Record.Color);
             }
             catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
             {
@@ -67,9 +67,9 @@ internal sealed class SpoolItem
         {
             string diameter = Record.DiameterMm.ToString("0.0##", CultureInfo.InvariantCulture) + " mm";
             string length = Record.AvailableLengthMm.HasValue
-                ? (Record.AvailableLengthMm.Value / SpoolItems.MillimetresPerMetre).ToString("0.###", CultureInfo.InvariantCulture) + " m"
+                ? (Record.AvailableLengthMm.Value / SpoolItems.MillimetersPerMeter).ToString("0.###", CultureInfo.InvariantCulture) + " m"
                 : "no length set";
-            return Record.Colour + ", " + diameter + ", " + length;
+            return Record.Color + ", " + diameter + ", " + length;
         }
     }
 }
@@ -90,7 +90,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Spools).
     private const string EditMenuId = "spools.edit-menu-item";
     private const string DeleteMenuId = "spools.delete-menu-item";
-    private const string ColourHelp = "Opens the colour picker. The spool takes the colour you confirm.";
+    private const string ColorHelp = "Opens the color picker. The spool takes the color you confirm.";
     private const string LengthHelp = "The weaving stops when this length is used up.";
     private const string BusyReason = "Another operation is in progress.";
 
@@ -104,9 +104,9 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     // The spool being edited (its identifier), or null for a new one.
     private uint? _editingId;
 
-    // The colour of the editor, as "#RRGGBB", and whether the person chose it (else the spool keeps its own).
-    private string _hex = SpoolItems.NewColour;
-    private bool _colourChanged;
+    // The color of the editor, as "#RRGGBB", and whether the person chose it (else the spool keeps its own).
+    private string _hex = SpoolItems.NewColor;
+    private bool _colorChanged;
 
     // The diameter and the length the editor showed when it opened: a value left as it was is not written back.
     private double _loadedDiameter;
@@ -240,7 +240,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     private void UpdateEditorControls()
     {
         ReadOnly.Apply(NameBox, Session);
-        ReadOnly.Apply(ColourButton, Session, ColourHelp);
+        ReadOnly.Apply(ColorButton, Session, ColorHelp);
         ReadOnly.Apply(DiameterBox, Session);
         ReadOnly.Apply(LengthBox, Session, LengthHelp);
         ReadOnly.Apply(SaveButton, Session);
@@ -255,12 +255,12 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
         _editingId = spool?.Id;
         EditorTitle.Text = spool?.Name ?? string.Empty;
         NameBox.Text = spool?.Name ?? SpoolItems.NewName;
-        SetColour(spool?.Record.Colour ?? SpoolItems.NewColour);
-        _colourChanged = false;
+        SetColor(spool?.Record.Color ?? SpoolItems.NewColor);
+        _colorChanged = false;
         DiameterBox.Value = spool != null && spool.Record.DiameterMm > 0 ? spool.Record.DiameterMm : SpoolItems.NewDiameterMm;
-        LengthBox.Value = spool?.Record.AvailableLengthMm is double millimetres
-            ? millimetres / SpoolItems.MillimetresPerMetre
-            : SpoolItems.NewLengthMetres;
+        LengthBox.Value = spool?.Record.AvailableLengthMm is double millimeters
+            ? millimeters / SpoolItems.MillimetersPerMeter
+            : SpoolItems.NewLengthMeters;
         _loadedDiameter = DiameterBox.Value;
         _loadedLength = LengthBox.Value;
         bool adding = spool == null;
@@ -297,29 +297,29 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     // and a refused spool keeps the editor open with its reason.
     public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
-    // Shows the colour in the button.
-    private void SetColour(string hex)
+    // Shows the color in the button.
+    private void SetColor(string hex)
     {
         _hex = hex;
         try
         {
-            ColourSwatch.Background = Swatch.Of(hex);
+            ColorSwatch.Background = Swatch.Of(hex);
         }
         catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
         {
-            ColourSwatch.Background = Swatch.Of("#808080");
+            ColorSwatch.Background = Swatch.Of("#808080");
         }
-        ColourHex.Text = hex;
+        ColorHex.Text = hex;
     }
 
-    // Opens the colour picker. The colour the person confirms becomes the colour of the spool.
-    private async void Colour_Click(object sender, RoutedEventArgs e)
+    // Opens the color picker. The color the person confirms becomes the color of the spool.
+    private async void Color_Click(object sender, RoutedEventArgs e)
     {
-        string? hex = await ColourDialog.PickAsync(XamlRoot, _hex);
+        string? hex = await ColorDialog.PickAsync(XamlRoot, _hex);
         if (hex == null)
             return;
-        SetColour(hex);
-        _colourChanged = true;
+        SetColor(hex);
+        _colorChanged = true;
     }
 
     // The number fields of a spool and their rules (FieldRules).
@@ -346,7 +346,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     }
 
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool with the name and
-    // the values the person changed. A change that results depend on asks first. The name is the text name of the colour: it is
+    // the values the person changed. A change that results depend on asks first. The name is the text name of the color: it is
     // required and kept as typed. Returns the identifier of the spool the editor shows after the call, or null when the spool is
     // not saved: the reason is shown then, and the editor keeps its input.
     private async Task<uint?> SaveEditorAsync()
@@ -368,7 +368,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
     private async Task<uint?> SaveNewAsync(string name)
     {
         double diameter = double.IsNaN(DiameterBox.Value) ? SpoolItems.NewDiameterMm : DiameterBox.Value;
-        double length = double.IsNaN(LengthBox.Value) ? SpoolItems.NewLengthMetres : LengthBox.Value;
+        double length = double.IsNaN(LengthBox.Value) ? SpoolItems.NewLengthMeters : LengthBox.Value;
         (SessionResult result, uint id) = await AddAsync(name, _hex, diameter, length);
         if (result.Succeeded)
             return id;
@@ -381,17 +381,17 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
         SpoolItem? item = _items.FirstOrDefault(spool => spool.Id == id);
         if (item == null)
             return id; // the spool is gone: there is nothing to save, and the editor closes
-        string? colour = _colourChanged ? _hex : null;
+        string? color = _colorChanged ? _hex : null;
         double? diameter = !double.IsNaN(DiameterBox.Value) && DiameterBox.Value != _loadedDiameter
             ? DiameterBox.Value
             : null;
         double? length = !double.IsNaN(LengthBox.Value) && LengthBox.Value != _loadedLength
             ? SpoolItems.LengthMmOf(LengthBox.Value)
             : null;
-        if (name == item.Name && colour == null && diameter == null && length == null)
+        if (name == item.Name && color == null && diameter == null && length == null)
             return id; // nothing changed: nothing to write, the project stays as it is
 
-        string json = SpoolItems.ChangedJson(item.Record, name, colour, null, diameter, length);
+        string json = SpoolItems.ChangedJson(item.Record, name, color, null, diameter, length);
         SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindSpool, id, json, confirm),
             Native.KindSpool, id, DependentsChange.Change, "Changing the spool \"" + item.Name + "\"");
@@ -440,14 +440,14 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
         return true;
     }
 
-    // True when the editor differs from the project: a new spool always does, a stored one when its name, colour, diameter or
+    // True when the editor differs from the project: a new spool always does, a stored one when its name, color, diameter or
     // length changed.
     private bool HasChanges()
     {
         if (_editingId is not uint id)
             return true;
         SpoolItem? item = _items.FirstOrDefault(spool => spool.Id == id);
-        return item == null || NameBox.Text != item.Name || _colourChanged
+        return item == null || NameBox.Text != item.Name || _colorChanged
             || DiameterBox.Value != _loadedDiameter || LengthBox.Value != _loadedLength;
     }
 
@@ -463,11 +463,11 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- the list ----
 
-    // Adds a spool (length in metres) with the default opacity: the opacity is set on the Compute path page. With no project
+    // Adds a spool (length in meters) with the default opacity: the opacity is set on the Compute path page. With no project
     // open, the first spool makes a new project.
     // Returns the result, and the identifier of the spool added (0 when none was added).
-    private static async Task<(SessionResult Result, uint Id)> AddAsync(string name, string colour, double diameterMm,
-                                                                         double lengthMetres)
+    private static async Task<(SessionResult Result, uint Id)> AddAsync(string name, string color, double diameterMm,
+                                                                         double lengthMeters)
     {
         if (!Session.HasProject)
         {
@@ -475,7 +475,7 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
             if (!created.Succeeded)
                 return (created, 0);
         }
-        string json = SpoolItems.NewJson(name, colour, SpoolItems.NewOpacity, diameterMm, SpoolItems.LengthMmOf(lengthMetres));
+        string json = SpoolItems.NewJson(name, color, SpoolItems.NewOpacity, diameterMm, SpoolItems.LengthMmOf(lengthMeters));
         uint id = 0;
         SessionResult result = await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out id));
         return (result, id);
@@ -504,10 +504,10 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- errors ----
 
-    // The message of a refused change (reason, what stayed as it was, next step), unless the person cancelled it.
+    // The message of a refused change (reason, what stayed as it was, next step), unless the person canceled it.
     private static void Failed(string operation, SessionResult result, string nextStep)
     {
-        if (!result.Cancelled)
+        if (!result.Canceled)
             Notice.Error(operation, result.Reason, result.Unchanged, nextStep);
     }
 }

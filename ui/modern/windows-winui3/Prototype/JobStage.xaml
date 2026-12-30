@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The stage of a job, hosted by the String and Compute pages. The frame is the support's shape, centred on the
+    <!-- The stage of a job, hosted by the String and Compute pages. The frame is the support's shape, centered on the
          stage. The preview is the image processed by the backend (rotation, mirror, crop, adjustments). The icon stands
          for an image that Start loads, until it is shown: a stage with no image has no icon. -->
     <Grid>
@@ -24,7 +24,7 @@
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                 PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                 PointerWheelChanged="Stage_PointerWheelChanged">
-            <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
+            <!-- The support fill (LayoutMode only): the support's outline filled with its color (SetSupportColor). It is the first
                  child, so the image is drawn over it. -->
             <Canvas x:Name="FillLayer" IsHitTestVisible="False">
                 <Canvas.RenderTransform>
@@ -73,7 +73,7 @@
 
             <!-- The String layer (LayoutMode only, collapsed otherwise): the support outline (solid), then the shape of the
                  layout (dashed: the area its nails may lie in) and its nails (dots), both moved by the layout offset. Their lines and
-                 colours come from DrawingStyle (the code behind), the support outline included. -->
+                 colors come from DrawingStyle (the code behind), the support outline included. -->
             <Canvas x:Name="LineLayer" IsHitTestVisible="False">
                 <Canvas.RenderTransform>
                     <TransformGroup>
@@ -114,7 +114,7 @@
             <Path x:Name="AreaGripsPath" Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nailing area grips" />
 
-            <!-- The millimetre rulers on the top and left edges (LayoutMode only): their bands, the ticks and the labels. They
+            <!-- The millimeter rulers on the top and left edges (LayoutMode only): their bands, the ticks and the labels. They
                  come after the drawings, so that a zoomed drawing passes under them. -->
             <Rectangle x:Name="RulerTop" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" Visibility="Collapsed"
                        IsHitTestVisible="False" />

@@ -4,7 +4,7 @@
 // research.md D4 (open for use, editor created lazily) and D5 (time, random bytes, threads).
 //
 // State machine: NoProject -> Open(read-only | editable) -> Dirty -> Saving -> Open;
-// Open | Dirty -> Closing -> NoProject. A refused or failed operation, a cancelled one, and a file
+// Open | Dirty -> Closing -> NoProject. A refused or failed operation, a canceled one, and a file
 // that does not open leave the previous state exactly as it was: every long call builds its result
 // on a worker thread into private objects, and the session is only changed afterwards, in one step,
 // on the caller's thread.
@@ -104,7 +104,7 @@ internal sealed class SessionReport
 internal sealed class SessionResult
 {
     public bool Succeeded { get; init; }
-    public bool Cancelled { get; init; }
+    public bool Canceled { get; init; }
     public int Code { get; init; }
     public string Reason { get; init; } = string.Empty;
     public string Unchanged { get; init; } = string.Empty;
@@ -120,7 +120,7 @@ internal sealed class SessionResult
             Code = code,
             Reason = reason,
             Unchanged = unchanged,
-            Cancelled = code == Native.ErrCancelled,
+            Canceled = code == Native.ErrCanceled,
             Issues = issues ?? Array.Empty<SessionIssue>(),
         };
 }
@@ -297,7 +297,7 @@ internal sealed partial class ProjectSession : IDisposable
     }
 
     // Open: loomora_project_open_path on a worker thread (no write next to the file), with progress and
-    // cancellation (Operation and CancelOperation, or the token given). A refused, failed or cancelled
+    // cancellation (Operation and CancelOperation, or the token given). A refused, failed or canceled
     // open changes nothing but LastReport, which says why; a successful one reports its warnings.
     public async Task<SessionResult> OpenAsync(string path, Action<ulong, ulong>? progress = null,
                                                CancellationToken cancel = default)
@@ -446,7 +446,7 @@ internal sealed partial class ProjectSession : IDisposable
     //    name, a label or available_length_mm never ask. The list is then read and asked.
     // `confirm` shows the dialog (DependentsDialog.AskAsync) and answers true for "Remove all";
     // the session itself holds no window. A refusal leaves the session untouched and the result is
-    // Cancelled (nothing to report to the person). With the confirmation the call runs again with the
+    // Canceled (nothing to report to the person). With the confirmation the call runs again with the
     // flag 1, in the same backend call as the removal.
     public async Task<SessionResult> EditWithDependentsAsync(Func<nint, int, int> call, int kind, uint id,
                                                              DependentsChange change,
@@ -478,7 +478,7 @@ internal sealed partial class ProjectSession : IDisposable
             if (beforeRemoval != null)
             {
                 if (!await beforeRemoval())
-                    return SessionResult.Fail(Native.ErrCancelled, "The removal was cancelled.", LeftAsIs);
+                    return SessionResult.Fail(Native.ErrCanceled, "The removal was canceled.", LeftAsIs);
                 SessionResult? busy = RefuseWhenBusy(LeftAsIs);
                 if (busy != null)
                     return busy;
@@ -506,12 +506,12 @@ internal sealed partial class ProjectSession : IDisposable
     private Dictionary<uint, string> StringNames() => JobsEntry.Strings(this).ToDictionary(s => s.Id, s => s.Name);
 
     // Asks through `confirm`; null when the person confirmed and the session can still be changed,
-    // else the result to return (Cancelled for a "Cancel", Refused when another operation started meanwhile).
+    // else the result to return (Canceled for a "Cancel", Refused when another operation started meanwhile).
     private async Task<SessionResult?> AskDependentsAsync(IReadOnlyList<DependentItem> list,
                                                           Func<IReadOnlyList<DependentItem>, Task<bool>> confirm)
     {
         if (!await confirm(list))
-            return SessionResult.Fail(Native.ErrCancelled, "The change was cancelled.", LeftAsIs);
+            return SessionResult.Fail(Native.ErrCanceled, "The change was canceled.", LeftAsIs);
         return RefuseWhenBusy(LeftAsIs); // the project could have been closed or saved while the dialog was open
     }
 
@@ -626,7 +626,7 @@ internal sealed partial class ProjectSession : IDisposable
     // (resultIds null: every result; an empty list is refused, it would export nothing). loomora_project_export_path
     // on a worker thread with the UI clock, progress and cancellation (Operation, CancelOperation or the token).
     // It reads the saved file and writes another one: the open project, its path and its dirty state never
-    // change, and a refused, failed or cancelled export leaves the session as it was (the file is replaced
+    // change, and a refused, failed or canceled export leaves the session as it was (the file is replaced
     // atomically, so an older file at `path` stays intact). The result's Issues are the warnings of the
     // backend report after a success and the cause after a failure. A full export from a light project is
     // refused by the backend (its message is the reason). A project with unsaved changes or no file yet is
@@ -725,7 +725,7 @@ internal sealed partial class ProjectSession : IDisposable
     //            follow-up that is refused still finds the project as it was.
     //   Save:    SaveAsync runs (`saveAs` instead when the project has no file name yet: it shows the
     //            Save as picker and saves); the result succeeds only when the save succeeded. A save
-    //            that fails or is cancelled returns its own failure, the project stays Dirty and the
+    //            that fails or is canceled returns its own failure, the project stays Dirty and the
     //            caller does not go on.
     //   Cancel:  the result is a cancellation: the caller stops and the project is as it was.
     // The caller goes on only when the result Succeeded.
@@ -739,7 +739,7 @@ internal sealed partial class ProjectSession : IDisposable
         if (choice == UnsavedChoice.Discard)
             return SessionResult.Ok();
         if (choice == UnsavedChoice.Cancel)
-            return SessionResult.Fail(Native.ErrCancelled, "The action was cancelled.", LeftAsIs);
+            return SessionResult.Fail(Native.ErrCanceled, "The action was canceled.", LeftAsIs);
         if (!IsDirty) // the state changed while the prompt was shown: nothing is left to save
             return SessionResult.Ok();
         if (Path != null && !IsFileReadOnly)
@@ -864,7 +864,7 @@ internal sealed partial class ProjectSession : IDisposable
     // Keeps the report of an Open. A cancellation keeps the previous report: nothing was learned about the file.
     private void Report(string path, SessionResult result, IReadOnlyList<string> notes)
     {
-        if (result.Cancelled)
+        if (result.Canceled)
             return;
         LastReport = new SessionReport
         {
@@ -920,7 +920,7 @@ internal sealed partial class ProjectSession : IDisposable
             case ErrBomb: return "The file was refused: it expands far beyond its size.";
             case Native.ErrNoMemory: return "There is not enough memory for this operation.";
             case Native.ErrReadOnlyProject: return "This project is a light copy and cannot be edited.";
-            case Native.ErrCancelled: return "The operation was cancelled.";
+            case Native.ErrCanceled: return "The operation was canceled.";
             case Native.ErrTooLargeForPlatform: return "The file is too large for this platform.";
             case Native.ErrInvalidItem: return "The item is not valid.";
             case Native.ErrNotFound: return "The item or entry was not found.";
@@ -932,7 +932,7 @@ internal sealed partial class ProjectSession : IDisposable
     }
 
     // Progress and cancel for one backend call: progress is posted to the UI context; the callback
-    // answers "stop" as soon as the token is cancelled.
+    // answers "stop" as soon as the token is canceled.
     private ProjectBackend.Bridge MakeBridge(Action<ulong, ulong>? progress, CancellationToken cancel)
     {
         Action<ulong, ulong>? post = null;
@@ -950,7 +950,7 @@ internal sealed partial class ProjectSession : IDisposable
         return new ProjectBackend.Bridge(post, cancel);
     }
 
-    // Runs a backend call on a worker thread. A native or marshalling exception becomes a failure
+    // Runs a backend call on a worker thread. A native or marshaling exception becomes a failure
     // (LOOMORA_ERR_INTERNAL) instead of escaping into the UI.
     private static Task<T> RunWorker<T>(Func<T> work, Func<int, T> onException) =>
         Task.Run(() =>

@@ -75,18 +75,18 @@ public sealed partial class SupportsPage
     // The grid spacing of a new set: 1 cm, a multiple of the default minimum distance, so the Grid placement is valid.
     internal const double DefaultGridSpacingMm = LayoutStore.DefaultGridSpacingMm;
     private const double DefaultDiameterMm = 1;
-    // The minimum distance between the centres of two nails of a new set: 1 cm.
+    // The minimum distance between the centers of two nails of a new set: 1 cm.
     internal const double DefaultMinDistanceMm = 10;
     // The check box Combine with outline of a new set is checked. A stored set takes its stored member (an absent member: unchecked).
     internal const bool DefaultOutline = true;
     // The interior placement of a new set is Delaunay. A stored set takes its stored member (an absent member: grid).
     internal const string DefaultMethod = LayoutStore.MethodDelaunay;
     // The label, the accessible name and the help text of the minimum distance. The help text gives its meaning: the distance is measured
-    // between nail centres, and from a nail centre to the support edge.
+    // between nail centers, and from a nail center to the support edge.
     internal const string FixedMinDistanceLabel = "Minimum distance (mm)";
-    internal const string FixedMinDistanceName = "Minimum distance in millimetres";
+    internal const string FixedMinDistanceName = "Minimum distance in millimeters";
     internal const string FixedMinDistanceHelp =
-        "The smallest distance between the centres of two nails, and between a nail centre and the edge of the support, in millimetres.";
+        "The smallest distance between the centers of two nails, and between a nail center and the edge of the support, in millimeters.";
     private const double ThumbnailSize = 40;
     private const double ThumbnailMargin = 2;
     // The line of a nailing area thumbnail (px).
@@ -409,7 +409,7 @@ public sealed partial class SupportsPage
         FixedReason.Visibility = Show(problem != null);
         // The dropdown lists the stored sets and the new set being made, and it is empty with no set. + starts a new set from a stored
         // one or from no set (a new set is already open otherwise), and - deletes the stored set shown. With no set shown, + is the
-        // main action of the rail, in the accent colour.
+        // main action of the rail, in the accent color.
         FixedSetBox.IsEnabled = FixedSetBoxEnabled(_working, _sets.Count > 0, _setOpen && _setId == null);
         FixedSetBox.IsEditable = SetNameEditable(_setOpen, light);
         FixedAddSetButton.IsEnabled = (stored || !_setOpen) && !light && !_working;
@@ -929,7 +929,7 @@ public sealed partial class SupportsPage
             SupportStage.Readout = StageReadout.LayoutOffset;
             SupportStage.ReadOnly = usedSet || Session.IsReadOnly;
             SupportStage.AreaHandles = AreaHandlesOf(_setOpen && !usedSet, FixedAreaShape.Shape);
-            SupportStage.SetSupportColour(support.Background);
+            SupportStage.SetSupportColor(support.Background);
             SupportStage.SetLayoutShapes(StagePointsOf(support.StoredOutline), nails, support.Id);
             SupportStage.SetLayoutNailingArea(ShowFixedAreaBox.IsChecked == true ? area : null);
             SupportStage.LayoutMinDistanceMm = FixedMinDistanceBox.Value;
@@ -987,7 +987,7 @@ public sealed partial class SupportsPage
 
     // The reason the grid spacing of the Interior fill breaks its rule, or null when it does not. On Grid the spacing is a whole multiple
     // of the minimum distance, so the grid is regular. On Delaunay it is at least the minimum distance. Both are compared in whole
-    // micrometres, rounded from the millimetres. A non-positive value is left to the number checks.
+    // micrometers, rounded from the millimeters. A non-positive value is left to the number checks.
     internal static string? GridSpacingReason(string fill, string method, double gridSpacingMm, double minDistanceMm)
     {
         if (fill != FillInterior || !double.IsFinite(gridSpacingMm) || !double.IsFinite(minDistanceMm))
@@ -1226,8 +1226,8 @@ public sealed partial class SupportsPage
         return OutlineThumbnail(PointsOf(flat));
     }
 
-    // An outline in a square of ThumbnailSize pixels, with its proportions and centred, drawn as the stage draws a nailing area:
-    // the outline only, dashed, in the nailing area colour. An outline of fewer than three points is empty.
+    // An outline in a square of ThumbnailSize pixels, with its proportions and centered, drawn as the stage draws a nailing area:
+    // the outline only, dashed, in the nailing area color. An outline of fewer than three points is empty.
     private static UIElement OutlineThumbnail(IReadOnlyList<(double X, double Y)> points)
     {
         var canvas = new Canvas { Width = ThumbnailSize, Height = ThumbnailSize };
@@ -1245,7 +1245,7 @@ public sealed partial class SupportsPage
         return canvas;
     }
 
-    // A square frame in the nailing area colour, with a text in it.
+    // A square frame in the nailing area color, with a text in it.
     private static UIElement TextThumbnail(string text) => new Border
     {
         Width = ThumbnailSize,
@@ -1260,7 +1260,7 @@ public sealed partial class SupportsPage
         },
     };
 
-    // The icon of a fill, centred on white in the thumbnail square: the support and its nails, no shape (FixedSetFill).
+    // The icon of a fill, centered on white in the thumbnail square: the support and its nails, no shape (FixedSetFill).
     private static UIElement FillIcon(int placement)
     {
         var icon = new Canvas { Width = FillIconSize, Height = FillIconSize, Background = new SolidColorBrush(Microsoft.UI.Colors.White) };

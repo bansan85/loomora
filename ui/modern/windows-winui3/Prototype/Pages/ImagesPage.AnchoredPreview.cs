@@ -1,5 +1,5 @@
 // The preview of the anchored nails on the stage (Anchored nails sub-tab, spec 014). The placement run computes the nails of the
-// image as customised, on the box of its width in cm and of the height that follows its pixel ratio, and the stage draws them as
+// image as customized, on the box of its width in cm and of the height that follows its pixel ratio, and the stage draws them as
 // dots of their diameter. Nothing is stored: the run reads the editor and writes nothing. The preview is asked again on each
 // change, with no debounce. A newer request cancels the run in progress, and the runs go on the store queue (_stores), so a run
 // never overlaps a store of the page. A run that cannot start, or that is refused, shows its reason on the stage, under the last
@@ -81,14 +81,14 @@ public sealed partial class ImagesPage
         return (widthMm, widthMm * heightPx / widthPx);
     }
 
-    // The frame of the image on the stage in mm: its box at the width in cm, from the pixel size of the image as customised. Zero
+    // The frame of the image on the stage in mm: its box at the width in cm, from the pixel size of the image as customized. Zero
     // while the stage holds no image.
     internal static (double WidthMm, double HeightMm) StageFrameOf(double widthCm, (int Width, int Height)? pixels) =>
         pixels is { } size ? PreviewFrameMm(widthCm, size.Width, size.Height) : (0.0, 0.0);
 
     // ---- the run ----
 
-    // Asks for the preview again. The run in progress is cancelled. The newest settings are read when the next run starts.
+    // Asks for the preview again. The run in progress is canceled. The newest settings are read when the next run starts.
     private void RefreshAnchoredPreview()
     {
         _anchoredCancel?.Cancel();
@@ -103,8 +103,8 @@ public sealed partial class ImagesPage
         });
     }
 
-    // Computes the anchored nails of the image as customised and shows them, or the reason they cannot be computed. A run that a newer
-    // request cancelled shows nothing.
+    // Computes the anchored nails of the image as customized and shows them, or the reason they cannot be computed. A run that a newer
+    // request canceled shows nothing.
     private async Task ShowAnchoredPreviewAsync()
     {
         if (_edited is not { } edited || _tab != Tab.Anchored || CurrentFill() == null
@@ -132,7 +132,7 @@ public sealed partial class ImagesPage
         try
         {
             PreviewSource source = await PreviewSourceAsync(id);
-            RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
+            RgbaImage shown = await CustomizedAsync(source, geometry, adjustments);
             PlacementGray gray = PlacementGrayOf(shown, PlacementMaxSide);
             (double widthMm, double heightMm) = PreviewFrameMm(widthCm, gray.Width, gray.Height);
             SessionResult ensured = await Session.EnsureEditorAsync();

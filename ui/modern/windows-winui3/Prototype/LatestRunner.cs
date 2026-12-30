@@ -49,7 +49,7 @@ internal sealed class LatestRunner
         }
     }
 
-    // Completes when no run is in progress, at once when none is. A run made meanwhile is waited for too. The wait ends cancelled
-    // when ct is cancelled, and the run goes on.
+    // Completes when no run is in progress, at once when none is. A run made meanwhile is waited for too. The wait ends canceled
+    // when ct is canceled, and the run goes on.
     public Task WaitForIdleAsync(CancellationToken ct) => _running ? _idle.Task.WaitAsync(ct) : Task.CompletedTask;
 }

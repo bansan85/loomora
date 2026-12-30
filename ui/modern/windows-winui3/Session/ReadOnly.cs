@@ -1,4 +1,4 @@
-// The shared read-only behaviour (FR-005): a light project cannot be edited, so every editing control
+// The shared read-only behavior (FR-005): a light project cannot be edited, so every editing control
 // of every page is disabled, never hidden, and carries the reason as its help text for assistive
 // technology. The rule itself (light means read-only, and the words of the reason) is the session's
 // (ProjectSession.IsReadOnly, ProjectSession.ReadOnlyReason, from LOOMORA_ERR_READ_ONLY_PROJECT); this

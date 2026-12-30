@@ -98,8 +98,8 @@ internal static class ShapeFieldRulesSelfTest
         Equal(failures, ShapeFieldRules.Sides.Problem(4.5), "Sides: must be a whole number from 3 to 50", "sides fraction");
         Equal(failures, ShapeFieldRules.Sides.Problem(5), null, "sides 5 is taken");
         Equal(failures, ShapeFieldRules.Exponent.Problem(0.25), "Exponent m: must be from 0.5 to 50", "exponent below 0.5");
-        Equal(failures, ShapeFieldRules.ZonePosition("X (mm from the centre)").Problem(1001),
-              "X (mm from the centre): must be from -1000 to 1000", "zone x above 1000");
+        Equal(failures, ShapeFieldRules.ZonePosition("X (mm from the center)").Problem(1001),
+              "X (mm from the center): must be from -1000 to 1000", "zone x above 1000");
     }
 
     private static void CheckCrescent(List<string> failures)

@@ -19,10 +19,10 @@ public sealed partial class PositioningPage
     private const string PlanHelp = "Exports the nail plan of the layout chosen above.";
     private const string NoNailsHelp = "The layout chosen above has no nail to draw on the plan.";
     private const string PlanUnreadable = "The nails or the nailing area of the layout cannot be read, so no plan can be drawn.";
-    private const string PlanCancelled = "Export of the nail plan cancelled. No file is written, the project is unchanged.";
+    private const string PlanCanceled = "Export of the nail plan canceled. No file is written, the project is unchanged.";
     private const string PlanNoFileWritten = "No file was written: the project is unchanged.";
 
-    // The index of A3 in PlanPaperBox (A4 is 0). The overlap and the margin of the tiles, in millimetres.
+    // The index of A3 in PlanPaperBox (A4 is 0). The overlap and the margin of the tiles, in millimeters.
     private const int PlanA3Index = 1;
     private const double PlanOverlapMm = 10;
     private const double PlanMarginMm = 5;
@@ -50,7 +50,7 @@ public sealed partial class PositioningPage
                                                        "PDF document", ".pdf");
         if (path == null)
         {
-            ShowPlanStatus(PlanCancelled, AutomationLiveSetting.Polite);
+            ShowPlanStatus(PlanCanceled, AutomationLiveSetting.Polite);
             return;
         }
         string name = "\"" + System.IO.Path.GetFileName(path) + "\"";
@@ -62,8 +62,8 @@ public sealed partial class PositioningPage
             SessionResult result = await Session.ExportNailingAreaPlanAsync(path, source, plan, PlanSettings());
             if (result.Succeeded)
                 ShowPlanStatus("Nail plan exported to " + name + ".", AutomationLiveSetting.Polite);
-            else if (result.Cancelled)
-                ShowPlanStatus(PlanCancelled, AutomationLiveSetting.Polite);
+            else if (result.Canceled)
+                ShowPlanStatus(PlanCanceled, AutomationLiveSetting.Polite);
             else
                 ShowPlanStatus(Notice.ErrorText("Export of the nail plan to " + name, result.Reason, UnchangedOf(result),
                                                 NailExports.NextStep(result.Code)), AutomationLiveSetting.Assertive);

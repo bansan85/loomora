@@ -10,7 +10,7 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class Previews
 {
-    // The box a support takes inside a square preview of side size: the support's proportions, centred.
+    // The box a support takes inside a square preview of side size: the support's proportions, centered.
     public static Rect FitBox(double widthMm, double heightMm, double size)
     {
         double aspect = widthMm / heightMm;

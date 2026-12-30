@@ -354,7 +354,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         string name = ImportedName(path);
         string json = ImageJson(name, image, detected);
         // With no project open the import creates one, as a save does on the Supports tab. It is created once the image is
-        // valid, so that a cancelled picker or a refused image leaves no empty project behind.
+        // valid, so that a canceled picker or a refused image leaves no empty project behind.
         if (!Session.HasProject)
         {
             SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
@@ -408,7 +408,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     }
 
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
-    // The colour mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
+    // The color mode of the image follows the type and the mode (see ColorModeOf). The shape comes from the
     // dimensions. The width_cm member is written only when the image has a width: the core keeps the stored width when the JSON has none.
     private static string ImageJson(string name, DecodedImage image, (int Type, int Mode) chosen) =>
         ImageJson(name, ColorModeOf(chosen), image.Image.Width, image.Image.Height, null);
@@ -429,7 +429,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         return item.ToJsonString();
     }
 
-    // Black and white for solid shapes in gray, gray for a photograph in gray, color in colour.
+    // Black and white for solid shapes in gray, gray for a photograph in gray, color in color.
     private static string ColorModeOf((int Type, int Mode) chosen) =>
         chosen.Mode == ModeColor ? "color" : chosen.Type == TypeSolidShapes ? "bw" : "gray";
 
@@ -469,7 +469,7 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindImage, id, confirm),
             Native.KindImage, id, DependentsChange.Remove, "Removing the image \"" + name + "\"");
-        if (removed.Cancelled)
+        if (removed.Canceled)
             return;
         if (!removed.Succeeded)
         {
@@ -521,14 +521,14 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
     private static JsonObject NewJobs() => new JsonObject { ["version"] = 1 };
 
     // Stores a jobs entry through the session: loomora_jobs_validate checks it against the images of the editor and
-    // normalises it, then loomora_editor_set_compute stores the normalised text (one edit: the session is Dirty only
+    // normalizes it, then loomora_editor_set_compute stores the normalized text (one edit: the session is Dirty only
     // when it works). Nothing is staged when the check refuses the entry; the reason names the field.
     private static async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
     {
         JobsCheck check = await Session.CheckJobsAsync(jobs.ToJsonString());
-        if (!check.Succeeded || check.Normalised == null)
+        if (!check.Succeeded || check.Normalized == null)
             return SessionResult.Fail(Native.ErrInvalidItem, check.Message, NothingImported);
-        return await Session.SetComputeAsync(check.Normalised);
+        return await Session.SetComputeAsync(check.Normalized);
     }
 
     // A copy of the jobs entry whose images are the images in `imageIds` only: the entry of a removed image
@@ -671,6 +671,6 @@ public sealed partial class ImagesPage : Page, IEditorTab, ISubWindowTab
         }
     }
 
-    // The size in pixels, the colour mode and the width in centimetres (null when the image holds none).
+    // The size in pixels, the color mode and the width in centimeters (null when the image holds none).
     private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "", double? WidthCm = null);
 }

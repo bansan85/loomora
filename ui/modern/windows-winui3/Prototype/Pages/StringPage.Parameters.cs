@@ -111,7 +111,7 @@ public sealed partial class StringPage
         // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
         // remapped, and the next save writes them back unchanged.
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
-        LambdaBox.Value = p.LeastSquares.RegularisationLambda;
+        LambdaBox.Value = p.LeastSquares.RegularizationLambda;
         NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
         WeavingRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Strategies, p.Strategy));
@@ -531,7 +531,7 @@ public sealed partial class StringPage
             ShowRefusal(null);
             return true;
         }
-        if (!result.Cancelled)
+        if (!result.Canceled)
         {
             string reason = refused ?? result.Reason;
             ShowRefusal(SaveFailed(reason));

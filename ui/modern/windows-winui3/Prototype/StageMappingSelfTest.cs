@@ -8,9 +8,9 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class StageMappingSelfTest
 {
-    // The centre of the stage in px, and the scale in px per mm.
-    private const double CentreX = 300;
-    private const double CentreY = 200;
+    // The center of the stage in px, and the scale in px per mm.
+    private const double CenterX = 300;
+    private const double CenterY = 200;
     private const double Scale = 2;
 
     internal static void Run(List<string> failures)
@@ -22,30 +22,30 @@ internal static class StageMappingSelfTest
         CheckArrowKeys(failures);
     }
 
-    // A positive y is above the centre (a smaller pixel y), a negative one below it.
+    // A positive y is above the center (a smaller pixel y), a negative one below it.
     private static void CheckPositiveYIsUp(List<string> failures)
     {
-        Expect(failures, Near(StageMapping.PixelY(CentreY, 20, Scale), 160), "a y of +20 mm must be drawn 40 px above the centre");
-        Expect(failures, Near(StageMapping.PixelY(CentreY, -20, Scale), 240), "a y of -20 mm must be drawn 40 px below the centre");
+        Expect(failures, Near(StageMapping.PixelY(CenterY, 20, Scale), 160), "a y of +20 mm must be drawn 40 px above the center");
+        Expect(failures, Near(StageMapping.PixelY(CenterY, -20, Scale), 240), "a y of -20 mm must be drawn 40 px below the center");
     }
 
     // The mm of a pixel are the inverse of the pixel of a mm.
     private static void CheckRoundTrip(List<string> failures)
     {
-        double x = StageMapping.MmX(CentreX, StageMapping.PixelX(CentreX, 12.5, Scale), Scale);
-        double y = StageMapping.MmY(CentreY, StageMapping.PixelY(CentreY, -7.25, Scale), Scale);
+        double x = StageMapping.MmX(CenterX, StageMapping.PixelX(CenterX, 12.5, Scale), Scale);
+        double y = StageMapping.MmY(CenterY, StageMapping.PixelY(CenterY, -7.25, Scale), Scale);
         Expect(failures, Near(x, 12.5) && Near(y, -7.25), "the mm of a pixel must give back the mm it was drawn from");
     }
 
     // A drag up by 10 px (a smaller pixel y) raises the point by 5 mm at 2 px per mm.
     private static void CheckDragUp(List<string> failures)
     {
-        double before = StageMapping.MmY(CentreY, 200, Scale);
-        double after = StageMapping.MmY(CentreY, 190, Scale);
+        double before = StageMapping.MmY(CenterY, 200, Scale);
+        double after = StageMapping.MmY(CenterY, 190, Scale);
         Expect(failures, Near(after - before, 5), "a drag up must raise the layout: y grows as the pointer goes up");
     }
 
-    // The layout offset of -20 mm is drawn 20 mm below the centre, as the nails are moved by its translation.
+    // The layout offset of -20 mm is drawn 20 mm below the center, as the nails are moved by its translation.
     private static void CheckOffsetMinus20IsDown(List<string> failures)
     {
         double translation = StageMapping.PixelY(0, -20, 1);

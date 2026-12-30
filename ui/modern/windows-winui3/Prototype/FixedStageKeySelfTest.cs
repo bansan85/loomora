@@ -51,7 +51,7 @@ internal static class FixedStageKeySelfTest
         new(1, "#ffffff", new[] { outlineX, -5.0, 5.0, -5.0, 5.0, 5.0, -5.0, 5.0 }, false, NailingAreaHandles.Free, area,
             (offsetX, 0), minDistanceMm, true, Enumerable.Range(1, nails).Select(id => new LayoutNailMm(id, id, 0, 3)).ToArray());
 
-    // A new 10 mm square area, centred on the origin, on each call.
+    // A new 10 mm square area, centered on the origin, on each call.
     private static (double X, double Y)[] Square() => new[] { (-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0) };
 
     private static void Expect(List<string> failures, bool condition, string what)

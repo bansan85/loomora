@@ -143,7 +143,7 @@ internal static class Images
             if (width < 1 || height < 1 || width > MaxSide || height > MaxSide || width * height > MaxPixels)
                 throw new ImageException("\"" + name + "\" is too large: " + width + " x " + height
                     + " px (at most " + MaxSide + " px a side and " + MaxPixels / 1_000_000 + " million pixels).");
-            // RespectExifOrientation turns the pixels upright; no scaling, no colour management.
+            // RespectExifOrientation turns the pixels upright; no scaling, no color management.
             PixelDataProvider pixels = await decoder.GetPixelDataAsync(
                 BitmapPixelFormat.Rgba8, BitmapAlphaMode.Straight, new BitmapTransform(),
                 ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
@@ -254,7 +254,7 @@ internal static class Images
                     rc = Native.ImageDetect(rgba, image.Width, image.Height, out type, out mode);
             }
             if (rc != 0)
-                throw new ImageException("The image could not be analysed (code " + rc + ").");
+                throw new ImageException("The image could not be analyzed (code " + rc + ").");
             return (type, mode);
         });
     }

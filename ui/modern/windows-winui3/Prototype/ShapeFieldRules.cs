@@ -19,7 +19,7 @@ internal static class ShapeFieldRules
     public static readonly FieldRule CornerPercent = new FieldRule("Corner radius (%)", 0, 50);
     public static readonly FieldRule Exponent = new FieldRule("Exponent m", 0.5, 50);
 
-    // The position of an exclusion zone, from the centre of the support (a UI bound: the module takes a wider one).
+    // The position of an exclusion zone, from the center of the support (a UI bound: the module takes a wider one).
     public static FieldRule ZonePosition(string label) => new FieldRule(label, -1000, 1000);
 
     // The petal width of a clover with no width set, in % of the radius, for n petals: 100 tan(pi / (4 n)).
