@@ -231,7 +231,7 @@
                                             AutomationProperties.Name="Size in percent"
                                             AutomationProperties.AutomationId="string.size-slider" />
                                     <Button x:Name="ResetPlacementButton" Content="Reset position and size" HorizontalAlignment="Left"
-                                            Click="ResetPlacement_Click"
+                                            Tag="window" Click="ResetPlacement_Click"
                                             AutomationProperties.Name="Reset position and size"
                                             AutomationProperties.AutomationId="string.reset-placement-button" />
                                     <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -243,13 +243,42 @@
                                               AutomationProperties.AutomationId="string.spool-list">
                                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                                     </ListView>
+                                    <!-- The weaving order of the chosen spools: the first is woven first. The buttons move the row selected in the list. -->
+                                    <StackPanel x:Name="SpoolOrderPanel" Spacing="8" Visibility="Collapsed">
+                                        <TextBlock Text="Weaving order" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <ListView x:Name="SpoolOrderList" SelectionMode="Single" MaxHeight="200"
+                                                  SelectionChanged="SpoolOrderList_SelectionChanged"
+                                                  AutomationProperties.Name="Weaving order of the spools"
+                                                  AutomationProperties.HelpText="The chosen spools in the order they are woven. The first is woven first. Select a spool, then move it with the buttons."
+                                                  AutomationProperties.AutomationId="string.spool-order-list">
+                                            <ListView.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <TextBlock Text="{Binding PlaceText}" VerticalAlignment="Center" MinWidth="16" />
+                                                        <local:SpoolIcon WoundString="{Binding Fill}" Width="22" Height="22" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ListView.ItemTemplate>
+                                        </ListView>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="SpoolUpButton" Content="Move up" IsEnabled="False" Tag="window" Click="SpoolUp_Click"
+                                                    AutomationProperties.Name="Move up"
+                                                    AutomationProperties.HelpText="Moves the selected spool one place earlier in the weaving order."
+                                                    AutomationProperties.AutomationId="string.spool-up-button" />
+                                            <Button x:Name="SpoolDownButton" Content="Move down" IsEnabled="False" Tag="window" Click="SpoolDown_Click"
+                                                    AutomationProperties.Name="Move down"
+                                                    AutomationProperties.HelpText="Moves the selected spool one place later in the weaving order."
+                                                    AutomationProperties.AutomationId="string.spool-down-button" />
+                                        </StackPanel>
+                                    </StackPanel>
                                     <!-- The opacity of the first spool chosen. It is saved in that spool and shown only with one chosen. -->
                                     <Border x:Name="OpacityFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left" Visibility="Collapsed">
                                         <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" SmallChange="0.05"
                                                    SpinButtonPlacementMode="Compact" Width="160"
                                                    ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
                                                    AutomationProperties.Name="Opacity"
-                                                   AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool chosen."
+                                                   AutomationProperties.HelpText="How much of the image one string covers, from 0.001 to 1. It is saved in the first spool of the weaving order."
                                                    AutomationProperties.AutomationId="string.opacity-number" />
                                     </Border>
                         </StackPanel>
@@ -375,7 +404,7 @@
                             <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0" Visibility="Collapsed"
                                           SelectionChanged="SavedChoice_SelectionChanged"
                                           AutomationProperties.Name="Weaving strategy"
-                                          AutomationProperties.HelpText="Sequential: one spool after the other, in the order of the list. Interleaved: at each step the spool that reduces the error most takes the next nail; ties go to the spool higher in the list."
+                                          AutomationProperties.HelpText="Sequential: one spool after the other, in weaving order. Interleaved: at each step the spool that reduces the error most takes the next nail; ties go to the spool higher in the weaving order."
                                           AutomationProperties.AutomationId="string.weaving-group">
                                 <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential"
                                              AutomationProperties.AutomationId="string.sequential-radio">
@@ -385,7 +414,7 @@
                                         </Border>
                                         <StackPanel VerticalAlignment="Center" Spacing="2">
                                             <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="One spool after the other, in the order of the list."
+                                            <TextBlock Text="One spool after the other, in weaving order."
                                                        Style="{StaticResource Hint}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </StackPanel>
