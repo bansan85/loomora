@@ -94,7 +94,7 @@
                         </StackPanel>
                     </Grid>
                     <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
-                            HorizontalAlignment="Left" Click="Add_Click"
+                            HorizontalAlignment="Left" Click="Add_Click" Tag="window"
                             AutomationProperties.Name="Add String"
                             ToolTipService.ToolTip="Add String"
                             AutomationProperties.AutomationId="string.add-button" />
@@ -371,6 +371,39 @@
                               AutomationProperties.Name="Weaving and limits"
                               AutomationProperties.AutomationId="string.weaving-and-limits-section">
                         <StackPanel Spacing="24">
+                            <!-- The weaving strategy, with two or more spools only. With one spool the String is woven sequentially. -->
+                            <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0" Visibility="Collapsed"
+                                          SelectionChanged="SavedChoice_SelectionChanged"
+                                          AutomationProperties.Name="Weaving strategy"
+                                          AutomationProperties.HelpText="Sequential: one spool after the other, in the order of the list. Interleaved: at each step the spool that reduces the error most takes the next nail; ties go to the spool higher in the list."
+                                          AutomationProperties.AutomationId="string.weaving-group">
+                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential"
+                                             AutomationProperties.AutomationId="string.sequential-radio">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Path Style="{StaticResource ThumbStyle}" Data="M4,10 L36,10 M4,20 L36,20 M4,30 L36,30" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="One spool after the other, in the order of the list."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
+                                             AutomationProperties.AutomationId="string.interleaved-radio">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Path Style="{StaticResource ThumbStyle}" Data="M4,10 L36,30 M4,30 L36,10 M4,20 L36,20" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="The spool that reduces the error most takes the next nail."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                            </RadioButtons>
                             <Border x:Name="LinesFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                                 <NumberBox x:Name="LinesBox" Header="Number of lines" Value="3000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
@@ -443,7 +476,7 @@
                     </Expander>
                 </StackPanel>
 
-                        <!-- Run: the result name, the job, Start, Stop and Save computation, the progress and the layer. The path is drawn on the stage. -->
+                        <!-- Run: the result name, the job, Start, the status and the layer. The path is drawn on the stage. -->
                         <StackPanel x:Name="RunPanel" Spacing="20" Margin="0,0,12,0" Visibility="Collapsed">
                             <StackPanel Spacing="16">
                         <TextBlock Text="The job" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -460,19 +493,19 @@
                                    AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="string.ready-text" />
                             </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
-                                Click="StartButton_Click"
-                                AutomationProperties.Name="Start computation"
-                                AutomationProperties.AutomationId="string.start-button" />
-                        <Button x:Name="StopButton" Content="Stop" Click="StopButton_Click" AutomationProperties.Name="Stop"
-                                AutomationProperties.AutomationId="string.stop-button" />
-                        <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
-                                AutomationProperties.Name="Save computation"
-                                AutomationProperties.AutomationId="string.save-result-button" />
-                    </StackPanel>
+                    <!-- One button: Start when idle, Stop while the run starts or runs. A completed run is saved on its own. -->
+                    <Button x:Name="StartButton" Content="Start" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
+                            Click="StartButton_Click" Tag="window"
+                            AutomationProperties.Name="Start"
+                            AutomationProperties.AutomationId="string.start-button" />
 
-                    <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
+                    <!-- The note of the run: a stopped run is not saved, and a finished run that is not saved gives the reason. -->
+                    <TextBlock x:Name="RunStatusText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="string.run-status-text" />
+
+                    <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). The reason ends it,
+                         so the layer sits under the line limit reached label. -->
                     <StackPanel x:Name="ProgressPanel" AutomationProperties.AutomationId="string.progress-panel" Spacing="4">
                         <TextBlock x:Name="ProgressPhaseText" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                    TextWrapping="Wrap"
@@ -487,12 +520,12 @@
                         <TextBlock x:Name="ProgressErrorText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    AutomationProperties.Name="Error percent"
                                    AutomationProperties.AutomationId="string.progress-error" />
-                        <TextBlock x:Name="ProgressReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.progress-reason" />
                         <TextBlock x:Name="ProgressLevelText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    AutomationProperties.Name="Resolution used" AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="string.progress-level" />
+                        <TextBlock x:Name="ProgressReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="string.progress-reason" />
                     </StackPanel>
 
                     <!-- Layer: the weaving seen up to a line. Its maximum is the number of lines. -->
@@ -529,22 +562,6 @@
                             </Border>
                         </StackPanel>
                     </Grid>
-
-                    <ProgressBar x:Name="ComputeProgress" Minimum="0" Maximum="100" Value="0"
-                                 AutomationProperties.Name="Computation progress"
-                                 AutomationProperties.AutomationId="string.compute-progress" />
-
-                    <!-- Residual contrast gauge: how far the image is from the target. -->
-                    <StackPanel Spacing="6">
-                        <ProgressBar x:Name="ResidualGauge" Minimum="0" Maximum="100" Value="0"
-                                     AutomationProperties.Name="Residual contrast gauge"
-                                     AutomationProperties.AutomationId="string.residual-gauge" />
-                        <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
-                                   Style="{ThemeResource BodyTextBlockStyle}"
-                                   AutomationProperties.Name="Residual contrast"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="string.residual-text" />
-                    </StackPanel>
                         </StackPanel>
                         </Grid>
                     </ScrollViewer>

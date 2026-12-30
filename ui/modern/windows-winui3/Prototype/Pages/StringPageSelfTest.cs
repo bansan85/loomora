@@ -31,7 +31,13 @@ internal static class StringPageSelfTest
         CheckDefaultName(failures);
         CheckStartRefusal(failures);
         CheckReadyTextOfRun(failures);
+        CheckRunButton(failures);
+        CheckAutoSaveDecision(failures);
+        CheckUnsavedText(failures);
+        CheckRunPanelLayout(failures);
         CheckLowerResolutionUsed(failures);
+        CheckOwnHandlerButtonsNoNotice(failures);
+        CheckWeavingStrategy(failures);
         CheckAnchoredSetsOfImage(failures);
         CheckChoiceForcesOtherNoNails(failures);
         CheckNoNailsKeepsOtherSet(failures);
@@ -534,34 +540,151 @@ internal static class StringPageSelfTest
             "a String with no nail source must give the reason of the nail source");
     }
 
-    // The text under Start computation is the reason it is refused, except for a run in progress: the help text of the disabled
+    // The text under Start is the reason it is refused, except for a run in progress: the help text of the disabled
     // button gives that reason.
     private static void CheckReadyTextOfRun(List<string> failures)
     {
         Expect(failures, StringPage.ReadyTextOf(StringPage.RunningRefusal) == string.Empty,
-            "a run in progress must leave the text under Start computation empty");
+            "a run in progress must leave the text under Start empty");
         Expect(failures, StringPage.ReadyTextOf(NameReason) == NameReason,
-            "a refusal other than a run in progress must show under Start computation");
+            "a refusal other than a run in progress must show under Start");
         Expect(failures, StringPage.ReadyTextOf(null) == string.Empty,
-            "a String with no refusal must leave the text under Start computation empty");
+            "a String with no refusal must leave the text under Start empty");
     }
 
-    // The notice of a lower resolution shows when the run uses a higher level than the one chosen: level 0 is the standard
-    // resolution, and each higher level is lower. A chosen index outside the list counts as the nearest entry.
-    private static void CheckLowerResolutionUsed(List<string> failures)
+    // The run button reads Start when no run is in progress, and Stop while one is (the click sets the run as started before its save
+    // is awaited). One button runs and stops: the page has no Stop button.
+    private static void CheckRunButton(List<string> failures)
     {
-        Expect(failures, !StringPage.LowerResolutionUsed(0, 0),
-            "a run at the standard resolution with the standard choice must give no notice");
-        Expect(failures, StringPage.LowerResolutionUsed(2, 0),
-            "a run at the low memory level with the standard choice must give the notice");
-        Expect(failures, !StringPage.LowerResolutionUsed(1, 1),
-            "a run at the chosen level must give no notice");
-        Expect(failures, !StringPage.LowerResolutionUsed(0, 2),
-            "a run at a higher resolution than the one chosen must give no notice");
-        Expect(failures, StringPage.LowerResolutionUsed(1, -1),
-            "no choice counts as the standard resolution, so a run at a lower level must give the notice");
-        Expect(failures, !StringPage.LowerResolutionUsed(2, 5),
-            "a choice past the list counts as its last entry, so a run at that entry must give no notice");
+        Expect(failures, StringPage.RunButtonLabel(running: false) == "Start",
+            "the run button must read Start when no run is in progress");
+        Expect(failures, StringPage.RunButtonLabel(running: true) == "Stop",
+            "the run button must read Stop while a run is in progress");
+        var page = new StringPage();
+        if (page.FindName("StartButton") is not Microsoft.UI.Xaml.Controls.Button start)
+        {
+            failures.Add("string page, the run button must exist on the page");
+            return;
+        }
+        Expect(failures, (string?)start.Content == "Start"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(start) == "Start",
+            "the run button must read Start, with the automation name Start, when the page opens");
+        Expect(failures, page.FindName("StopButton") == null,
+            "the String page must have no Stop button: the run button stops the run");
+    }
+
+    // A completed run is saved as a result. A stopped run, a failed run, a run that is not over and a save in progress are not.
+    private static void CheckAutoSaveDecision(List<string> failures)
+    {
+        uint finished = PathComputationSession.PhaseFinished;
+        uint stopped = PathComputationSession.PhaseStopped;
+        Expect(failures, StringPage.SavesRun(done: true, phase: finished, failed: false, saving: false),
+            "a completed run must be saved as a result");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: stopped, failed: false, saving: false),
+            "a stopped run must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: true, saving: false),
+            "a failed run must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: false, phase: finished, failed: false, saving: false),
+            "a run that is not over must not be saved");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: false, saving: true),
+            "a save in progress must not be started again");
+        Expect(failures, new StringPage().FindName("SaveResultButton") == null,
+            "the String page must have no Save computation button: a completed run is saved on its own");
+    }
+
+    // The note under the run button says that a stopped run is not saved, and gives the refusal of a save of a finished run. A saved
+    // run has no note.
+    private static void CheckUnsavedText(List<string> failures)
+    {
+        Expect(failures, StringPage.UnsavedText(PathComputationSession.PhaseStopped, null) == "The computation is not saved.",
+            "a stopped run must say that it is not saved");
+        Expect(failures, StringPage.UnsavedText(PathComputationSession.PhaseFinished, "Type a name for the result")
+                         == "Type a name for the result.",
+            "a finished run that is not saved must give the reason of the refusal, as a sentence");
+        Expect(failures, StringPage.UnsavedText(PathComputationSession.PhaseFinished, null) == string.Empty,
+            "a finished run that is saved must give no note");
+    }
+
+    // The weaving strategy shows with two or more spools. Its choice is stored in the strategy of the String, and a String with one spool
+    // is woven sequentially, whatever the choice.
+    private static void CheckWeavingStrategy(List<string> failures)
+    {
+        Expect(failures, !StringPage.WeavingShown(0) && !StringPage.WeavingShown(1),
+            "the weaving strategy must not be shown with fewer than two spools");
+        Expect(failures, StringPage.WeavingShown(2) && StringPage.WeavingShown(5),
+            "the weaving strategy must be shown with two or more spools");
+        Expect(failures, StringPage.StrategyOf(1, "interleaved") == "sequential",
+            "a String with one spool must be woven sequentially, whatever the choice");
+        Expect(failures, StringPage.StrategyOf(2, "interleaved") == "interleaved",
+            "a String with two spools and the interleaved choice must store interleaved");
+        Expect(failures, StringPage.StrategyOf(2, "sequential") == "sequential",
+            "a String with two spools and the sequential choice must store sequential");
+
+        var page = new StringPage();
+        if (page.FindName("WeavingRadios") is not Microsoft.UI.Xaml.Controls.RadioButtons group
+            || page.FindName("InterleavedRadio") is not Microsoft.UI.Xaml.Controls.RadioButton interleaved)
+        {
+            failures.Add("string page, the weaving strategy and its interleaved radio button must exist on the page");
+            return;
+        }
+        Expect(failures, group.Visibility == Microsoft.UI.Xaml.Visibility.Collapsed,
+            "the weaving strategy must be hidden when no spool is chosen");
+        Expect(failures, (string?)group.Header == "Weaving strategy"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(group) == "string.weaving-group",
+            "the weaving strategy must have the header Weaving strategy and the id string.weaving-group");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(interleaved) == "string.interleaved-radio",
+            "the interleaved radio button must have the id string.interleaved-radio");
+
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(StringPage).GetField("_spools", instance)!.SetValue(page, new uint[] { 1, 2 });
+        group.SelectedIndex = 1;
+        var stored = (ComputePathParams)typeof(StringPage).GetMethod("PageParameters", instance)!.Invoke(page, null)!;
+        Expect(failures, stored.Strategy == "interleaved",
+            "the interleaved choice of a String with two spools must be stored as its strategy");
+        typeof(StringPage).GetField("_spools", instance)!.SetValue(page, new uint[] { 1 });
+        stored = (ComputePathParams)typeof(StringPage).GetMethod("PageParameters", instance)!.Invoke(page, null)!;
+        Expect(failures, stored.Strategy == "sequential",
+            "a String with one spool must store the sequential strategy, whatever the choice");
+    }
+
+    // Add String and the run button have their own handlers, so they are tagged window: the prototype's notice (Notice.WireAll) leaves
+    // the tagged buttons alone and does not show "Not connected in this prototype" on them.
+    private static void CheckOwnHandlerButtonsNoNotice(List<string> failures)
+    {
+        var page = new StringPage();
+        foreach (string name in new[] { "AddButton", "StartButton" })
+            Expect(failures, page.FindName(name) is Microsoft.UI.Xaml.Controls.Button { Tag: "window" },
+                name + " must be tagged window, so the prototype notice is not shown on it");
+    }
+
+    // The run has no progress bar and no residual gauge. Its progress texts stay, and the layer slider sits directly under the reason
+    // of the run (the line limit reached label), which ends the progress panel.
+    private static void CheckRunPanelLayout(List<string> failures)
+    {
+        var page = new StringPage();
+        foreach (string name in new[] { "ComputeProgress", "ResidualGauge", "ResidualText" })
+            Expect(failures, page.FindName(name) == null, "the String page must have no " + name + ": the run has no progress bar");
+        if (page.FindName("RunStatusText") is not Microsoft.UI.Xaml.Controls.TextBlock note
+            || page.FindName("ProgressPanel") is not Microsoft.UI.Xaml.Controls.StackPanel progress
+            || page.FindName("ProgressReasonText") is not Microsoft.UI.Xaml.Controls.TextBlock reason
+            || page.FindName("LayerSlider") is not Microsoft.UI.Xaml.Controls.Slider layer
+            || page.FindName("RunPanel") is not Microsoft.UI.Xaml.Controls.StackPanel run)
+        {
+            failures.Add("string page, the run status, the progress panel, the layer slider and the run panel must exist on the page");
+            return;
+        }
+        string[] ids = { "string.run-status-text", "string.progress-panel", "string.progress-phase", "string.progress-lines",
+                         "string.progress-length", "string.progress-error", "string.progress-reason", "string.progress-level" };
+        string[] found = { AutomationIdOf(note), AutomationIdOf(progress), AutomationIdOf(reason),
+                           AutomationIdOf(page.FindName("ProgressPhaseText")), AutomationIdOf(page.FindName("ProgressLinesText")),
+                           AutomationIdOf(page.FindName("ProgressLengthText")), AutomationIdOf(page.FindName("ProgressErrorText")),
+                           AutomationIdOf(page.FindName("ProgressLevelText")) };
+        Expect(failures, found.SequenceEqual(ids), "the run must keep its status and progress texts, with their ids");
+        Expect(failures, progress.Children.Last() == reason,
+            "the reason of the run must end the progress panel, so the layer slider can sit under it");
+        List<Microsoft.UI.Xaml.UIElement> children = run.Children.ToList();
+        Expect(failures, children.IndexOf(layer) >= 0 && children.IndexOf(layer) == children.IndexOf(progress) + 1,
+            "the layer slider must sit directly under the progress panel, which ends with the reason");
     }
 
     // The anchored sets of an image: each set of the image, in the order of the project. A set of another image is not listed.
@@ -771,14 +894,14 @@ internal static class StringPageSelfTest
             "a new String must start with no image when the project has two images");
     }
 
-    // The anchored count reads "Anchored nails placed: <n> of <max>", with the numbers as they are (no digit grouping).
+    // The anchored count reads "Nails placed: <n> of <max>", with the numbers as they are (no digit grouping).
     private static void CheckAnchoredCountText(List<string> failures)
     {
-        Expect(failures, StringPage.AnchoredCountText(3, 10) == "Anchored nails placed: 3 of 10",
-            "the anchored count must read Anchored nails placed: 3 of 10");
-        Expect(failures, StringPage.AnchoredCountText(0, 500) == "Anchored nails placed: 0 of 500",
-            "a count of 0 must read Anchored nails placed: 0 of 500");
-        Expect(failures, StringPage.AnchoredCountText(100000, 100000) == "Anchored nails placed: 100000 of 100000",
+        Expect(failures, StringPage.AnchoredCountText(3, 10) == "Nails placed: 3 of 10",
+            "the anchored count must read Nails placed: 3 of 10");
+        Expect(failures, StringPage.AnchoredCountText(0, 500) == "Nails placed: 0 of 500",
+            "a count of 0 must read Nails placed: 0 of 500");
+        Expect(failures, StringPage.AnchoredCountText(100000, 100000) == "Nails placed: 100000 of 100000",
             "the anchored count must not group the digits of a large count");
     }
 
@@ -815,6 +938,28 @@ internal static class StringPageSelfTest
     }
 
     private static NailFacts Facts(uint[] fixedSets, uint[] anchoredSets, bool solid = false) => new NailFacts(fixedSets, anchoredSets, solid);
+
+    // The automation id of a page element, empty when the element is missing.
+    private static string AutomationIdOf(object? element) =>
+        element is Microsoft.UI.Xaml.DependencyObject item ? Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item) : string.Empty;
+
+    // The notice of a lower resolution shows when the run uses a higher level than the one chosen: level 0 is the standard
+    // resolution, and each higher level is lower. A chosen index outside the list counts as the nearest entry.
+    private static void CheckLowerResolutionUsed(List<string> failures)
+    {
+        Expect(failures, !StringPage.LowerResolutionUsed(0, 0),
+            "a run at the standard resolution with the standard choice must give no notice");
+        Expect(failures, StringPage.LowerResolutionUsed(2, 0),
+            "a run at the low memory level with the standard choice must give the notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(1, 1),
+            "a run at the chosen level must give no notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(0, 2),
+            "a run at a higher resolution than the one chosen must give no notice");
+        Expect(failures, StringPage.LowerResolutionUsed(1, -1),
+            "no choice counts as the standard resolution, so a run at a lower level must give the notice");
+        Expect(failures, !StringPage.LowerResolutionUsed(2, 5),
+            "a choice past the list counts as its last entry, so a run at that entry must give no notice");
+    }
 
     private static bool Near(double read, double expected) => Math.Abs(read - expected) < 1e-9;
 

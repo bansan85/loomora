@@ -1,6 +1,6 @@
-// The Run sub-tab of the String editor (contracts/ui.md section 4): the result name, Start, Stop and Save computation, the progress,
-// the live preview with its layer slider and the residual gauge of the Compute path page, and the anchored count of an anchored
-// String. The run is the core's (PathComputationSession, spec 006): the page only starts it, shows it and saves its result.
+// The Run sub-tab of the String editor (contracts/ui.md section 4): the result name, the run button (Start, then Stop), the status of
+// the run, the live preview with its layer slider, and the anchored count of an anchored String. The run is the core's
+// (PathComputationSession, spec 006): the page only starts it, stops it, shows it and saves a completed one.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -45,7 +45,7 @@ public sealed partial class StringPage
             GpuInfo.Shared.PropertyChanged += Gpu_PropertyChanged;
             GpuInfo.Shared.Check();
             UpdateGpuItem();
-            UpdateProgress();
+            UpdateRunStatus();
             _ = ShowStageAsync();
         };
         Unloaded += (sender, e) =>
@@ -119,27 +119,79 @@ public sealed partial class StringPage
         LayerSlider.Maximum = total;
     }
 
-    private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
+    // True from a click on Start until its start call returns. A Stop click in that time is kept in _stopPending and applied once
+    // the run starts.
+    private bool _runStarting;
+    private bool _stopPending;
 
-    private void UpdateStop()
+    // The run button: Start when idle, Stop while the run starts or runs. It is one button with the id string.start-button.
+    private bool RunInProgress => _runStarting || PathComputationSession.Shared.IsRunning;
+
+    // The label of the run button, which is also its accessible name.
+    internal static string RunButtonLabel(bool running) => running ? "Stop" : "Start";
+
+    // Stop stays enabled while a run is in progress. Start needs the String to be complete: reason is why it is not (null when it is).
+    private void UpdateRunButton(string? reason)
     {
-        bool running = PathComputationSession.Shared.IsRunning;
-        StopButton.IsEnabled = running;
-        AutomationProperties.SetHelpText(StopButton, running
-            ? "Stops the computation. The lines drawn so far are kept and can be saved."
-            : "No computation is running.");
+        bool running = RunInProgress;
+        string label = RunButtonLabel(running);
+        StartButton.Content = label;
+        AutomationProperties.SetName(StartButton, label);
+        StartButton.IsEnabled = running || (_editing && reason == null);
+        AutomationProperties.SetHelpText(StartButton, running
+            ? "Stops the computation. The lines drawn so far are not saved."
+            : reason ?? "Starts the computation of the path with the chosen inputs.");
     }
 
-    private async void SaveResultButton_Click(object sender, RoutedEventArgs e)
+    // Stop ends the run in progress. While the run is starting, it is stopped as soon as it starts.
+    private void StopRun()
     {
-        SessionResult result = await PathComputationSession.Shared.SaveAsync(Session, ResultNameBox.Text);
+        PathComputationSession job = PathComputationSession.Shared;
+        if (job.IsRunning)
+            job.Stop();
+        else
+            _stopPending = true;
+    }
+
+    // A completed run is saved as a result of the project, under its result name, once the name is valid and the editor shows its
+    // String. No question is asked. A refused save keeps the job, and its reason shows in the status.
+    private void SaveFinishedRun()
+    {
+        PathComputationSession job = PathComputationSession.Shared;
+        if (!_editing || job.JobString != _stringId || !SavesRun(job.IsDone, job.Phase, job.Error != null, _saving)
+            || SaveRefusal(job) != null)
+            return;
+        _ = SaveRunAsync();
+    }
+
+    // Saves the completed run with the session's save. A saved job is dropped by the session.
+    private async Task SaveRunAsync()
+    {
+        _saving = true;
+        SessionResult result;
+        try
+        {
+            result = await PathComputationSession.Shared.SaveAsync(Session, ResultNameBox.Text);
+        }
+        finally
+        {
+            _saving = false;
+        }
         if (!result.Succeeded && !result.Cancelled)
         {
             Notice.Error("Save the computation", result.Reason,
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Try again.");
         }
         UpdateJob();
+        UpdateRunStatus();
     }
+
+    // Whether a run is saved as a result: it is over, it completed (it was not stopped nor failed), and no save of it is in progress.
+    internal static bool SavesRun(bool done, uint phase, bool failed, bool saving) =>
+        done && phase == PathComputationSession.PhaseFinished && !failed && !saving;
+
+    // True while the session saves the completed run (SaveRunAsync).
+    private bool _saving;
 
     // A ContentDialog cannot be shown twice at once: a second Start while the prompt is open keeps the computation, as Keep
     // does (the same rule as DependentsDialog). Showing it twice ends the application.
@@ -164,27 +216,22 @@ public sealed partial class StringPage
         return discard;
     }
 
-    // The run uses a lower resolution than the one chosen when its level is above the chosen one: the memory limit lowers it.
-    // The chosen index is clamped to the resolutions, as the resolution box is read.
-    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
-        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
-
-    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason, the notice
-    // of a lower resolution, and the progress bar.
-    private void UpdateProgress()
+    // The progress of the run and its note, read from the job after each change of it. They show the job of the String the editor
+    // holds, and nothing when there is none.
+    private void UpdateRunStatus()
     {
-        if (ProgressPhaseText == null || LinesBox == null)
+        if (RunStatusText == null || ProgressPhaseText == null || LinesBox == null)
             return;
         PathComputationSession job = PathComputationSession.Shared;
-        if (!job.HasJob)
+        if (!job.HasJob || job.JobString != _stringId)
         {
             ProgressPhaseText.Text = string.Empty;
             ProgressLinesText.Text = string.Empty;
             ProgressLengthText.Text = string.Empty;
             ProgressErrorText.Text = string.Empty;
-            ProgressReasonText.Text = job.Error ?? string.Empty;
+            ProgressReasonText.Text = string.Empty;
             ProgressLevelText.Text = string.Empty;
-            ComputeProgress.Value = 0;
+            RunStatusText.Text = string.Empty;
             return;
         }
 
@@ -200,14 +247,25 @@ public sealed partial class StringPage
         ProgressLengthText.Text = "String used: " + Math.Round(job.LengthMm).ToString("N0", CultureInfo.InvariantCulture) + " mm";
         ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
         ProgressReasonText.Text = job.Error ?? StopText(job);
-
         ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
             ? "Lower resolution used: memory is limited"
             : string.Empty;
-
-        double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
-        ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
+        RunStatusText.Text = job.IsDone ? UnsavedText(job.Phase, SaveRefusal(job)) : string.Empty;
     }
+
+    // The unsaved part of the status of a finished job: a stopped run is not saved, and a finished run that is not saved gives the
+    // reason of the refusal. Empty when the run is saved.
+    internal static string UnsavedText(uint phase, string? refusal) =>
+        phase == PathComputationSession.PhaseStopped ? StoppedNotSaved : refusal is null ? string.Empty : Sentence(refusal);
+
+    private const string StoppedNotSaved = "The computation is not saved.";
+
+    private static string Sentence(string text) => text.EndsWith('.') ? text : text + ".";
+
+    // The lower resolution of the run uses a level above the one chosen: the memory limit lowers it. The chosen index is clamped to
+    // the resolutions, as the resolution box is read.
+    internal static bool LowerResolutionUsed(uint level, int chosenIndex) =>
+        level > Math.Clamp(chosenIndex, 0, Resolutions.Length - 1);
 
     // The reason the run stopped (ui-compute-path.md); empty while it runs.
     private string StopText(PathComputationSession job)
@@ -241,7 +299,7 @@ public sealed partial class StringPage
             _previewTimer.Stop();
             _ = RefreshPreviewAsync();
         }
-        UpdateProgress();
+        UpdateRunStatus();
         // A run starts or ends: the editing controls follow it (FR-016), and ApplyState updates the job too.
         ApplyState();
     }
@@ -322,9 +380,32 @@ public sealed partial class StringPage
             LayerSlider.Value = lines;
     }
 
-    // Start computation: the String is saved through the core check, then the run starts on the saved String. An unsaved finished
-    // computation is discarded only after the person confirmed it. A refused save does not start the run.
+    // Start runs the computation, and the run button reads Stop from the click on, before the save is awaited. The String is saved
+    // through the core check, then the run starts on the saved String. A click while a run is in progress stops it.
     private async void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RunInProgress)
+        {
+            StopRun();
+            return;
+        }
+        _runStarting = true;
+        UpdateRunButton(StartRefusal());
+        try
+        {
+            await StartRunAsync();
+        }
+        finally
+        {
+            _runStarting = false;
+            _stopPending = false;
+            UpdateJob();
+        }
+    }
+
+    // The run of a click on Start. An unsaved finished computation is discarded only after the person confirmed it. A refused save
+    // does not start the run.
+    private async Task StartRunAsync()
     {
         PathComputationSession job = PathComputationSession.Shared;
         if (job.HasJob && !job.IsRunning)
@@ -334,36 +415,27 @@ public sealed partial class StringPage
             job.Discard();
         }
         if (!await SaveWithNailRuleAsync())
-        {
-            UpdateJob();
             return;
-        }
         StringParams? saved = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);
         if (saved == null)
-        {
-            UpdateJob();
             return;
-        }
         string? refusal = await job.StartAsync(Session, saved);
+        if (refusal == null && _stopPending)
+            job.Stop();
         // An engine refusal is shown under the engine control. Nothing starts, and Start stays enabled.
         if (refusal != null && PathComputationSession.IsEngineRefusal(refusal))
             _refusal = refusal;
         else if (refusal != null)
             ReadyText.Text = refusal;
-        UpdateJob();
     }
 
-    // The summary of the String, why Start computation is disabled (its help text, and the text under it), the state of Save
-    // computation, and the anchored count. Each change of the editor ends here.
+    // The summary of the String, why Start is disabled (the text under it), the run button, and the anchored count. Each change of
+    // the editor ends here.
     private void UpdateJob()
     {
         string? reason = StartRefusal();
-        StartButton.IsEnabled = _editing && reason == null;
         ReadyText.Text = ReadyTextOf(reason);
-        AutomationProperties.SetHelpText(StartButton, reason ?? "Starts the computation of the path with the chosen inputs.");
-        string? saveReason = SaveRefusal(PathComputationSession.Shared);
-        SaveResultButton.IsEnabled = _editing && saveReason == null;
-        AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
+        UpdateRunButton(reason);
         string? support = _supports.Find(item => item.Id == _supportId)?.Name;
         string image = _images.FirstOrDefault(item => item.Id == _imageId)?.Name ?? "no image";
         JobText.Text = "String " + NameBox.Text + " on " + (support ?? "no support") + ", image " + image + ".";
@@ -387,10 +459,10 @@ public sealed partial class StringPage
         AnchoredCountBox.Text = AnchoredCountText(placed, rules.Fill.Count);
     }
 
-    // The refusal of a run in progress. Start computation gives it as its help text, and ReadyTextOf keeps it out of the text.
+    // The refusal of a run in progress. The run button gives it as its help text, and ReadyTextOf keeps it out of the text.
     internal const string RunningRefusal = "A computation is already running";
 
-    // The text under Start computation: the refusal, empty for a run in progress (the help text of the button gives that reason).
+    // The text under Start: the refusal, empty for a run in progress (the help text of the button gives that reason).
     internal static string ReadyTextOf(string? refusal) => refusal == RunningRefusal ? string.Empty : refusal ?? string.Empty;
 
     // Why a run cannot start: the project, the read-only state, a run in progress, then the String's own reason (StartRefusalOf).

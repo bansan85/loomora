@@ -27,6 +27,10 @@ public sealed partial class StringPage
     private static readonly string[] Engines = { JobsEntry.AutoEngine, "cpu", "gpu" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
+    // The weaving strategies, in the order of the radio buttons. Interleaved takes two or more spools.
+    private const string InterleavedStrategy = "interleaved";
+    private static readonly string[] Strategies = { JobsEntry.Sequential, InterleavedStrategy };
+
     // The name of the result of a String that holds none.
     private const string DefaultResultName = "New path";
 
@@ -63,7 +67,7 @@ public sealed partial class StringPage
     private IEnumerable<Control> EditingControls() => new Control[]
     {
         ResultNameBox, NameBox, SupportBox, FixedSetBox, AnchoredSetBox, ImageBox, ImageXBox, ImageYBox, SizeSlider, SpoolPicker, OpacityBox,
-        AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
+        AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios, WeavingRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox,
         ResolutionBox, EngineBox,
     };
@@ -109,6 +113,7 @@ public sealed partial class StringPage
         LambdaBox.Value = p.LeastSquares.RegularisationLambda;
         NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
+        WeavingRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Strategies, p.Strategy));
         IterationsBox.Value = p.Metaheuristic.Iterations;
         SeedBox.Value = p.Seed;
         CompareCheck.IsChecked = p.CompareStrategies;
@@ -340,6 +345,22 @@ public sealed partial class StringPage
         ComparePreviews.Visibility = Show(CompareCheck.IsChecked == true);
     }
 
+    // ---- the weaving strategy ----
+
+    // The strategy is chosen with two or more spools. Below that the group is hidden.
+    internal static bool WeavingShown(int spools) => spools >= 2;
+
+    // The strategy a String stores: the chosen interleaved order with two or more spools, else sequential.
+    internal static string StrategyOf(int spools, string chosen) =>
+        WeavingShown(spools) && chosen == InterleavedStrategy ? InterleavedStrategy : JobsEntry.Sequential;
+
+    // The strategy of the String, from the radio button chosen. The choice is kept while the group is hidden.
+    private string StrategyChosen() =>
+        StrategyOf(_spools.Count, Strategies[Math.Clamp(WeavingRadios.SelectedIndex, 0, Strategies.Length - 1)]);
+
+    // The group shows with two or more spools.
+    private void ShowWeaving() => WeavingRadios.Visibility = Show(WeavingShown(_spools.Count));
+
     // ---- saving ----
 
     // The number fields and their rules. Both algorithm objects are saved whichever algorithm is chosen, so their fields are checked
@@ -461,7 +482,7 @@ public sealed partial class StringPage
     private static int IntOf(double value) => double.IsNaN(value) ? 0 : (int)Math.Round(value);
 
     // The parameters of the page as the compute object stores them (ADR 0025, 0026 and 0028). The page's range checks are in Problem();
-    // the whole String is checked by the core. The path is always woven sequentially, the only order the backend computes.
+    // the whole String is checked by the core.
     private ComputePathParams PageParameters() => new ComputePathParams(
         VectorMode ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
         AlgorithmChosen(),
@@ -470,7 +491,7 @@ public sealed partial class StringPage
                                     double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value)),
         IntOf(LinesBox.Value),
         Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
-        Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
+        Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], StrategyChosen(),
         new LeastSquaresParams(DoubleOf(LambdaBox.Value), NonNegativeCheck.IsChecked == true),
         new MetaheuristicParams(
             Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
