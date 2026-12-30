@@ -1,7 +1,7 @@
 // Edits of an image, as chosen in the editor window. Import edits are baked into the imported image;
 // job edits (placement and adjustments) belong to one computation and never change the image.
-// The frame and the position are in stage pixels: the frame's left and top are relative to the centre of the stage,
-// and the image's move is relative to its centred place.
+// The frame and the position are in stage pixels: the frame's left and top are relative to the center of the stage,
+// and the image's move is relative to its centered place.
 using System.Collections.Generic;
 
 namespace Loomora.WinUI.Prototype;
@@ -28,7 +28,7 @@ internal sealed record ImageEdit(
 {
     public static readonly ImageEdit None = new ImageEdit();
 
-    // The frame of the import editor as it starts: 300 × 200 px, centred.
+    // The frame of the import editor as it starts: 300 × 200 px, centered.
     public const double DefaultFrameWidth = 300;
     public const double DefaultFrameHeight = 200;
 

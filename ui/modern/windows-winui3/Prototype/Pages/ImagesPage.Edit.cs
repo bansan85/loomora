@@ -1,6 +1,6 @@
 // The editor of an image of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
 // the editor, in the page itself (as the Supports page does). The image stays on the left on every sub-tab. The editor has
-// three sub-tabs: Source (the name, the image file, the type), Customisation (ImagesPage.Customisation.cs) and Anchored
+// three sub-tabs: Source (the name, the image file, the type), Customization (ImagesPage.Customization.cs) and Anchored
 // nails (ImagesPage.Anchored.cs). Each change is stored when its control commits it (Enter, lost focus, a toggle, a
 // selection, the release of a slider), in the order of the changes (CommitAsync). A refused value is not stored: its
 // reason is shown and the control keeps the value. There is no OK.
@@ -33,7 +33,7 @@ public sealed partial class ImagesPage
     internal enum Tab
     {
         Source,
-        Customisation,
+        Customization,
         Anchored,
     }
 
@@ -222,11 +222,11 @@ public sealed partial class ImagesPage
         return edited;
     }
 
-    // The values of the editor: its customisation, its anchored rules and its width, then the state of the controls and the preview.
+    // The values of the editor: its customization, its anchored rules and its width, then the state of the controls and the preview.
     // A reload after a store runs this alone, so the Fill list and the groups keep their state.
     private void ShowEditorValues(ImageFacts facts)
     {
-        ShowCustomisation();
+        ShowCustomization();
         ShowAnchoredValues();
         ShowAnchoredSetNames();
         ShowWidth(facts);
@@ -313,7 +313,7 @@ public sealed partial class ImagesPage
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
-        foreach (Control control in CustomisationControls())
+        foreach (Control control in CustomizationControls())
             control.IsEnabled = reason == null;
         ThresholdSlider.IsEnabled = reason == null && ThresholdCheck.IsChecked == true;
         AnchoredSetBox.IsEnabled = SetBoxEnabled(_sets.Count, reason);
@@ -330,14 +330,14 @@ public sealed partial class ImagesPage
     private void ShowSubTab()
     {
         SourcePanel.Visibility = VisibleIf(_tab == Tab.Source);
-        CustomisationPanel.Visibility = VisibleIf(_tab == Tab.Customisation);
+        CustomizationPanel.Visibility = VisibleIf(_tab == Tab.Customization);
         AnchoredPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         ViewOptionsPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         WidthPanel.Visibility = VisibleIf(_tab == Tab.Anchored);
         ApplyViewOptions();
         Quietly(() => EditTabBar.SelectedItem = _tab switch
         {
-            Tab.Customisation => TabCustomisation,
+            Tab.Customization => TabCustomization,
             Tab.Anchored => TabAnchored,
             _ => TabSource,
         });
@@ -499,7 +499,7 @@ public sealed partial class ImagesPage
     private Task<bool> StoreTypeAsync(EditedImage edited) =>
         SaveTypeAsync(edited, new EditChoice(edited.Facts.Name, TagOf(EditTypeBox), null), "Edit of \"" + edited.Facts.Name + "\"");
 
-    // Stores the chosen file as the image, with its colour mode, then the type it detected (the core resets a fill the type forbids).
+    // Stores the chosen file as the image, with its color mode, then the type it detected (the core resets a fill the type forbids).
     private async Task<bool> StoreReplacementAsync(EditedImage edited, ChosenImage chosen)
     {
         string operation = "Edit of \"" + edited.Facts.Name + "\"";
@@ -513,7 +513,7 @@ public sealed partial class ImagesPage
 
     private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
 
-    // Stores the name, the file and the colour mode of the image. True when they are stored, or nothing of them changed.
+    // Stores the name, the file and the color mode of the image. True when they are stored, or nothing of them changed.
     private async Task<bool> SaveImageAsync(EditedImage edited, EditChoice choice, string operation)
     {
         ImageFacts facts = edited.Facts;
@@ -535,14 +535,14 @@ public sealed partial class ImagesPage
             Notice.Error(operation, ex.Message, NothingChanged, "Choose another image.");
             return false;
         }
-        if (changed.Cancelled)
+        if (changed.Canceled)
             return false;
         if (!changed.Succeeded)
             return Refused(changed, null, operation, changed.Unchanged, "Try again.");
         return choice.Replacement == null || await StoreModeAsync(facts.Id, mode, operation);
     }
 
-    // Stores the colour mode of a replaced image in compute.json. The type stored stays as it is: the type is set by the core
+    // Stores the color mode of a replaced image in compute.json. The type stored stays as it is: the type is set by the core
     // (SaveTypeAsync), after the anchored rules.
     private static async Task<bool> StoreModeAsync(uint id, int mode, string operation)
     {
@@ -630,7 +630,7 @@ public sealed partial class ImagesPage
     }
 
     // The type and the mode the project keeps for the image. When compute.json has none (a project made elsewhere),
-    // they come from the colour mode of the image: black and white is a solid-shapes image.
+    // they come from the color mode of the image: black and white is a solid-shapes image.
     private static (int Type, int Mode) CurrentChoice(JsonObject jobs, ImageFacts facts)
     {
         string? type = Token(jobs, facts.Id, "type");
@@ -642,7 +642,7 @@ public sealed partial class ImagesPage
         return (typeValue, modeValue);
     }
 
-    // Replaces the image (the one chosen, else the current one with its new colour mode) through the dependents
+    // Replaces the image (the one chosen, else the current one with its new color mode) through the dependents
     // dialog. Throws ImageException when the replacement cannot be encoded.
     private async Task<SessionResult> ChangeImageAsync(ImageFacts facts, EditChoice choice, string colorMode,
                                                          string description)

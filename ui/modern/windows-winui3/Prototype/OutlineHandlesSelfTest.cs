@@ -55,7 +55,7 @@ internal static class OutlineHandlesSelfTest
     // The offset of a resized area: the scaled area, translated by it, has its box at the new bounds.
     private static void CheckAreaOffset(List<string> failures)
     {
-        // A rectangle 100 x 50 mm centred on its origin, doubled in width with its left edge kept at -50 mm.
+        // A rectangle 100 x 50 mm centered on its origin, doubled in width with its left edge kept at -50 mm.
         Expect(failures, Same(JobStage.AreaOffsetAfter((-50, -25), (2, 1), (-50, -25)), (50, 0)),
             "an area doubled in width from its left edge moves its origin right by half the growth");
         // The same rectangle at the offset (10, 5), its box from (-40, -20) to (60, 30), halved from its top right corner: its bottom

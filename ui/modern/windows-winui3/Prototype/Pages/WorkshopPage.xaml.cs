@@ -305,7 +305,7 @@ public sealed partial class WorkshopPage : Page
     private static bool IsStep(ulong step, ResultRow row) => step >= 1 && step <= (ulong)row.Record.Steps;
 
     // Closes the open result: the timers stop and the reader is released. The step is in the progress record, which
-    // is saved at each step change, so nothing is lost on close. A pending open is cancelled by the token.
+    // is saved at each step change, so nothing is lost on close. A pending open is canceled by the token.
     private void CloseOpen()
     {
         _openToken++;

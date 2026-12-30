@@ -93,13 +93,13 @@ public sealed partial class JobStage : UserControl
     // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
     private bool _loading = true;
 
-    // The String layer (LayoutMode only): the support outline and the nails of the layout, in mm from the centre of
+    // The String layer (LayoutMode only): the support outline and the nails of the layout, in mm from the center of
     // the support, and the layout offset in mm. The Compute path never reads them.
     private bool _layoutMode;
     // The longest side of the preview copy, in px. The Nails page sets its own (spec 012, research R5).
     private int _previewMaxSide = ImageEditPipeline.PreviewMaxSide;
     private SupportOutlineMm? _outline;
-    // The shape of the layout (its nailing area), in mm from the centre of the support: null when none is shown.
+    // The shape of the layout (its nailing area), in mm from the center of the support: null when none is shown.
     private SupportOutlineMm? _nailingArea;
     // The areas the no-nail zone is cut from, as the page placed them (SetLayoutNoNailArea). Null: the nailing area at the layout offset.
     private IReadOnlyList<SupportOutlineMm>? _noNailArea;
@@ -133,7 +133,7 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // Runs render now, or at the end of the batch when one is open. Outside a batch the behaviour is unchanged.
+    // Runs render now, or at the end of the batch when one is open. Outside a batch the behavior is unchanged.
     private void RequestRender(Action render)
     {
         if (_updateDepth > 0)
@@ -144,7 +144,7 @@ public sealed partial class JobStage : UserControl
         render();
     }
 
-    // The drag in progress, and what it needs to end or to be cancelled: the pointer and the offset at the press (in mm),
+    // The drag in progress, and what it needs to end or to be canceled: the pointer and the offset at the press (in mm),
     // and the last offset the check accepted.
     private StageDrag _drag = StageDrag.None;
 
@@ -168,12 +168,12 @@ public sealed partial class JobStage : UserControl
     private bool _grabTop;
     private bool _grabBottom;
 
-    // The millimetre rulers of the String tab (LayoutMode).
+    // The millimeter rulers of the String tab (LayoutMode).
     private readonly MmRulers _rulers;
 
     // The zoom and the pan of the scene on the String tab (LayoutMode): the wheel zooms around the pointer, a drag of the empty
     // stage moves the view, the strip's buttons zoom and reset it. Every drawing (support, nails, image, rulers) is placed with its
-    // scale and its centre. The base view has _mmScale px per mm, centred on the stage; the view is the base one outside LayoutMode.
+    // scale and its center. The base view has _mmScale px per mm, centered on the stage; the view is the base one outside LayoutMode.
     private readonly StageView _view = new StageView();
 
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
@@ -242,18 +242,18 @@ public sealed partial class JobStage : UserControl
         ApplyDrawingStyle();
     }
 
-    // Fills the support with its colour: the frame's background, "#rrggbb"; white when the text is not one (the core's default).
-    // The outline takes DrawingStyle.SupportOutlineBrush of that colour, so it reads on the fill. The fill is drawn behind the
+    // Fills the support with its color: the frame's background, "#rrggbb"; white when the text is not one (the core's default).
+    // The outline takes DrawingStyle.SupportOutlineBrush of that color, so it reads on the fill. The fill is drawn behind the
     // image (LayoutMode only). A page that does not call this draws no fill and the default outline (SupportOutlineDefault).
-    public void SetSupportColour(string? hex)
+    public void SetSupportColor(string? hex)
     {
-        Windows.UI.Color colour = ColourOf(hex) ?? Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-        SupportFill.Fill = new SolidColorBrush(colour);
-        SupportPath.Stroke = DrawingStyle.SupportOutlineBrush(colour);
+        Windows.UI.Color color = ColorOf(hex) ?? Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+        SupportFill.Fill = new SolidColorBrush(color);
+        SupportPath.Stroke = DrawingStyle.SupportOutlineBrush(color);
     }
 
-    // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support outline keeps the default
-    // brush until SetSupportColour gives it the brush of its fill. The crop frame of a job is the support's frame, so it
+    // The lines and colors of the drawings, from DrawingStyle, the same on every page. The support outline keeps the default
+    // brush until SetSupportColor gives it the brush of its fill. The crop frame of a job is the support's frame, so it
     // has the same line.
     private void ApplyDrawingStyle()
     {
@@ -378,7 +378,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // Checks a layout position before it is accepted: the page calls loomora_composition_fit_check with the offset in mm
-    // (the stage passes x and y, in mm from the centre of the support). Without a check, a move is accepted.
+    // (the stage passes x and y, in mm from the center of the support). Without a check, a move is accepted.
     public Func<double, double, CompositionFitAnswer>? FitCheck { get; set; }
 
     // Raised with the refusal message when a layout move is refused; the layout keeps its last valid position.
@@ -387,7 +387,7 @@ public sealed partial class JobStage : UserControl
     // Raised once when a layout drag ends with a new offset, and on each keyboard nudge that is accepted.
     public event EventHandler<(double X, double Y)>? LayoutOffsetCommitted;
 
-    // The layout offset in mm from the centre of the support. The setter only moves the drawing: it does not check the
+    // The layout offset in mm from the center of the support. The setter only moves the drawing: it does not check the
     // position and raises no event (the page checks the typed values itself).
     public (double X, double Y) LayoutOffsetMm
     {
@@ -400,7 +400,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the shapes of the layout: the support outline (solid) and the nails (dots) at the current offset. The nails are in mm
-    // from the centre of the support. The shape of the layout is set by SetLayoutNailingArea. The support is named by its id
+    // from the center of the support. The shape of the layout is set by SetLayoutNailingArea. The support is named by its id
     // (null for none): the same id keeps the view, another id starts at the view of the whole support.
     public void SetLayoutShapes(SupportOutlineMm outline, IReadOnlyList<LayoutNailMm> nails, uint? supportId)
     {
@@ -412,7 +412,7 @@ public sealed partial class JobStage : UserControl
         RequestRender(RenderLayout);
     }
 
-    // Sets the shape of the layout (its nailing area, the area its nails may lie in), in mm from the centre of the support like the nails.
+    // Sets the shape of the layout (its nailing area, the area its nails may lie in), in mm from the center of the support like the nails.
     // It is drawn dashed and moves with the layout offset, as the nails do. Null hides it.
     public void SetLayoutNailingArea(SupportOutlineMm? nailingArea)
     {
@@ -420,7 +420,7 @@ public sealed partial class JobStage : UserControl
         RequestRender(RenderLayout);
     }
 
-    // Sets the areas the no-nail zone is cut from, in mm from the centre of the support as the page places them, and the minimum distance
+    // Sets the areas the no-nail zone is cut from, in mm from the center of the support as the page places them, and the minimum distance
     // of the nails (LayoutMinDistanceMm). The rings of one solid shape are several areas, cut with the even-odd rule. The areas are drawn
     // where they are given, without the layout offset. Null takes the nailing area at the layout offset again.
     public void SetLayoutNoNailArea(IReadOnlyList<SupportOutlineMm>? areas, double minDistanceMm)
@@ -584,7 +584,7 @@ public sealed partial class JobStage : UserControl
         return _layoutMode ? WholeImage(start, ImageBoxSize) : start;
     }
 
-    // The whole image as the crop: the frame is the displayed image (shown: its size after the fit in the box, centred on the
+    // The whole image as the crop: the frame is the displayed image (shown: its size after the fit in the box, centered on the
     // box, as the String stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror.
     // The adjustments are those of start.
     private static ImageEdit WholeImage(ImageEdit start, (double Width, double Height) shown) => start with
@@ -662,7 +662,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // The geometry of an edit, as fractions of the image as shown (its size times the zoom). The pan and the crop are measured
-    // from the centre of the image, the crop from its top left corner.
+    // from the center of the image, the crop from its top left corner.
     private StringGeometry GeometryOf(ImageEdit edit)
     {
         double zoom = edit.Zoom / 100;
@@ -856,12 +856,12 @@ public sealed partial class JobStage : UserControl
 
     // Places the image and the frame on the stage. The image moves under the fixed frame. The rotation and the
     // mirror are in the image itself (the preview is the processed image), so the stage only zooms and moves it.
-    // The stage centre is the origin of the frame and of the image's move.
+    // The stage center is the origin of the frame and of the image's move.
     private void Render()
     {
         SyncView();
-        double cx = CentreX;
-        double cy = CentreY;
+        double cx = CenterX;
+        double cy = CenterY;
         // The edit and the frame are in px of the base view: the zoom of the view scales every length of them (it is 1 outside
         // LayoutMode).
         double view = _view.Zoom;
@@ -888,7 +888,7 @@ public sealed partial class JobStage : UserControl
         double height;
         if (_support != null && !_layoutMode)
         {
-            // The support's longer side is 280 px on screen; the frame takes its proportions, centred.
+            // The support's longer side is 280 px on screen; the frame takes its proportions, centered.
             double scale = 280.0 / Math.Max(_support.WidthMm, _support.HeightMm);
             width = _support.WidthMm * scale;
             height = _support.HeightMm * scale;
@@ -934,7 +934,7 @@ public sealed partial class JobStage : UserControl
         return ImageStageBounds();
     }
 
-    // The image's bounds in the stage's pixels: ImageBounds at the view's zoom, from the centre of the stage. Null while the
+    // The image's bounds in the stage's pixels: ImageBounds at the view's zoom, from the center of the stage. Null while the
     // image's displayed size is not known. The outline (OutlineBounds) and the area of the drawing that a click on the Compute path
     // opens the path viewer on (Stage_Tapped) are these bounds.
     private (double Left, double Top, double Right, double Bottom)? ImageStageBounds()
@@ -943,14 +943,14 @@ public sealed partial class JobStage : UserControl
             return null;
         (double left, double top, double right, double bottom) = ImageBounds(_edit);
         double view = _view.Zoom;
-        return (CentreX + left * view, CentreY + top * view, CentreX + right * view, CentreY + bottom * view);
+        return (CenterX + left * view, CenterY + top * view, CenterX + right * view, CenterY + bottom * view);
     }
 
-    // The pixel of 0 mm (the centre of the support) and the pixels per mm, in the stage as the view shows it now. The base view
-    // is centred on the stage at _mmScale px per mm; the edit, the pan and the frame stay in px of the base view.
-    private double CentreX => _view.CentreX;
+    // The pixel of 0 mm (the center of the support) and the pixels per mm, in the stage as the view shows it now. The base view
+    // is centered on the stage at _mmScale px per mm; the edit, the pan and the frame stay in px of the base view.
+    private double CenterX => _view.CenterX;
 
-    private double CentreY => _view.CentreY;
+    private double CenterY => _view.CenterY;
 
     private double MmScale => _view.Scale;
 
@@ -964,12 +964,12 @@ public sealed partial class JobStage : UserControl
     // The middle of the stage: the point the buttons of the zoom strip zoom around.
     private Point StageMiddle() => new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
 
-    // A point in mm from the centre of the support, in the stage's pixels, and back (StageMapping).
+    // A point in mm from the center of the support, in the stage's pixels, and back (StageMapping).
     private Point ToStage(double x, double y) =>
-        new Point(StageMapping.PixelX(CentreX, x, MmScale), StageMapping.PixelY(CentreY, y, MmScale));
+        new Point(StageMapping.PixelX(CenterX, x, MmScale), StageMapping.PixelY(CenterY, y, MmScale));
 
     private (double X, double Y) ToMm(Point p) =>
-        (StageMapping.MmX(CentreX, p.X, MmScale), StageMapping.MmY(CentreY, p.Y, MmScale));
+        (StageMapping.MmX(CenterX, p.X, MmScale), StageMapping.MmY(CenterY, p.Y, MmScale));
 
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
@@ -1111,13 +1111,13 @@ public sealed partial class JobStage : UserControl
             figure.Segments.Add(new LineSegment { Point = clipped[i] });
         AreaFramePath.Data = new PathGeometry { Figures = new PathFigureCollection { figure } };
         var grips = new GeometryGroup();
-        (double X, double Y)[] centres =
+        (double X, double Y)[] centers =
         {
             (box.Left, box.Top), ((box.Left + box.Right) / 2, box.Top), (box.Right, box.Top),
             (box.Left, (box.Top + box.Bottom) / 2), (box.Right, (box.Top + box.Bottom) / 2),
             (box.Left, box.Bottom), ((box.Left + box.Right) / 2, box.Bottom), (box.Right, box.Bottom),
         };
-        foreach ((double x, double y) in centres)
+        foreach ((double x, double y) in centers)
             if (x >= left && x <= right && y >= top && y <= bottom)
                 grips.Children.Add(new RectangleGeometry { Rect = new Rect(x - OutlineHandles.GripHalfPx, y - OutlineHandles.GripHalfPx, 2 * OutlineHandles.GripHalfPx, 2 * OutlineHandles.GripHalfPx) });
         AreaGripsPath.Data = grips;
@@ -1152,7 +1152,7 @@ public sealed partial class JobStage : UserControl
         NoNailZonePath.Visibility = zone.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // The part of the stage in mm from the centre of the support: left, bottom, right and top. The zone is only drawn there, since
+    // The part of the stage in mm from the center of the support: left, bottom, right and top. The zone is only drawn there, since
     // what lies outside the stage is clipped, and a zoomed stage would otherwise compute cells it never shows.
     private (double Left, double Bottom, double Right, double Top) VisibleMm()
     {
@@ -1167,16 +1167,16 @@ public sealed partial class JobStage : UserControl
                                                          (double Left, double Bottom) boundsMm) =>
         (boundsMm.Left - areaMin.X * scale.X, boundsMm.Bottom - areaMin.Y * scale.Y);
 
-    // The millimetre rulers: the top ruler and the left one, marked from the centre of the support (0 mm), every 10 mm at the
+    // The millimeter rulers: the top ruler and the left one, marked from the center of the support (0 mm), every 10 mm at the
     // usual scale, with a label every fifth mark (MmRulers).
-    private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, MmScale);
+    private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CenterX, CenterY, MmScale);
 
     // Moves the nails and the shape of the layout to the offset, in mm, with the box of the area and its handles, and shows the
     // readout of Readout. The outlines and the nails are cut to the stage at the offset, so they are built again here.
     private void ApplyLayoutOffset()
     {
         UpdateLayoutGeometry();
-        // The offset moves the nails and the shape from the centre: a positive y moves them up.
+        // The offset moves the nails and the shape from the center: a positive y moves them up.
         NailsMove.X = _offset.X;
         NailsMove.Y = _offset.Y;
         NailingAreaMove.X = _offset.X;
@@ -1195,13 +1195,13 @@ public sealed partial class JobStage : UserControl
         return _outline is { Points.Count: >= 3 } ? SupportSizeText(_supportMm) : "No support outline";
     }
 
-    private string LayoutText() => "Layout x " + Millimetres(_offset.X) + " mm, y " + Millimetres(_offset.Y) + " mm";
+    private string LayoutText() => "Layout x " + Millimeters(_offset.X) + " mm, y " + Millimeters(_offset.Y) + " mm";
 
     // "Support 200.0 × 150.0 mm": the width and the height of the extent of a support outline, in mm, with one decimal.
     internal static string SupportSizeText((double Width, double Height) extentMm) =>
-        "Support " + Millimetres(extentMm.Width) + " × " + Millimetres(extentMm.Height) + " mm";
+        "Support " + Millimeters(extentMm.Width) + " × " + Millimeters(extentMm.Height) + " mm";
 
-    private static string Millimetres(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+    private static string Millimeters(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
     // Shows the readout text and gives it to the stage as its automation name. Only on the String tab.
     private void ShowReadout(string text)
@@ -1220,15 +1220,15 @@ public sealed partial class JobStage : UserControl
         int index = NailAt(x, y);
         if (index < 0)
         {
-            ShowReadout("Pointer x " + Millimetres(x) + " mm, y " + Millimetres(y) + " mm");
+            ShowReadout("Pointer x " + Millimeters(x) + " mm, y " + Millimeters(y) + " mm");
             return;
         }
         LayoutNailMm nail = _nails[index];
-        ShowReadout("Nail " + nail.Id.ToString(CultureInfo.InvariantCulture) + ", x " + Millimetres(nail.X + _offset.X)
-            + " mm, y " + Millimetres(nail.Y + _offset.Y) + " mm");
+        ShowReadout("Nail " + nail.Id.ToString(CultureInfo.InvariantCulture) + ", x " + Millimeters(nail.X + _offset.X)
+            + " mm, y " + Millimeters(nail.Y + _offset.Y) + " mm");
     }
 
-    // A closed polygon in mm from the centre of the support, cut to ClipWindowMm for the layer that moves it by layerOffset. Null when
+    // A closed polygon in mm from the center of the support, cut to ClipWindowMm for the layer that moves it by layerOffset. Null when
     // fewer than three points remain. Its area is filled, so the support fill covers it. A stroke ignores the fill.
     private Geometry? OutlineGeometry(SupportOutlineMm? outline, (double X, double Y) layerOffset)
     {
@@ -1287,8 +1287,8 @@ public sealed partial class JobStage : UserControl
     {
         layerScale.ScaleX = scale;
         layerScale.ScaleY = -scale;
-        layerMove.X = CentreX;
-        layerMove.Y = CentreY;
+        layerMove.X = CenterX;
+        layerMove.Y = CenterY;
     }
 
     // The radius a nail is drawn with, in mm: its real radius, or with EnlargeNails the one of EnlargedRadiusMm.
@@ -1296,7 +1296,7 @@ public sealed partial class JobStage : UserControl
         _enlargeNails ? EnlargedRadiusMm(nail.DiameterMm, MmScale) : nail.DiameterMm / 2;
 
     // The nails as dots of their drawn radius, in mm. Above DrawnNailLimit nails, every nth one is drawn. A nail whose disc lies outside
-    // the window of ClipWindowMm (for the layout offset) is left out. The dots are filled with the nail colour of DrawingStyle (NailsPath).
+    // the window of ClipWindowMm (for the layout offset) is left out. The dots are filled with the nail color of DrawingStyle (NailsPath).
     // The geometry is built at each view change, so the minimum of EnlargeNails follows the zoom.
     private Geometry NailsGeometry()
     {
@@ -1504,8 +1504,8 @@ public sealed partial class JobStage : UserControl
         // The scale is the pointer's distance from the anchor over the grabbed point's distance, along the grabbed direction.
         double dx = grabX - anchorX;
         double dy = grabY - anchorY;
-        double px = (pointer.X - CentreX) / _view.Zoom - anchorX;
-        double py = (pointer.Y - CentreY) / _view.Zoom - anchorY;
+        double px = (pointer.X - CenterX) / _view.Zoom - anchorX;
+        double py = (pointer.Y - CenterY) / _view.Zoom - anchorY;
         double scale = (px * dx + py * dy) / (dx * dx + dy * dy);
         Apply(ZoomWithin(start, start.Zoom * scale, anchorX, anchorY));
     }
@@ -1777,7 +1777,7 @@ public sealed partial class JobStage : UserControl
     internal static (double X, double Y) NudgedOffset((double X, double Y) offset, double dx, double dy, double step) =>
         (Math.Round(offset.X + dx * step, 3), Math.Round(offset.Y - dy * step, 3));
 
-    // The rectangle the image takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
+    // The rectangle the image takes in the box once fitted (Stretch Uniform, centered on the box: no offset from its center), for a
     // image of width x height pixels. StringStage's ScaleOf takes the same fit for the conversion of the stored fractions.
     private static (double Width, double Height) FittedSize(int width, int height, (double Width, double Height) box)
     {
@@ -1803,7 +1803,7 @@ public sealed partial class JobStage : UserControl
         return FittedSize(canvas.Width, canvas.Height, ImageBoxSize);
     }
 
-    // The image's bounds in the stage's coordinates from its centre, for an edit: the displayed image (DisplayedSizeOf) scaled by
+    // The image's bounds in the stage's coordinates from its center, for an edit: the displayed image (DisplayedSizeOf) scaled by
     // the zoom and moved by the pan (the placement of Render). Unbounded while the displayed size is not known.
     private (double Left, double Top, double Right, double Bottom) ImageBounds(ImageEdit edit)
     {
@@ -1891,7 +1891,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the zoom of the string (the page's Size slider and the + and - keys; LayoutMode only): the image scales
-    // around the centre of the crop frame. The frame may extend beyond the image (the uncovered part is transparent).
+    // around the center of the crop frame. The frame may extend beyond the image (the uncovered part is transparent).
     public void SetZoom(double percent)
     {
         if (!_layoutMode)
@@ -1899,7 +1899,7 @@ public sealed partial class JobStage : UserControl
         Change(edit => ZoomWithin(edit, percent, edit.FrameLeft + edit.FrameWidth / 2, edit.FrameTop + edit.FrameHeight / 2));
     }
 
-    // The zoom on the String tab: the image scales around a point of the stage (px from its centre), which keeps its place.
+    // The zoom on the String tab: the image scales around a point of the stage (px from its center), which keeps its place.
     // The pan moves by the same factor, so the image point under that point stays there. The crop frame is not moved.
     private static ImageEdit ZoomAround(ImageEdit edit, double percent, double ax, double ay)
     {
@@ -1921,21 +1921,21 @@ public sealed partial class JobStage : UserControl
     private const double MinZoomPercent = 5;
     private const double MaxZoomPercent = 2000;
 
-    // The image's position in mm, y up: its pan from the centre of its crop frame, over the scale of the support (LayoutMode).
+    // The image's position in mm, y up: its pan from the center of its crop frame, over the scale of the support (LayoutMode).
     // Setting it moves the image under the frame, as a drag does.
     public (double X, double Y) ImageOffsetMm
     {
-        get => (StageMapping.MmX(FrameCentreX, _edit.PanX, _mmScale), StageMapping.MmY(FrameCentreY, _edit.PanY, _mmScale));
+        get => (StageMapping.MmX(FrameCenterX, _edit.PanX, _mmScale), StageMapping.MmY(FrameCenterY, _edit.PanY, _mmScale));
         set => Apply(_edit with
         {
-            PanX = StageMapping.PixelX(FrameCentreX, value.X, _mmScale),
-            PanY = StageMapping.PixelY(FrameCentreY, value.Y, _mmScale),
+            PanX = StageMapping.PixelX(FrameCenterX, value.X, _mmScale),
+            PanY = StageMapping.PixelY(FrameCenterY, value.Y, _mmScale),
         });
     }
 
-    private double FrameCentreX => _edit.FrameLeft + _edit.FrameWidth / 2;
+    private double FrameCenterX => _edit.FrameLeft + _edit.FrameWidth / 2;
 
-    private double FrameCentreY => _edit.FrameTop + _edit.FrameHeight / 2;
+    private double FrameCenterY => _edit.FrameTop + _edit.FrameHeight / 2;
 
     private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
@@ -2002,7 +2002,7 @@ public sealed partial class JobStage : UserControl
         }
         if (result.Succeeded)
             return true;
-        if (!result.Cancelled)
+        if (!result.Canceled)
             ShowMessage(result.Reason);
         return false;
     }

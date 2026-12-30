@@ -1,6 +1,6 @@
 // The application mark: six nails on a circle, joined in order by six straight strings (a ring). Geometry from
-// ui/assets/app-icon/mark.svg, scaled from its 256 px design. The string takes the accent colour and the nails the text
-// colour, both from the theme. The string is at least 1 px so it stays visible at small sizes. Thread: the UI thread.
+// ui/assets/app-icon/mark.svg, scaled from its 256 px design. The string takes the accent color and the nails the text
+// color, both from the theme. The string is at least 1 px so it stays visible at small sizes. Thread: the UI thread.
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -14,7 +14,7 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class MarkDrawing
 {
-    // Design units of mark.svg (256 px square): the nails sit 84 from the centre, a nail has a radius of 13, a string is 9 wide.
+    // Design units of mark.svg (256 px square): the nails sit 84 from the center, a nail has a radius of 13, a string is 9 wide.
     private const int NailCount = 6;
     private const double DesignSize = 256;
     private const double RingRadius = 84;
@@ -29,7 +29,7 @@ internal static class MarkDrawing
         canvas.Height = size;
         AutomationProperties.SetAccessibilityView(canvas, AccessibilityView.Raw);
         double scale = size / DesignSize;
-        double centre = size / 2;
+        double center = size / 2;
         double radius = RingRadius * scale;
         double nailRadius = NailRadius * scale;
         Brush stringBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
@@ -39,7 +39,7 @@ internal static class MarkDrawing
         for (int i = 0; i < NailCount; i++)
         {
             double angle = 2 * Math.PI * i / NailCount - Math.PI / 2;
-            nails[i] = new Point(centre + radius * Math.Cos(angle), centre + radius * Math.Sin(angle));
+            nails[i] = new Point(center + radius * Math.Cos(angle), center + radius * Math.Sin(angle));
         }
         for (int i = 0; i < NailCount; i++)
         {

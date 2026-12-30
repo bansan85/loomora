@@ -43,7 +43,7 @@ internal static class FieldRulesSelfTest
 
     private static void CheckMessages(List<string> failures)
     {
-        Equal(failures, FieldRules.Lambda.Problem(1001), "Regularisation λ: must be from 0 to 1000", "lambda above 1000");
+        Equal(failures, FieldRules.Lambda.Problem(1001), "Regularization λ: must be from 0 to 1000", "lambda above 1000");
         Equal(failures, FieldRules.Lambda.Problem(0), null, "lambda 0 is taken");
         Equal(failures, FieldRules.Iterations.Problem(1.5), "Iterations: must be a whole number from 1 to 1000000", "iterations with a fraction");
         Equal(failures, FieldRules.Iterations.Problem(1000001), "Iterations: must be from 1 to 1000000", "iterations above the maximum");

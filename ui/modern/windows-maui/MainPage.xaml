@@ -5,7 +5,7 @@
              Title="Loomora">
     <!-- Same screen as the other Modern UIs: an end-of-life warning (when the system is one), one
          text field pre-filled with "Coucou" (1,000 characters at most), and the greeting of the
-         backend below it, centred, wrapped and scrollable. The rows stretch with the window. -->
+         backend below it, centered, wrapped and scrollable. The rows stretch with the window. -->
     <Grid Padding="24" RowSpacing="16" RowDefinitions="Auto,Auto,*">
 
         <!-- End-of-life warning of the backend; it blocks nothing and can be dismissed. -->

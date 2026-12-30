@@ -1,8 +1,8 @@
 // The spools of the open project as the Spools page needs them: read from the editor (which holds the staged
 // edits) or from the reader (a project that has not been edited yet), and the JSON of the spool the editor
 // takes (loomora_editor_add_spool, loomora_editor_replace_item). The rules of a spool (opacity, diameter,
-// colour, name length) are the backend's: a refused value comes back as the reason of the call. A changed
-// spool keeps every member of the spool it replaces except the ones the person changed, so the colour,
+// color, name length) are the backend's: a refused value comes back as the reason of the call. A changed
+// spool keeps every member of the spool it replaces except the ones the person changed, so the color,
 // opacity, material and domain that the page does not edit (or that the person left alone) are kept as they
 // were. Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T065, contracts/ui-session.md (Spools).
 using System;
@@ -18,7 +18,7 @@ internal sealed class SpoolRecord
 {
     public uint Id { get; init; }
     public string Name { get; init; } = string.Empty;
-    public string Colour { get; init; } = "#000000";
+    public string Color { get; init; } = "#000000";
     public double Opacity { get; init; } = 1;
     public double DiameterMm { get; init; }
     public double? AvailableLengthMm { get; init; }
@@ -27,18 +27,18 @@ internal sealed class SpoolRecord
 
 internal static unsafe class SpoolItems
 {
-    // Millimetres in a metre: the page types the length in metres, the file holds millimetres.
-    internal const double MillimetresPerMetre = 1000;
+    // Millimeters in a meter: the page types the length in meters, the file holds millimeters.
+    internal const double MillimetersPerMeter = 1000;
 
-    // The length in millimetres of a length typed in metres, as typed (no rounding).
-    internal static double LengthMmOf(double metres) => metres * MillimetresPerMetre;
+    // The length in millimeters of a length typed in meters, as typed (no rounding).
+    internal static double LengthMmOf(double meters) => meters * MillimetersPerMeter;
 
-    // The name, the colour, the opacity, the diameter (mm) and the length (m) of a new spool: the values the Spools page opens with.
+    // The name, the color, the opacity, the diameter (mm) and the length (m) of a new spool: the values the Spools page opens with.
     internal const string NewName = "Spool";
-    internal const string NewColour = "#000000";
+    internal const string NewColor = "#000000";
     internal const double NewOpacity = 0.1;
     internal const double NewDiameterMm = 0.1;
-    internal const double NewLengthMetres = 1000;
+    internal const double NewLengthMeters = 1000;
 
     private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
     {
@@ -94,13 +94,13 @@ internal static unsafe class SpoolItems
         return spools;
     }
 
-    // The JSON of a new spool: with its opacity, and the length in millimetres.
-    public static string NewJson(string name, string colour, double opacity, double diameterMm, double lengthMm)
+    // The JSON of a new spool: with its opacity, and the length in millimeters.
+    public static string NewJson(string name, string color, double opacity, double diameterMm, double lengthMm)
     {
         var item = new JsonObject
         {
             ["name"] = name,
-            ["color"] = colour,
+            ["color"] = color,
             ["opacity"] = opacity,
             ["diameter_mm"] = diameterMm,
             ["available_length_mm"] = lengthMm,
@@ -108,16 +108,16 @@ internal static unsafe class SpoolItems
         return item.ToJsonString(Options);
     }
 
-    // The JSON that replaces `old`: the same members with the name, and the colour, opacity, diameter or available
+    // The JSON that replaces `old`: the same members with the name, and the color, opacity, diameter or available
     // length only when the person changed them (null: left as they were, down to the number text).
-    public static string ChangedJson(SpoolRecord old, string name, string? colour, double? opacity,
+    public static string ChangedJson(SpoolRecord old, string name, string? color, double? opacity,
                                      double? diameterMm, double? lengthMm)
     {
         var item = (JsonObject)old.Raw.DeepClone();
         item.Remove("id");
         item["name"] = name;
-        if (colour != null)
-            item["color"] = colour;
+        if (color != null)
+            item["color"] = color;
         if (opacity.HasValue)
             item["opacity"] = opacity.Value;
         if (diameterMm.HasValue)
@@ -135,7 +135,7 @@ internal static unsafe class SpoolItems
         {
             Id = id,
             Name = Text(item, "name") ?? string.Empty,
-            Colour = Text(item, "color") ?? "#000000",
+            Color = Text(item, "color") ?? "#000000",
             Opacity = Number(item, "opacity") ?? 1,
             DiameterMm = Number(item, "diameter_mm") ?? 0,
             AvailableLengthMm = Number(item, "available_length_mm"),

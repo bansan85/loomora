@@ -565,15 +565,15 @@ internal sealed partial class ScenarioRunner
         return box;
     }
 
-    // `next` comes after `previous` when it is on a lower row, or on the same row (centres closer than
+    // `next` comes after `previous` when it is on a lower row, or on the same row (centers closer than
     // half the smaller height) and not to the left.
     private static bool Follows(Rect previous, Rect next)
     {
-        double previousCentre = previous.Y + previous.Height / 2;
-        double nextCentre = next.Y + next.Height / 2;
+        double previousCenter = previous.Y + previous.Height / 2;
+        double nextCenter = next.Y + next.Height / 2;
         double half = Math.Min(previous.Height, next.Height) / 2;
-        if (Math.Abs(nextCentre - previousCentre) <= half)
+        if (Math.Abs(nextCenter - previousCenter) <= half)
             return next.X >= previous.X - 1;
-        return nextCentre > previousCentre;
+        return nextCenter > previousCenter;
     }
 }

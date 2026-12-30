@@ -15,7 +15,7 @@ enum Probe {
 
     static let enabled: Bool = ProcessInfo.processInfo.arguments.contains("-probe")
 
-    // The text given with -probe_input, only honoured in probe mode. The argument list is read
+    // The text given with -probe_input, only honored in probe mode. The argument list is read
     // directly: UserDefaults would parse a value such as "(a, b)" as a property list.
     static let inputOverride: String? = {
         if !enabled {
@@ -28,7 +28,7 @@ enum Probe {
         return UserDefaults.standard.string(forKey: "probe_input")
     }()
 
-    // The file the probe record is also written to, given with -probe_out <path>, only honoured in
+    // The file the probe record is also written to, given with -probe_out <path>, only honored in
     // probe mode. The host reads it: the output of NSLog does not reach the files of `simctl launch`.
     static let outputPath: String? = {
         if !enabled {

@@ -133,13 +133,13 @@
                     <ComboBoxItem Content="A3" />
                 </ComboBox>
                 <TextBox x:Name="OverlapBox" Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Overlap in millimetres"
-                         AutomationProperties.AutomationId="positioning.overlap-in-millimetres-box" />
+                         AutomationProperties.Name="Overlap in millimeters"
+                         AutomationProperties.AutomationId="positioning.overlap-in-millimeters-box" />
                 <Border x:Name="MarginFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
                     <NumberBox x:Name="MarginBox" Header="Margin (mm)" Value="5" Width="200"
                            HorizontalAlignment="Left"
-                           AutomationProperties.Name="Print margin in millimetres"
-                           AutomationProperties.HelpText="The same margin on the four edges of each page: 0 to 50 millimetres."
+                           AutomationProperties.Name="Print margin in millimeters"
+                           AutomationProperties.HelpText="The same margin on the four edges of each page: 0 to 50 millimeters."
                            AutomationProperties.AutomationId="positioning.margin-box" />
                 </Border>
                 <StackPanel Spacing="8">
@@ -264,14 +264,14 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <TextBox x:Name="ArSideBox" Header="Side (mm)" Text="40" Width="160"
-                             AutomationProperties.Name="Marker side, millimetres"
-                             AutomationProperties.AutomationId="positioning.marker-side-millimetres-box" />
+                             AutomationProperties.Name="Marker side, millimeters"
+                             AutomationProperties.AutomationId="positioning.marker-side-millimeters-box" />
                     <TextBox x:Name="ArMarginBox" Header="Margin (mm)" Text="30" Width="160"
-                             AutomationProperties.Name="Marker sheet margin, millimetres"
-                             AutomationProperties.AutomationId="positioning.marker-sheet-margin-millimetres-box" />
+                             AutomationProperties.Name="Marker sheet margin, millimeters"
+                             AutomationProperties.AutomationId="positioning.marker-sheet-margin-millimeters-box" />
                     <TextBox x:Name="ArToleranceBox" Header="Tolerance (mm)" Text="1" Width="160"
-                             AutomationProperties.Name="Placement tolerance, millimetres"
-                             AutomationProperties.AutomationId="positioning.placement-tolerance-millimetres-box" />
+                             AutomationProperties.Name="Placement tolerance, millimeters"
+                             AutomationProperties.AutomationId="positioning.placement-tolerance-millimeters-box" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">

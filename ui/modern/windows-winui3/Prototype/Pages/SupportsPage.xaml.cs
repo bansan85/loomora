@@ -44,11 +44,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private const double NewSupportSizeMm = 200;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
-    private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
-    private static readonly FieldRule ZoneYRule = ShapeFieldRules.ZonePosition("Y (mm from the centre)");
+    private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the center)");
+    private static readonly FieldRule ZoneYRule = ShapeFieldRules.ZonePosition("Y (mm from the center)");
     private const string BusyReason = "Another operation is in progress.";
     private const string RemoveHelp = "Removes the support with its fixed nail sets, Strings and results, after a confirmation that lists them.";
-    private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
+    private const string ColorHelp = "Opens the color picker. The support takes the color you confirm.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
     private const string EditMenuId = "supports.edit-menu-item";
@@ -76,7 +76,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // The stores of the editor, one after the other (StoreAsync): a tab switch or a leave waits for a store in progress.
     private readonly SerialWork _stores = new SerialWork();
 
-    // The colour of the support being edited, "#rrggbb" in lower case.
+    // The color of the support being edited, "#rrggbb" in lower case.
     private string _background = SupportStore.DefaultBackground;
 
     // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
@@ -280,7 +280,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     {
         string? reason = ReadOnly.Apply(AddSupportButton, Session);
         ReadOnly.Apply(NameBox, Session);
-        ReadOnly.Apply(ColourButton, Session, ColourHelp);
+        ReadOnly.Apply(ColorButton, Session, ColorHelp);
         ReadOnly.Apply(SupportShape, Session);
         ReadOnly.Apply(AddZoneButton, Session);
         ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
@@ -407,7 +407,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     // The tiles may load before the picker is shown, when its width is still 0: PickerScroll_SizeChanged then sets the width.
     private void ShapeTiles_Loaded(object sender, RoutedEventArgs e) => LayoutShapeTiles(PickerScroll.ActualWidth);
 
-    // Fills the editor with a support of the project: its shape, name, colour and zones. The shape box is shown, since the
+    // Fills the editor with a support of the project: its shape, name, color and zones. The shape box is shown, since the
     // shape of a support can change.
     private void OpenEditor(SupportItem support)
     {
@@ -550,7 +550,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     // ---- saving and removing ----
 
-    // The parameters of the frame as the editor shows it now (name left out, colour included): what a change is measured against.
+    // The parameters of the frame as the editor shows it now (name left out, color included): what a change is measured against.
     private string Signature()
     {
         return SupportStore.FrameParams(string.Empty, _background, SupportShape.Spec, _polyline, _zones);
@@ -572,7 +572,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
     private Task<bool> StoreAsync(string operation) => _stores.Run(() => StoreChangesAsync(operation));
 
     // Stores the support in the project through the session. The parameters are validated by the shape module first
-    // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
+    // and a refusal names the field (nothing is clamped). A frame whose shape, zones and color were not touched keeps every
     // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).
     // Returns the identifier of the support the editor shows after the call (the added one for a new support), or null when the
     // support is not saved: the reason is shown then, and the editor keeps its input.
@@ -633,7 +633,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             result = await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => SupportStore.Replace(editor, previous.Id, json, confirm), Native.KindFrame, previous.Id,
                 DependentsChange.Change, "Changing the support \"" + previous.Name + "\"");
-        if (result.Cancelled)
+        if (result.Canceled)
             return null;
         if (!result.Succeeded)
         {
@@ -727,7 +727,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         : null;
 
     // The title returns to the list as a click on the tab does (EditorLeave.ReturnToListAsync): the changes are stored first, and a
-    // refused change (a value not valid, or a dependents change the person cancelled) keeps the editor open with its input.
+    // refused change (a value not valid, or a dependents change the person canceled) keeps the editor open with its input.
     public Task ReturnToMainAsync() => EditorLeave.ReturnToListAsync(this);
 
     // True when the editor differs from the project: a new support always does, a stored one when its frame or its name changed,
@@ -757,7 +757,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
                 (editor, confirm) => SupportStore.Remove(editor, support.Id, confirm), Native.KindFrame, support.Id,
                 DependentsChange.Remove, "Removing the support \"" + support.Name + "\"");
-            if (result.Cancelled)
+            if (result.Canceled)
                 return;
             if (!result.Succeeded)
             {
@@ -794,11 +794,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         RedrawShape();
     }
 
-    // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
+    // Opens the color picker. The color the person confirms becomes the color of the support (the swatch, the hex text and
     // the preview follow it), and is stored as the picker gives it.
-    private async void Colour_Click(object sender, RoutedEventArgs e)
+    private async void Color_Click(object sender, RoutedEventArgs e)
     {
-        string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
+        string? hex = await ColorDialog.PickAsync(XamlRoot, _background);
         if (hex == null)
             return;
         _background = hex;
@@ -806,11 +806,11 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         await StoreAsync("Saving the support");
     }
 
-    // The swatch and the hex text show the colour of the support.
-    private void ShowColour()
+    // The swatch and the hex text show the color of the support.
+    private void ShowColor()
     {
-        ColourSwatch.Background = Swatch.Of(_background);
-        ColourHex.Text = _background;
+        ColorSwatch.Background = Swatch.Of(_background);
+        ColorHex.Text = _background;
     }
 
     // The name of the support: the name box, or the description of the shape when the box is empty.
@@ -860,13 +860,13 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
         if (_tab == SupportTab.Shape)
             DrawShapeStage(outline);
-        ShowColour();
+        ShowColor();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
         ShowProblem(FieldProblem() ?? problem);
     }
 
-    // The stage of Shape: the support alone, filled with its colour and named after its size, read only. A drawing of Fixed
+    // The stage of Shape: the support alone, filled with its color and named after its size, read only. A drawing of Fixed
     // nails still pending is dropped (the stage ticket).
     private void DrawShapeStage(double[]? outline)
     {
@@ -874,7 +874,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         _stageTicket++;
         SupportStage.Readout = StageReadout.SupportSize;
         SupportStage.ReadOnly = true;
-        SupportStage.SetSupportColour(_background);
+        SupportStage.SetSupportColor(_background);
         SupportStage.SetLayoutNailingArea(null);
         SupportStage.LayoutOffsetMm = (0, 0);
         SupportStage.SetLayoutShapes(outline == null ? NoOutline : StagePointsOf(outline), Array.Empty<LayoutNailMm>(),
@@ -955,7 +955,7 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         _ = StoreAsync("Saving the zone");
     }
 
-    // A new zone is a 20 mm circle at the centre of the support; its shape can be replaced by the shape of a support. It is stored at once.
+    // A new zone is a 20 mm circle at the center of the support; its shape can be replaced by the shape of a support. It is stored at once.
     private void AddZone_Click(object sender, RoutedEventArgs e)
     {
         ZoneItem zone = new ZoneItem(0, new ShapeSpec("Circle", 20, 20, new ShapeDetails()), null, 0, 0);

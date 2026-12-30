@@ -1,5 +1,5 @@
 // Drawings of a support and of the nails of a layout in a small square, shared by the lists, the combo boxes and the preview.
-// The outlines are resolved by the backend (the frame's polyline, x to the right, y up, origin at the centre). This file
+// The outlines are resolved by the backend (the frame's polyline, x to the right, y up, origin at the center). This file
 // only places them.
 using System;
 using System.Collections.Generic;
@@ -36,31 +36,31 @@ internal static class LayoutDrawing
         return size / Math.Max(width, height);
     }
 
-    // The outline of the support (or, when it has none, its rectangle) in a square of `size` px, centred.
+    // The outline of the support (or, when it has none, its rectangle) in a square of `size` px, centered.
     internal static PointCollection OutlinePoints(FrameInfo frame, double size, double margin = 0)
     {
         double scale = Scale(frame, size);
-        double centre = size / 2 + margin;
+        double center = size / 2 + margin;
         if (frame.Outline.Length >= 6)
-            return PolylinePoints(frame.Outline, scale, centre);
+            return PolylinePoints(frame.Outline, scale, center);
         (double width, double height) = SizeOf(frame);
         double w = width / 2 * scale;
         double h = height / 2 * scale;
         var points = new PointCollection();
-        points.Add(new Point(centre - w, centre - h));
-        points.Add(new Point(centre + w, centre - h));
-        points.Add(new Point(centre + w, centre + h));
-        points.Add(new Point(centre - w, centre + h));
+        points.Add(new Point(center - w, center - h));
+        points.Add(new Point(center + w, center - h));
+        points.Add(new Point(center + w, center + h));
+        points.Add(new Point(center - w, center + h));
         return points;
     }
 
-    // An outline in mm (flat x, y pairs with y up, as the core writes them. Origin at the centre of the support) at `scale` px per
-    // mm, around `centre` px. The support and its layout shape go through this placement, so that they line up with the picker.
-    internal static PointCollection PolylinePoints(double[] outline, double scale, double centre)
+    // An outline in mm (flat x, y pairs with y up, as the core writes them. Origin at the center of the support) at `scale` px per
+    // mm, around `center` px. The support and its layout shape go through this placement, so that they line up with the picker.
+    internal static PointCollection PolylinePoints(double[] outline, double scale, double center)
     {
         var points = new PointCollection();
         for (int i = 0; i + 1 < outline.Length; i += 2)
-            points.Add(new Point(StageMapping.PixelX(centre, outline[i], scale), StageMapping.PixelY(centre, outline[i + 1], scale)));
+            points.Add(new Point(StageMapping.PixelX(center, outline[i], scale), StageMapping.PixelY(center, outline[i + 1], scale)));
         return points;
     }
 
@@ -90,7 +90,7 @@ internal static class LayoutDrawing
     // The outline as a closed geometry that is not filled (to be stroked), or null for a support with no outline to draw.
     internal static Geometry? Outline(FrameInfo frame, double size) => Closed(OutlinePoints(frame, size));
 
-    // The outline a mark of colour `mark` takes on a support of colour `fill`: none while the mark reads on the fill (SupportStore.LineOn
+    // The outline a mark of color `mark` takes on a support of color `fill`: none while the mark reads on the fill (SupportStore.LineOn
     // then gives the mark back), else a black or white outline. The mark keeps its own shape and fill, only its outline is added.
     internal static Brush? MarkOutline(Windows.UI.Color fill, Windows.UI.Color mark)
     {
@@ -110,17 +110,17 @@ internal static class LayoutDrawing
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
     }
 
-    // The nails (mm, origin at the centre of the support) as dots of `radius` px in a square of `size` px.
+    // The nails (mm, origin at the center of the support) as dots of `radius` px in a square of `size` px.
     internal static Geometry Dots(FrameInfo frame, IEnumerable<(double X, double Y)> nails, double size, double radius,
                                   double margin = 0)
     {
         double scale = Scale(frame, size);
-        double centre = size / 2 + margin;
+        double center = size / 2 + margin;
         var group = new GeometryGroup();
         foreach ((double x, double y) in nails)
             group.Children.Add(new EllipseGeometry
             {
-                Center = new Point(StageMapping.PixelX(centre, x, scale), StageMapping.PixelY(centre, y, scale)),
+                Center = new Point(StageMapping.PixelX(center, x, scale), StageMapping.PixelY(center, y, scale)),
                 RadiusX = radius,
                 RadiusY = radius,
             });

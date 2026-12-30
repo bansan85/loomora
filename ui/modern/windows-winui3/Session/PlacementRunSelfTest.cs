@@ -102,7 +102,7 @@ internal static class PlacementRunSelfTest
         int[] named =
         {
             -1, -2, -3, -4,                                   // TOO_LONG, CAPACITY, INVALID, INTERNAL
-            -10, -11, -12, -13, -14, -15, -16, -17, -18, -19, // IO to CANCELLED
+            -10, -11, -12, -13, -14, -15, -16, -17, -18, -19, // IO to CANCELED
             -20, -21, -22, -23,                               // HAS_DEPENDENTS, INVALID_ITEM, TOO_LARGE_FOR_PLATFORM, AMBIGUOUS
             ProjectSession.ErrRefused, ProjectSession.ErrFileNotFound, ProjectSession.ErrFolderNotFound, ProjectSession.ErrFileInUse,
         };

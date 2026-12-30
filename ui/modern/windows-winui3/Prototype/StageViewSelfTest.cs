@@ -20,10 +20,10 @@ internal static class StageViewSelfTest
         var view = new StageView();
         view.ShowSupport(7);
         view.ZoomAt(new Point(50, 40), 2);
-        double centreX = view.CentreX;
+        double centerX = view.CenterX;
         view.ShowSupport(7);
         Expect(failures, view.Zoom == 2, "the same support must keep the zoom");
-        Expect(failures, view.CentreX == centreX, "the same support must keep the pan");
+        Expect(failures, view.CenterX == centerX, "the same support must keep the pan");
     }
 
     // Showing support 8 after a zoom of 2 on support 7 goes back to the default zoom of 1, with no pan.
@@ -34,7 +34,7 @@ internal static class StageViewSelfTest
         view.ZoomAt(new Point(50, 40), 2);
         view.ShowSupport(8);
         Expect(failures, view.Zoom == 1, "another support must go back to the default zoom");
-        Expect(failures, view.CentreX == 0, "another support must go back with no pan");
+        Expect(failures, view.CenterX == 0, "another support must go back with no pan");
     }
 
     private static void Expect(List<string> failures, bool condition, string what)

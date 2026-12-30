@@ -1,8 +1,8 @@
-// The Customisation sub-tab of the image editor (spec 014 FR-011, FR-012, FR-015, User Story 4): the orientation (rotation
+// The Customization sub-tab of the image editor (spec 014 FR-011, FR-012, FR-015, User Story 4): the orientation (rotation
 // and mirrors), the tone (brightness, contrast, gamma) and the filters (blur, threshold, grayscale, invert). Each group is
-// collapsed at first. The preview shows the image as customised, on a copy of at most PreviewMaxSide px, and follows each
+// collapsed at first. The preview shows the image as customized, on a copy of at most PreviewMaxSide px, and follows each
 // change. ResetEdits gives the reset values, and the controls then show them. A slider follows its drag in the preview and
-// stores its value when the pointer is released or a key is lifted. The other controls store at once (SaveCustomisationAsync).
+// stores its value when the pointer is released or a key is lifted. The other controls store at once (SaveCustomizationAsync).
 using System;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -43,11 +43,11 @@ public sealed partial class ImagesPage
     // Read and written on the UI thread only.
     private uint? _stageImageId;
 
-    // The pixel size of the image as customised, which frames it on the stage (StageFrameMm). Null while the stage is empty.
+    // The pixel size of the image as customized, which frames it on the stage (StageFrameMm). Null while the stage is empty.
     private (int Width, int Height)? _stagePixels;
 
-    // The controls of the Customisation tab. The threshold slider follows its check, so it is set apart.
-    private Control[] CustomisationControls() => new Control[]
+    // The controls of the Customization tab. The threshold slider follows its check, so it is set apart.
+    private Control[] CustomizationControls() => new Control[]
     {
         RotationSlider, RotateLeftButton, RotateRightButton, MirrorHorizontalToggle, MirrorVerticalToggle,
         BrightnessSlider, ContrastSlider, GammaSlider, BlurSlider, ThresholdCheck, GrayscaleCheck, InvertCheck, ResetEditsButton,
@@ -71,7 +71,7 @@ public sealed partial class ImagesPage
     private Task Rotate(double degrees)
     {
         Quietly(() => RotationSlider.Value = NormalizedDegrees(RotationSlider.Value + degrees));
-        return CustomisationCommittedAsync();
+        return CustomizationCommittedAsync();
     }
 
     // The turn in [-180, 180] degrees, as the Rotation slider shows it and the core keeps it. A turn in the range is kept as typed,
@@ -80,10 +80,10 @@ public sealed partial class ImagesPage
         degrees is >= -180 and <= 180 ? degrees : ((degrees + 180) % 360 + 360) % 360 - 180;
 
     // A slider follows its drag in the preview. Its value is stored on release (WireSliders).
-    private void Customisation_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomisationChanged();
+    private void Customization_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => CustomizationChanged();
 
     // A toggle or a check box: the change is stored at once.
-    private async void Customisation_Click(object sender, RoutedEventArgs e) => await CustomisationCommittedAsync();
+    private async void Customization_Click(object sender, RoutedEventArgs e) => await CustomizationCommittedAsync();
 
     // The sliders store their value when the pointer is released or a key is lifted. A slider handles both events, so they are
     // wired with handledEventsToo.
@@ -96,12 +96,12 @@ public sealed partial class ImagesPage
         }
     }
 
-    private async void Slider_PointerReleased(object sender, PointerRoutedEventArgs e) => await CustomisationCommittedAsync();
+    private async void Slider_PointerReleased(object sender, PointerRoutedEventArgs e) => await CustomizationCommittedAsync();
 
-    private async void Slider_KeyUp(object sender, KeyRoutedEventArgs e) => await CustomisationCommittedAsync();
+    private async void Slider_KeyUp(object sender, KeyRoutedEventArgs e) => await CustomizationCommittedAsync();
 
     // A control changed: the geometry and the adjustments follow the controls, and the preview follows them.
-    private void CustomisationChanged()
+    private void CustomizationChanged()
     {
         if (_quiet || _edited == null)
             return;
@@ -122,17 +122,17 @@ public sealed partial class ImagesPage
     }
 
     // A change that is final (a toggle, a rotation, a release): the controls are read, then stored.
-    private Task CustomisationCommittedAsync()
+    private Task CustomizationCommittedAsync()
     {
-        CustomisationChanged();
-        return CommitCustomisationAsync();
+        CustomizationChanged();
+        return CommitCustomizationAsync();
     }
 
-    private Task CommitCustomisationAsync() =>
-        CommitAsync(edited => SaveCustomisationAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\""));
+    private Task CommitCustomizationAsync() =>
+        CommitAsync(edited => SaveCustomizationAsync(edited.Facts.Id, "Edit of \"" + edited.Facts.Name + "\""));
 
     // The threshold while its check is on: the slider value rounded to a whole number (Math.Round rounds a half to the even
-    // neighbour), null (off) otherwise.
+    // neighbor), null (off) otherwise.
     internal static int? ThresholdOf(bool enabled, double slider) => enabled ? (int)Math.Round(slider) : null;
 
     // The gamma stored from the slider, rounded to one decimal: a step of 0.1 can leave a binary rounding error, such as
@@ -153,14 +153,14 @@ public sealed partial class ImagesPage
     private async void ResetEdits_Click(object sender, RoutedEventArgs e)
     {
         (_geometry, _adjustments) = ResetEdits(_geometry, _adjustments);
-        ShowCustomisation();
+        ShowCustomization();
         ApplyEditorState();
         RefreshPreview();
-        await CommitCustomisationAsync();
+        await CommitCustomizationAsync();
     }
 
-    // The controls of the Customisation tab show the geometry and the adjustments of the editor.
-    private void ShowCustomisation()
+    // The controls of the Customization tab show the geometry and the adjustments of the editor.
+    private void ShowCustomization()
     {
         Quietly(() =>
         {
@@ -179,7 +179,7 @@ public sealed partial class ImagesPage
     }
 
     // Stores the geometry and the adjustments when they differ from the stored ones. True when they are stored, or unchanged.
-    private async Task<bool> SaveCustomisationAsync(uint id, string operation)
+    private async Task<bool> SaveCustomizationAsync(uint id, string operation)
     {
         if (JobsEntry.ImageGeometryOf(Session, id) != _geometry)
         {
@@ -198,7 +198,7 @@ public sealed partial class ImagesPage
 
     // ---- the preview ----
 
-    // Shows the image as customised, its height in the width label, and the anchored nails of it when their sub-tab is shown. A
+    // Shows the image as customized, its height in the width label, and the anchored nails of it when their sub-tab is shown. A
     // request that a newer one overtakes shows nothing.
     private void RefreshPreview()
     {
@@ -229,7 +229,7 @@ public sealed partial class ImagesPage
         try
         {
             PreviewSource source = await PreviewSourceAsync(edited.Facts.Id);
-            RgbaImage shown = await CustomisedAsync(source, geometry, adjustments);
+            RgbaImage shown = await CustomizedAsync(source, geometry, adjustments);
             byte[] png = await Images.EncodePngAsync(shown);
             // The picture is decoded before it replaces the one on the stage, which keeps the previous picture until then.
             var picture = await PngSource.DecodeAsync(png);
@@ -267,7 +267,7 @@ public sealed partial class ImagesPage
 
     // The image as the settings make it: turned and mirrored over the whole canvas (loomora_image_crop_rotate), then adjusted
     // (loomora_image_adjust).
-    private static async Task<RgbaImage> CustomisedAsync(PreviewSource source, ImageGeometry geometry, ImageAdjustments adjustments)
+    private static async Task<RgbaImage> CustomizedAsync(PreviewSource source, ImageGeometry geometry, ImageAdjustments adjustments)
     {
         RgbaImage turned = await ImageOperations.CropRotateAsync(source.Copy, FlipsOf(geometry), geometry.RotationDeg, 0, 0, 0, 0);
         uint levels = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)

@@ -103,8 +103,8 @@ internal static class OperationProgress
         if (operation.CancelRequested)
         {
             text.Text = operation.Name == "Saving"
-                ? "Cancelling. The previous file stays as it is."
-                : "Cancelling. The current project stays as it is.";
+                ? "Canceling. The previous file stays as it is."
+                : "Canceling. The current project stays as it is.";
             return;
         }
         text.Text = operation.Name + " " + name + "...";

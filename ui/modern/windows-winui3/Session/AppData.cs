@@ -15,7 +15,7 @@ internal static class AppData
     // the base of the single-instance key (Program.cs), so a test run never meets a real session.
     internal const string TestFolderVariable = "LOOMORA_UI_TEST_APPDATA";
 
-    // The folder of the test run, or null when the variable is not set (normal behaviour).
+    // The folder of the test run, or null when the variable is not set (normal behavior).
     internal static string? TestFolder
     {
         get

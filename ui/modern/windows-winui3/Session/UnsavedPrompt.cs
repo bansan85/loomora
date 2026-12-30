@@ -66,7 +66,7 @@ internal static class UnsavedPrompt
 
     // The whole check for a session: nothing is asked when there is nothing unsaved. The caller goes on
     // only when the result Succeeded (Save done, or Discard); a cancellation or a failed save stops it
-    // and leaves the project as it was. A failed or cancelled save is also shown in the notice bar (a
+    // and leaves the project as it was. A failed or canceled save is also shown in the notice bar (a
     // Cancel of the prompt itself is not an error and shows nothing).
     public static async Task<SessionResult> ConfirmAsync(XamlRoot root, ProjectSession session, string? consequence = null)
     {
@@ -84,15 +84,15 @@ internal static class UnsavedPrompt
         return result;
     }
 
-    // Save as for a project that has never been saved: the picker, then the save. A cancelled picker is
-    // a cancelled save (the project stays Dirty).
+    // Save as for a project that has never been saved: the picker, then the save. A canceled picker is
+    // a canceled save (the project stays Dirty).
     private static async Task<SessionResult> SaveAsAsync(ProjectSession session)
     {
         nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
         string? path = await Pickers.PickSaveFileAsync(handle, SuggestedFileName(session.Title),
                                                        "Loomora project", ".loomora");
         if (path == null)
-            return SessionResult.Fail(Native.ErrCancelled, "No file was chosen.",
+            return SessionResult.Fail(Native.ErrCanceled, "No file was chosen.",
                                       "The project was not saved. The unsaved changes are still in the project.");
         return await session.SaveAsync(path);
     }

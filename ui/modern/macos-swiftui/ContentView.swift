@@ -1,5 +1,5 @@
-// The window: end-of-life banner (when needed), text field, greeting in the middle. Colours come
-// from the system semantic colours so dark mode and the increased-contrast setting are respected.
+// The window: end-of-life banner (when needed), text field, greeting in the middle. Colors come
+// from the system semantic colors so dark mode and the increased-contrast setting are respected.
 import AppKit
 import SwiftUI
 
@@ -58,7 +58,7 @@ struct ContentView: View {
         }
     }
 
-    // Centred, large, wrapped; the scroll view takes over for a long greeting.
+    // Centered, large, wrapped; the scroll view takes over for a long greeting.
     private var greeting: some View {
         GeometryReader { proxy in
             ScrollView {

@@ -1,5 +1,5 @@
 // The checks of the String stage that need its page: the Show nails, Enlarge nails and Show image check boxes under the stage, and the
-// anchored count text under them. Show nails and Show image start checked, Enlarge nails starts unchecked. Each box is labelled and
+// anchored count text under them. Show nails and Show image start checked, Enlarge nails starts unchecked. Each box is labeled and
 // named as its name says, has its automation id, and sits under the stage. The count text sits under the stage too, not in the Run
 // panel. The two nail boxes are independent. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
@@ -33,7 +33,7 @@ internal static class StringStageSelfTest
         Expect(failures, box.IsChecked != true && !stage.EnlargeNails,
             "the Enlarge nails check box must start unchecked, and the stage must draw the nails at their size");
         Expect(failures, (string?)box.Content == "Enlarge nails" && AutomationProperties.GetName(box) == "Enlarge nails",
-            "the Enlarge nails check box must be labelled and named Enlarge nails");
+            "the Enlarge nails check box must be labeled and named Enlarge nails");
         Expect(failures, AutomationProperties.GetAutomationId(box) == "string.enlarge-nails-check",
             "the Enlarge nails check box must have the id string.enlarge-nails-check");
         Expect(failures, IsUnder(box, page.FindName("StageHost")), "the Enlarge nails check box must sit under the stage");
@@ -82,7 +82,7 @@ internal static class StringStageSelfTest
             "the anchored count text must keep the id string.anchored-count-text");
     }
 
-    // A view box under the stage: checked when the page opens, labelled and named as its label says, with its automation id.
+    // A view box under the stage: checked when the page opens, labeled and named as its label says, with its automation id.
     private static void CheckViewBox(List<string> failures, StringPage page, string name, string label, string id)
     {
         if (page.FindName(name) is not CheckBox box)
@@ -92,7 +92,7 @@ internal static class StringStageSelfTest
         }
         Expect(failures, box.IsChecked == true, "the " + label + " check box must start checked");
         Expect(failures, (string?)box.Content == label && AutomationProperties.GetName(box) == label,
-            "the " + label + " check box must be labelled and named " + label);
+            "the " + label + " check box must be labeled and named " + label);
         Expect(failures, AutomationProperties.GetAutomationId(box) == id,
             "the " + label + " check box must have the id " + id);
         Expect(failures, IsUnder(box, page.FindName("StageHost")), "the " + label + " check box must sit under the stage");

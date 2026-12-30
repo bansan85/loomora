@@ -1,5 +1,5 @@
 // The header of the shell for one page: its title, then the sub-window the page shows. While a sub-window is shown, the title is
-// greyed, returns to its colour under the pointer, shows the hand cursor, and a click on it returns the page to its main window.
+// grayed, returns to its color under the pointer, shows the hand cursor, and a click on it returns the page to its main window.
 // Thread: the UI thread.
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -24,7 +24,7 @@ internal sealed class PageTitleButton : Button
 
 internal sealed partial class PageHeaderView : UserControl
 {
-    // True while the header shows a sub-window: the title is then greyed, and a click on it returns to the main window.
+    // True while the header shows a sub-window: the title is then grayed, and a click on it returns to the main window.
     private bool _inSubWindow;
 
     public PageHeaderView()
@@ -44,16 +44,16 @@ internal sealed partial class PageHeaderView : UserControl
         TitleButton.IsTabStop = _inSubWindow;
         TitleButton.SetHandCursor(_inSubWindow);
         AutomationProperties.SetHelpText(TitleButton, _inSubWindow ? "Returns to " + header!.Title : string.Empty);
-        ShowTitleColour(dimmed: _inSubWindow);
+        ShowTitleColor(dimmed: _inSubWindow);
     }
 
-    // The title is greyed while a sub-window is shown, in the colour of the secondary text.
-    private void ShowTitleColour(bool dimmed) =>
+    // The title is grayed while a sub-window is shown, in the color of the secondary text.
+    private void ShowTitleColor(bool dimmed) =>
         TitleText.Style = (Style)Resources[dimmed ? "DimmedTitleStyle" : "TitleStyle"];
 
-    private void TitleButton_PointerEntered(object sender, PointerRoutedEventArgs e) => ShowTitleColour(dimmed: false);
+    private void TitleButton_PointerEntered(object sender, PointerRoutedEventArgs e) => ShowTitleColor(dimmed: false);
 
-    private void TitleButton_PointerExited(object sender, PointerRoutedEventArgs e) => ShowTitleColour(dimmed: _inSubWindow);
+    private void TitleButton_PointerExited(object sender, PointerRoutedEventArgs e) => ShowTitleColor(dimmed: _inSubWindow);
 
     private async void TitleButton_Click(object sender, RoutedEventArgs e)
     {

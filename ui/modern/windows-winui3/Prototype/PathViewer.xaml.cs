@@ -1,6 +1,6 @@
 // The popup of the path drawing at its computation size (Compute path, a click on the drawing). It is shown over the whole window
-// by ShellWindow, at 90 % of its width and height, centred. The drawing is shown at one pixel per canvas pixel (the screen's
-// device pixels). The position of the pointer in the popup gives the part of the drawing shown at its centre: the middle of the
+// by ShellWindow, at 90 % of its width and height, centered. The drawing is shown at one pixel per canvas pixel (the screen's
+// device pixels). The position of the pointer in the popup gives the part of the drawing shown at its center: the middle of the
 // popup shows the middle of the drawing, the left edge shows the left of it, and 75 % to the left shows the point at 75 % of the
 // drawing's width, clamped so that the drawing does not leave the popup.
 using System;
@@ -18,7 +18,7 @@ namespace Loomora.WinUI.Prototype;
 internal sealed partial class PathViewer : UserControl
 {
     private Func<Task>? _download;
-    private bool _centreWhenSized;
+    private bool _centerWhenSized;
 
     public PathViewer()
     {
@@ -29,7 +29,7 @@ internal sealed partial class PathViewer : UserControl
     internal void Show(byte[] png, Func<Task> download)
     {
         _download = download;
-        _centreWhenSized = true;
+        _centerWhenSized = true;
         ImageView.Source = PngSource.FromPng(png);
         Visibility = Visibility.Visible;
         CloseButton.Focus(FocusState.Programmatic);
@@ -43,7 +43,7 @@ internal sealed partial class PathViewer : UserControl
         _download = null;
     }
 
-    // The scroll offset that puts the point at `fraction` of the drawing (of `extent` px) at the centre of a viewport of `viewport` px,
+    // The scroll offset that puts the point at `fraction` of the drawing (of `extent` px) at the center of a viewport of `viewport` px,
     // held so that the drawing's edges stay in the viewport: zero at the start, the largest offset at the end.
     internal static double OffsetFor(double fraction, double extent, double viewport)
     {
@@ -68,17 +68,17 @@ internal sealed partial class PathViewer : UserControl
         Hide();
     }
 
-    // The drawing is centred once its size is laid out: the scroll offsets depend on the extent of the image.
+    // The drawing is centered once its size is laid out: the scroll offsets depend on the extent of the image.
     private void ImageView_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!_centreWhenSized || Scroller.ExtentWidth <= 0)
+        if (!_centerWhenSized || Scroller.ExtentWidth <= 0)
             return;
-        _centreWhenSized = false;
+        _centerWhenSized = false;
         Scroller.ChangeView(Math.Max(0, (Scroller.ExtentWidth - Scroller.ViewportWidth) / 2),
                             Math.Max(0, (Scroller.ExtentHeight - Scroller.ViewportHeight) / 2), null, true);
     }
 
-    // The pointer's position across the popup chooses the part of the drawing at the centre (OffsetFor), on each axis.
+    // The pointer's position across the popup chooses the part of the drawing at the center (OffsetFor), on each axis.
     private void Scroller_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         double width = Scroller.ViewportWidth;

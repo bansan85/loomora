@@ -196,7 +196,7 @@ public sealed partial class StringPage
         {
             _saving = false;
         }
-        if (!result.Succeeded && !result.Cancelled)
+        if (!result.Succeeded && !result.Canceled)
         {
             Notice.Error("Save the computation", result.Reason,
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Try again.");
@@ -344,7 +344,7 @@ public sealed partial class StringPage
         string? path = await Pickers.PickSaveFileAsync(handle, UnsavedPrompt.SuggestedFileName(ResultNameBox.Text) + "-path",
                                                        "PNG image", ".png");
         if (path == null)
-            return; // a cancelled picker is not an error
+            return; // a canceled picker is not an error
         try
         {
             await File.WriteAllBytesAsync(path, png);
@@ -366,7 +366,7 @@ public sealed partial class StringPage
     // The opacity of the spool the job takes, or null when it is unknown.
     private double? JobOpacity(PathComputationSession job) => PathComputationSession.OpacityOf(JobSpoolRecord(job));
 
-    // The path of the job as the stage draws it: its strings, the colour and the opacity of its spool, and its level and canvas as the
+    // The path of the job as the stage draws it: its strings, the color and the opacity of its spool, and its level and canvas as the
     // job's progress reports them. Until a canvas is known, the diameter of its spool gives the canvas.
     private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double Ax, double Ay, double Bx, double By)> strings)
     {
@@ -374,7 +374,7 @@ public sealed partial class StringPage
         (uint Width, uint Height)? canvas = null;
         if (job.CanvasWidth > 0 && job.CanvasHeight > 0)
             canvas = (job.CanvasWidth, job.CanvasHeight);
-        return new PathView(strings, spool?.Colour, PathComputationSession.OpacityOf(spool),
+        return new PathView(strings, spool?.Color, PathComputationSession.OpacityOf(spool),
                             spool?.DiameterMm ?? 0, (int)job.Level, canvas);
     }
 

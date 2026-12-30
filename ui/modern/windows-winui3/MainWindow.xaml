@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Loomora">
 
-    <!-- Only theme resources for colours: the light, dark and high contrast themes of the system
+    <!-- Only theme resources for colors: the light, dark and high contrast themes of the system
          then give every pair of text and background its own contrast (at least 4.5:1). -->
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="24" RowSpacing="16">
         <Grid.RowDefinitions>

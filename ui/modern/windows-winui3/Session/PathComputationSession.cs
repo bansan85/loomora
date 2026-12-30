@@ -80,7 +80,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private readonly Native.ProgressCallback _callback;
     private readonly nint _callbackPointer;
 
-    // The UI thread the progress is marshalled to (captured when the run starts).
+    // The UI thread the progress is marshaled to (captured when the run starts).
     private SynchronizationContext? _ui;
     private nint _job;
     private volatile bool _stopRequested;
@@ -338,7 +338,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // ended. Read after each advance call, so it is the count of the last call. Null without a job.
     public long? NailCount() => HasJob ? _nails : null;
 
-    // The spool of the job, or null without a job: the first of the request's spools array, in weaving order. Its colour, opacity and
+    // The spool of the job, or null without a job: the first of the request's spools array, in weaving order. Its color, opacity and
     // diameter are the ones of every string of the job (JobStage.SetPath).
     public uint? JobSpool => HasJob && _spools.Length > 0 ? _spools[0] : null;
 
@@ -356,7 +356,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
               + ": one layer blocks almost all the light. Lower the Opacity of the spool."
             : "No string can be drawn with these nails and parameters";
 
-    // The strings of the job in mm from the centre of the support, in the order of its steps: the segments the core computes, which
+    // The strings of the job in mm from the center of the support, in the order of its steps: the segments the core computes, which
     // already hold the layout offset (the job works on the moved nails). Null without a job or when they cannot be read. Read on a
     // worker thread, under the lock of the job.
     public Task<(double Ax, double Ay, double Bx, double By)[]?> SegmentsAsync() => Task.Run(ReadSegments);
@@ -410,7 +410,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails, and returns the code of
     // the last call. The progress is read after each call and holds the counts of the whole job, so a call that adds many
-    // lines (a GPU batch) is one update. Each call's progress is marshalled to the UI thread.
+    // lines (a GPU batch) is one update. Each call's progress is marshaled to the UI thread.
     private int RunLoop(nint job)
     {
         int rc = 0;
@@ -447,7 +447,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         _running = false;
         if (rc == Native.ErrNoMemory)
             Error = NoMemoryText;
-        else if (rc != 0 && rc != Native.ErrCancelled)
+        else if (rc != 0 && rc != Native.ErrCanceled)
             Error = ProjectSession.CodeText(rc);
         if (_freeWhenDone)
         {
