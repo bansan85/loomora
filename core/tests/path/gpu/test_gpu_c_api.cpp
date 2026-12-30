@@ -434,7 +434,7 @@ TEST_CASE(
         ++calls;
     }
     REQUIRE(result != 0); // the prepare phase ended within the bound
-    CHECK(result == LOOMORA_ERR_CANCELLED);
+    CHECK(result == LOOMORA_ERR_CANCELED);
     REQUIRE_FALSE(probe.done.empty());
 
     loomora_path_progress progress;

@@ -150,7 +150,7 @@ TEST_CASE("a refused growth is an out-of-memory error and keeps what was written
     REQUIRE(sink.position() == 0u);
 }
 
-TEST_CASE("MemorySink honours the fault-injection hooks", "[format][io]") {
+TEST_CASE("MemorySink honors the fault-injection hooks", "[format][io]") {
     ScopedHooks scoped;
     struct Count {
         int writes;
@@ -238,12 +238,12 @@ TEST_CASE("Progress calls the callback about every interval and at the end", "[f
     REQUIRE(log.done.back() == 170u);
 }
 
-TEST_CASE("Progress turns a non-zero return into LOOMORA_ERR_CANCELLED", "[format][progress]") {
+TEST_CASE("Progress turns a non-zero return into LOOMORA_ERR_CANCELED", "[format][progress]") {
     ScopedLimits scoped;
     limits().progress_interval_bytes = 10;
     loomora_progress_fn stop = [](void *, std::uint64_t, std::uint64_t) -> int32_t { return 1; };
     Progress p(stop, nullptr, 0);
-    REQUIRE(code_thrown_by([&] { p.advance(10); }) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(code_thrown_by([&] { p.advance(10); }) == LOOMORA_ERR_CANCELED);
 }
 
 TEST_CASE("Progress without a callback does nothing", "[format][progress]") {

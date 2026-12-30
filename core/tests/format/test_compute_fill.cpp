@@ -4,7 +4,7 @@
 // never name the members that a String holds (frame, layout, strings, computed_name). A top-level
 // compute_nails member is no longer a known member: it is kept as an unknown member, neither
 // refused nor pruned. loomora_jobs_validate gives
-// the normalised text, and a save with a reopen keeps it. The expectations are literals written
+// the normalized text, and a save with a reopen keeps it. The expectations are literals written
 // here.
 #include <catch2/catch.hpp>
 
@@ -107,7 +107,7 @@ struct Project {
     }
 };
 
-// Validates `text` against the items of `p` and returns the normalised text. The call gives no
+// Validates `text` against the items of `p` and returns the normalized text. The call gives no
 // error and no warning.
 std::string validate(const Project &p, const std::string &text) {
     loomora_report *report = nullptr;
@@ -178,9 +178,9 @@ Bytes read_compute(const Bytes &file) {
 
 TEST_CASE("compute.json: a String fill keeps its members", "[format][fill]") {
     Project p;
-    const std::string normalised = validate(p, p.compute("photograph", kEdgeFill));
+    const std::string normalized = validate(p, p.compute("photograph", kEdgeFill));
     rapidjson::Document d;
-    parse_into(normalised, d);
+    parse_into(normalized, d);
 
     const rapidjson::Value &fill = fill_of(d);
     REQUIRE(fill.IsObject());
@@ -205,9 +205,9 @@ TEST_CASE("compute.json: a String fill keeps its members", "[format][fill]") {
 
 TEST_CASE("compute.json: a motif fill keeps its motif object", "[format][fill]") {
     Project p;
-    const std::string normalised = validate(p, p.compute("solid_shapes", kMotifFill));
+    const std::string normalized = validate(p, p.compute("solid_shapes", kMotifFill));
     rapidjson::Document d;
-    parse_into(normalised, d);
+    parse_into(normalized, d);
 
     const rapidjson::Value &fill = fill_of(d);
     REQUIRE(fill.HasMember("placement"));
@@ -221,16 +221,16 @@ TEST_CASE("compute.json: a motif fill keeps its motif object", "[format][fill]")
 
 TEST_CASE("compute.json: a String fill is stored and read back unchanged", "[format][fill]") {
     Project p;
-    const std::string normalised = validate(p, p.compute("photograph", kEdgeFill));
+    const std::string normalized = validate(p, p.compute("photograph", kEdgeFill));
     REQUIRE(loomora_editor_set_compute(p.e,
-                                       reinterpret_cast<const std::uint8_t *>(normalised.data()),
-                                       normalised.size()) == 0);
+                                       reinterpret_cast<const std::uint8_t *>(normalized.data()),
+                                       normalized.size()) == 0);
     const Bytes stored = read_compute(save_bytes(p.e));
     const std::string text(stored.begin(), stored.end());
-    CHECK(text == normalised);
+    CHECK(text == normalized);
 
-    // The stored text validates again to the same normalised text: the fill survives a second pass.
-    CHECK(validate(p, text) == normalised);
+    // The stored text validates again to the same normalized text: the fill survives a second pass.
+    CHECK(validate(p, text) == normalized);
 }
 
 TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown member",
@@ -240,9 +240,9 @@ TEST_CASE("compute.json: a top-level compute_nails member is kept as an unknown 
         "\"compute_nails\":{\"frame\":" + std::to_string(p.frame) +
         ",\"placement\":\"outline\",\"computed_name\":\"Nails\",\"max_nails\":200,"
         "\"seed\":\"0123456789abcdef\"},";
-    const std::string normalised = validate(p, p.compute("photograph", kEdgeFill, top));
+    const std::string normalized = validate(p, p.compute("photograph", kEdgeFill, top));
     rapidjson::Document d;
-    parse_into(normalised, d);
+    parse_into(normalized, d);
 
     REQUIRE(d.HasMember("compute_nails"));
     REQUIRE(d["compute_nails"].HasMember("placement"));

@@ -71,7 +71,7 @@ TEST_CASE("anchored.json is read whatever the order of its members", "[format][a
 
 TEST_CASE("anchored.json refuses an unknown member", "[format][anchored]") {
     const FormatError e =
-        parse_error("{\"id\":5,\"name\":\"Ring\",\"image\":3,\"colour\":\"red\"}");
+        parse_error("{\"id\":5,\"name\":\"Ring\",\"image\":3,\"color\":\"red\"}");
     CHECK(e.code() == LOOMORA_ERR_INVALID_ITEM);
     CHECK(issue_code(e) == "foreign_member");
 }

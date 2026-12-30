@@ -91,9 +91,9 @@ bool time_crop_rotate(const std::vector<uint8_t> &adjusted, std::vector<uint8_t>
 
 int main() {
 #ifdef NDEBUG
-    std::printf("build: optimised (NDEBUG defined)\n");
+    std::printf("build: optimized (NDEBUG defined)\n");
 #else
-    std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
+    std::printf("build: NOT optimized (NDEBUG not defined): the timings are not meaningful\n");
 #endif
     std::printf("image %d x %d pixels, preview %d pixels a side, %d runs per step\n", kSourceSide, kSourceSide,
                 kPreviewSide, kRuns);

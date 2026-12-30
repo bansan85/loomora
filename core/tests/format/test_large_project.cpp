@@ -1,4 +1,4 @@
-// Costs that grow with the size of a project (FR-025, SC-005, T106): no quadratic behaviour.
+// Costs that grow with the size of a project (FR-025, SC-005, T106): no quadratic behavior.
 //   - a project with 5,000 items of one kind opens (with the warn.count warning) and every item is read;
 //   - 500,000 nails of a deflated nails.json read range by range inflate the entry about once in all,
 //     not once per range (asserted with the inflate-byte counter of testing.hpp, not with a clock);
@@ -129,8 +129,8 @@ struct BigNails {
     std::uint32_t stride;
 };
 
-// One layout of `count` nails (ids i * stride), labels on the nails listed in `labelled`.
-BigNails big_nails(std::uint32_t count, std::uint32_t stride, const std::vector<std::uint32_t> &labelled) {
+// One layout of `count` nails (ids i * stride), labels on the nails listed in `labeled`.
+BigNails big_nails(std::uint32_t count, std::uint32_t stride, const std::vector<std::uint32_t> &labeled) {
     BigNails b;
     b.count = count;
     b.stride = stride;
@@ -140,9 +140,9 @@ BigNails big_nails(std::uint32_t count, std::uint32_t stride, const std::vector<
     REQUIRE(loomora_editor_add_frame(e, kFrame, &frame) == 0);
     const std::vector<loomora_nail> nails = grid(count, stride);
     REQUIRE(loomora_editor_add_layout(e, frame, "{\"name\":\"Grid\"}", &nails[0], nails.size(), &b.layout) == 0);
-    for (std::size_t i = 0; i < labelled.size(); ++i) {
-        const std::string label = "nail " + num(labelled[i]);
-        REQUIRE(loomora_editor_layout_set_label(e, b.layout, labelled[i] * stride, label.c_str()) == 0);
+    for (std::size_t i = 0; i < labeled.size(); ++i) {
+        const std::string label = "nail " + num(labeled[i]);
+        REQUIRE(loomora_editor_layout_set_label(e, b.layout, labeled[i] * stride, label.c_str()) == 0);
     }
     b.bytes = save(e);
     loomora_editor_close(e);
@@ -212,12 +212,12 @@ TEST_CASE("500,000 nails read range by range inflate the deflated nails.json abo
 TEST_CASE("the label of one nail reads only the blocks that can hold it", "[format][large]") {
     // 60,000 nails with ids 0, 3, 6, ... (not contiguous: the id says nothing about the position).
     const std::uint32_t kNails = 60000;
-    std::vector<std::uint32_t> labelled;
-    labelled.push_back(0);
-    labelled.push_back(1500);
-    labelled.push_back(30000);
-    labelled.push_back(59999);
-    const BigNails b = big_nails(kNails, 3, labelled);
+    std::vector<std::uint32_t> labeled;
+    labeled.push_back(0);
+    labeled.push_back(1500);
+    labeled.push_back(30000);
+    labeled.push_back(59999);
+    const BigNails b = big_nails(kNails, 3, labeled);
     Opened o(b.bytes);
     REQUIRE(o.rc == 0);
     char entry[96];
@@ -230,9 +230,9 @@ TEST_CASE("the label of one nail reads only the blocks that can hold it", "[form
     loomora::format::hooks().inflated_bytes = &inflated;
 
     std::uint8_t buf[64];
-    for (std::size_t i = 0; i < labelled.size(); ++i) {
-        const std::string want = "nail " + num(labelled[i]);
-        const int64_t n = loomora_layout_nail_label(o.p, b.layout, labelled[i] * 3, buf, sizeof buf);
+    for (std::size_t i = 0; i < labeled.size(); ++i) {
+        const std::string want = "nail " + num(labeled[i]);
+        const int64_t n = loomora_layout_nail_label(o.p, b.layout, labeled[i] * 3, buf, sizeof buf);
         REQUIRE(n == static_cast<int64_t>(want.size()));
         CHECK(std::string(reinterpret_cast<char *>(buf), static_cast<std::size_t>(n)) == want);
     }

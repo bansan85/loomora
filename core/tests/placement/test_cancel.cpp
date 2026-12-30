@@ -1,5 +1,5 @@
 // Cancel and progress of the placement (spec 005, T014; research R10). A non-zero return of the
-// progress callback ends the run as cancelled, with no nails and no result. The callback is called
+// progress callback ends the run as canceled, with no nails and no result. The callback is called
 // at least every 1,000 candidate attempts and once at the end of the run. The attempts come from a
 // synthetic source (a counted loop) or from a synthetic method, never from a placement method.
 #include <catch2/catch.hpp>
@@ -64,7 +64,7 @@ std::uint64_t source(Progress &progress, std::uint64_t attempts, std::uint64_t a
     return attempts;
 }
 
-// Synthetic method: 5,000 candidates along a line, one nail per millimetre, each kept when the
+// Synthetic method: 5,000 candidates along a line, one nail per millimeter, each kept when the
 // grid accepts it. It stands for a placement method, and gives nails for the cancel check.
 const std::uint32_t kLineAttempts = 5000;
 
@@ -72,7 +72,7 @@ Reason line_method(Context &ctx) {
     for (std::uint32_t k = 0; k < kLineAttempts; ++k) {
         if (!ctx.attempt())
             return kNone;
-        const std::int64_t x = static_cast<std::int64_t>(k) * 1000; // micrometres
+        const std::int64_t x = static_cast<std::int64_t>(k) * 1000; // micrometers
         if (ctx.accepts(x, 0))
             ctx.add_nail(kKindBoundary, x, 0);
     }
@@ -153,20 +153,20 @@ TEST_CASE("a non-zero return cancels at the check and no attempt goes on", "[pla
     REQUIRE(rec.calls.size() == 2u); // no call after the cancel
 }
 
-TEST_CASE("a cancelled run gives no nails and a cancelled result", "[placement][cancel]") {
+TEST_CASE("a canceled run gives no nails and a canceled result", "[placement][cancel]") {
     const Params params = line_params();
     const Geometry geometry = Geometry();
 
-    Recorder cancelled_rec(NULL, 2); // the second call returns 1
-    Result cancelled = run_method(params, geometry, line_method, record, &cancelled_rec);
-    REQUIRE(cancelled.cancelled);
-    REQUIRE(cancelled.nails.empty());
-    REQUIRE(cancelled_rec.calls.size() == 2u);
+    Recorder canceled_rec(NULL, 2); // the second call returns 1
+    Result canceled = run_method(params, geometry, line_method, record, &canceled_rec);
+    REQUIRE(canceled.canceled);
+    REQUIRE(canceled.nails.empty());
+    REQUIRE(canceled_rec.calls.size() == 2u);
 
-    // The same method, never cancelled, keeps its nails: the cancel alone empties the result.
+    // The same method, never canceled, keeps its nails: the cancel alone empties the result.
     Recorder free_rec(NULL, 0);
     Result done = run_method(params, geometry, line_method, record, &free_rec);
-    REQUIRE_FALSE(done.cancelled);
+    REQUIRE_FALSE(done.canceled);
     REQUIRE(done.nails.size() == 5000u);
     REQUIRE(free_rec.calls.back().done == 5000u);
     REQUIRE(free_rec.calls.back().total == 5000u);

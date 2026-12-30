@@ -275,7 +275,7 @@ void add_member(Call &c, const std::string &member) {
     c.json = c.json.substr(0, end) + "," + member + "}";
 }
 
-// A synthetic method, for the read functions: one nail per millimetre along x, from 1 mm to kLineNails mm, each
+// A synthetic method, for the read functions: one nail per millimeter along x, from 1 mm to kLineNails mm, each
 // one a boundary nail. Only the outline is wired to its method (method_of gives place_outline); edge, density and
 // mesh are not yet (method_of gives NULL), so this method is what gives a result with nails here.
 const uint32_t kLineNails = 10;
@@ -284,7 +284,7 @@ placement::Reason line_method(placement::Context &ctx) {
     for (uint32_t k = 0; k < kLineNails; ++k) {
         if (!ctx.attempt())
             return placement::kNone;
-        const std::int64_t x = static_cast<std::int64_t>(k + 1) * 1000; // micrometres
+        const std::int64_t x = static_cast<std::int64_t>(k + 1) * 1000; // micrometers
         if (ctx.accepts(x, 0))
             ctx.add_nail(placement::kKindBoundary, x, 0);
     }
@@ -573,11 +573,11 @@ TEST_CASE("placement run: a NULL editor, input, output or params_json is refused
     REQUIRE(out == NULL);
 }
 
-TEST_CASE("placement run: a cancel gives LOOMORA_ERR_CANCELLED and no handle", "[placement][c_api]") {
+TEST_CASE("placement run: a cancel gives LOOMORA_ERR_CANCELED and no handle", "[placement][c_api]") {
     Fixture f;
     Probe probe = {0, 1, 0}; // the callback asks to stop
     const Outcome o = run_call(f.editor, call_of(spec_for(f, "outline")), &probe);
-    REQUIRE(o.rc == LOOMORA_ERR_CANCELLED);
+    REQUIRE(o.rc == LOOMORA_ERR_CANCELED);
     REQUIRE(o.handle == NULL);
     REQUIRE(probe.calls >= 1);
 }
@@ -635,7 +635,7 @@ TEST_CASE("placement run: a frame coordinate beyond 1,000,000 mm is refused with
     REQUIRE(o.handle != NULL);
     loomora_placement_free(o.handle);
 
-    // One millimetre more is refused, on x and on y, positive and negative.
+    // One millimeter more is refused, on x and on y, positive and negative.
     Call past_x = call_of(spec_for(f, "outline"));
     past_x.outline.clear();
     add_point(past_x.outline, -100.0, -100.0);
@@ -820,10 +820,10 @@ TEST_CASE(
     "placement run: the nails of a layout with an offset lie inside the support at that offset",
     "[placement][c_api]") {
     Fixture f;
-    // The layout is moved 75 mm along X. Its nails are stored relative to its own centre, so
+    // The layout is moved 75 mm along X. Its nails are stored relative to its own center, so
     // shifted by the offset they must stay on the 200 mm square.
     REQUIRE(loomora_editor_layout_set_offset(f.editor, f.layout, 75.0, 0.0) == 0);
-    // A 66 mm circle centred on the layout is the nailing area: at the origin of the nails it fits
+    // A 66 mm circle centered on the layout is the nailing area: at the origin of the nails it fits
     // the square only once the offset is applied.
     Outcome o = run_call(
         f.editor,
@@ -1080,7 +1080,7 @@ void expect_refused_alike(const loomora_editor *e, const Call &c, const char *fi
     REQUIRE(validate_call(e, c).field == field);
 }
 
-// A square outline of `side_mm` millimetres a side, centred on the origin, and the frame of the same size.
+// A square outline of `side_mm` millimeters a side, centered on the origin, and the frame of the same size.
 void square_outline(Call &c, double side_mm) {
     const double h = side_mm / 2.0;
     c.outline.clear();
@@ -1291,7 +1291,7 @@ TEST_CASE("validate: refuses what the run refuses before its computation, with t
     add_point(hole.exclusions, 1.0, 1.0);
     expect_refused_alike(f.editor, hole, "exclusions");
 
-    // A zone so thin that no horizontal line through it has an interior point of 4 micrometres or more:
+    // A zone so thin that no horizontal line through it has an interior point of 4 micrometers or more:
     // Triangle would have no hole for it, so the Delaunay mode refuses it before its computation.
     Call sliver = call_of(delaunay_spec(f, "5"));
     sliver.exclusion_counts.push_back(3);

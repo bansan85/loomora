@@ -241,7 +241,7 @@ std::string request(const fx::Ids &ids, std::uint32_t spool, const char *engine,
            "\",\"gpu_adapter\":\"" + adapter + "\",\"start_nail\":null}";
 }
 
-// A 64 by 64 opaque RGBA8 target: a grey gradient.
+// A 64 by 64 opaque RGBA8 target: a gray gradient.
 std::vector<std::uint8_t> target_pixels() {
     std::vector<std::uint8_t> rgba(kTargetSide * kTargetSide * 4);
     for (std::uint32_t y = 0; y < kTargetSide; ++y) {

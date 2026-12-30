@@ -59,7 +59,7 @@ add_test(NAME selftest COMMAND loomora_selftest)
 
 # --- loomora_format_selftest: the .loomora format, plain C++11 without a framework -----------
 # Same special cases as loomora_selftest (the Windows 2000 GetThreadId shim, LOOMORA_AVOID_IOSTREAM
-# honoured by format_selftest.cpp, the Emscripten exported main). Cross-compiled and run on every
+# honored by format_selftest.cpp, the Emscripten exported main). Cross-compiled and run on every
 # target. It uses the internal headers of core/src (limits(), testing.hpp) through the static
 # library, so it needs no compile definition.
 add_executable(loomora_format_selftest format_selftest.cpp)

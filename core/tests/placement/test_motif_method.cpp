@@ -42,7 +42,7 @@ struct Editor {
     Editor &operator=(const Editor &);
 };
 
-// The square support centred on the origin, in a 100 mm frame. Its half side is `half_mm`: the
+// The square support centered on the origin, in a 100 mm frame. Its half side is `half_mm`: the
 // 50 mm square by default, or the 100 mm square of kWideHalfMm, which keeps 25 mm of clearance
 // around the 50 mm image.
 const double kWideHalfMm = 50.0;
@@ -72,7 +72,7 @@ const char kHatching0[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\"
 const char kMembers[] = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
 const char kMembers3[] = ",\"min_distance_mm\":3,\"nail_diameter_mm\":2";
 
-// The side of the gray raster of the tests, in pixels (one pixel per millimetre of the 100 mm frame).
+// The side of the gray raster of the tests, in pixels (one pixel per millimeter of the 100 mm frame).
 const std::size_t kImageSide = 100;
 
 // A request of the method motif with `extra` members (each starting with a comma) after the motif.
@@ -137,7 +137,7 @@ std::string text_of(const rapidjson::Value &doc, const char *member) {
 
 // The image as a gray raster of kImageSide by kImageSide pixels over the 100 mm frame: one pixel is
 // 1 mm, row 0 at the top. Luma 0 inside the 50 mm square (pixels 25 to 74) and 255 outside it. With
-// `hole`, a 20 mm light square (pixels 40 to 59) is cut out of its centre.
+// `hole`, a 20 mm light square (pixels 40 to 59) is cut out of its center.
 std::vector<uint8_t> square_image(bool hole) {
     std::vector<uint8_t> gray(kImageSide * kImageSide, static_cast<uint8_t>(255));
     for (std::size_t y = 25; y < 75; ++y) {
@@ -572,7 +572,7 @@ TEST_CASE("test_motif_method_corner_nail_closer_than_min_distance_is_dropped", "
 
 namespace {
 
-// The distance in mm from a nail to the edge of the square support of half side `half_mm`, centred
+// The distance in mm from a nail to the edge of the square support of half side `half_mm`, centered
 // on the origin. The nail lies inside the support.
 double edge_distance_of(const loomora_nail &nail, double half_mm) {
     return std::min(half_mm - std::fabs(nail.x), half_mm - std::fabs(nail.y));

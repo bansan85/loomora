@@ -6,7 +6,7 @@
 //
 // The file fails to build until placement/motif.hpp (T011) and path/vector_pattern.hpp (T031a, T033 to T035) exist.
 // Expected types: placement::Nail {index, x_um, y_um}, placement::Edge {from, to, length_um} and
-// placement::Graph {nodes, edges}, all in micrometres. path::PatternString {from, to, length_um}, path::PatternStrings
+// placement::Graph {nodes, edges}, all in micrometers. path::PatternString {from, to, length_um}, path::PatternStrings
 // {strings, refused, left_out} and path::StringRules {region, table, min_distance_um}, with the functions used below.
 #include <catch2/catch.hpp>
 
@@ -88,7 +88,7 @@ std::vector<placement::Nail> nails_of(const std::vector<Point> &points) {
     return nails;
 }
 
-// Length of the segment between two points, rounded to whole micrometres.
+// Length of the segment between two points, rounded to whole micrometers.
 std::int64_t length_um(const Point &a, const Point &b) {
     const double dx = static_cast<double>(b.x - a.x);
     const double dy = static_cast<double>(b.y - a.y);
@@ -195,7 +195,7 @@ std::unique_ptr<AdmissibilityTable> build_table(const std::vector<placement::Nai
     input.region = region;
     for (std::size_t i = 0; i < nails.size(); ++i) {
         NailGeometry nail = NailGeometry();
-        nail.centre = Point{nails[i].x_um, nails[i].y_um};
+        nail.center = Point{nails[i].x_um, nails[i].y_um};
         nail.radius = kNailRadiusUm;
         input.nails.push_back(nail);
     }

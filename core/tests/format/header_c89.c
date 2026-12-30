@@ -59,7 +59,7 @@ int loomora_header_c89_check(void) {
     errors[6] = LOOMORA_ERR_NO_MEMORY;
     errors[7] = LOOMORA_ERR_READ_ONLY_PROJECT;
     errors[8] = LOOMORA_ERR_NOT_FOUND;
-    errors[9] = LOOMORA_ERR_CANCELLED;
+    errors[9] = LOOMORA_ERR_CANCELED;
     errors[10] = LOOMORA_ERR_HAS_DEPENDENTS;
     errors[11] = LOOMORA_ERR_INVALID_ITEM;
     errors[12] = LOOMORA_ERR_TOO_LARGE_FOR_PLATFORM;

@@ -1,6 +1,6 @@
 // SC-008 on a real save (T038): a failure at every write, flush and rename step of
-// loomora_editor_save_path leaves the previous file intact and no temporary file; a cancelled
-// progress callback does the same and returns LOOMORA_ERR_CANCELLED. The failures are injected with
+// loomora_editor_save_path leaves the previous file intact and no temporary file; a canceled
+// progress callback does the same and returns LOOMORA_ERR_CANCELED. The failures are injected with
 // the hooks of format/testing.hpp.
 #include <catch2/catch.hpp>
 
@@ -188,7 +188,7 @@ TEST_CASE("a failed first save leaves no file and no temporary file", "[format][
     loomora_editor_close(e);
 }
 
-TEST_CASE("a cancelled progress callback leaves the previous file intact", "[format][atomic]") {
+TEST_CASE("a canceled progress callback leaves the previous file intact", "[format][atomic]") {
     fstest::ScratchDir dir("atomic-cancel");
     const std::string path = dir.file("project.loomora");
     loomora_editor *e = new_basic();
@@ -198,7 +198,7 @@ TEST_CASE("a cancelled progress callback leaves the previous file intact", "[for
 
     // A small project: the callback is called once, at the end, and still cancels.
     Progress small;
-    CHECK(save(e, path, basic_project::kModifiedAt, cancel_first, &small) == LOOMORA_ERR_CANCELLED);
+    CHECK(save(e, path, basic_project::kModifiedAt, cancel_first, &small) == LOOMORA_ERR_CANCELED);
     CHECK(small.calls == 1);
     CHECK(small.first_total > 0);
     CHECK(small.first_done >= small.first_total);
@@ -208,10 +208,10 @@ TEST_CASE("a cancelled progress callback leaves the previous file intact", "[for
     CHECK(dir.names().size() == 1);
     loomora_editor_close(e);
 
-    // A project over 4 MiB: cancelled before the end of the write.
+    // A project over 4 MiB: canceled before the end of the write.
     loomora_editor *big = new_big();
     Progress mid;
-    CHECK(save(big, path, basic_project::kModifiedAt, cancel_first, &mid) == LOOMORA_ERR_CANCELLED);
+    CHECK(save(big, path, basic_project::kModifiedAt, cancel_first, &mid) == LOOMORA_ERR_CANCELED);
     CHECK(mid.calls == 1);
     CHECK(mid.first_done < mid.first_total);
     CHECK(mid.first_done >= 4u * 1024u * 1024u);
@@ -219,7 +219,7 @@ TEST_CASE("a cancelled progress callback leaves the previous file intact", "[for
     CHECK(now == previous);
     CHECK(dir.names().size() == 1);
 
-    // Not cancelled: called more than once, and the save goes through.
+    // Not canceled: called more than once, and the save goes through.
     Progress all;
     CHECK(save(big, path, basic_project::kModifiedAt, count_only, &all) == 0);
     CHECK(all.calls >= 2);

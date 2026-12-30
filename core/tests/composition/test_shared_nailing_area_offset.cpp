@@ -18,7 +18,7 @@ namespace model = loomora::format::model;
 
 namespace {
 
-// The support of the tests: a 200 mm square centred on the origin, its edges at +-100 mm,
+// The support of the tests: a 200 mm square centered on the origin, its edges at +-100 mm,
 // counter-clockwise.
 std::vector<model::Point> square_support() {
     std::vector<model::Point> outline;
@@ -29,7 +29,7 @@ std::vector<model::Point> square_support() {
     return outline;
 }
 
-// The nailing area of the tests: four nails stored relative to the centre of the support, one on
+// The nailing area of the tests: four nails stored relative to the center of the support, one on
 // each edge, in the order of their ids (1 at (100, 0) mm, 2 at (0, 100) mm, 3 at (-100, 0) mm, 4 at
 // (0, -100) mm). Diameter 1.2 mm.
 model::NailTable nailing_area_nails() {

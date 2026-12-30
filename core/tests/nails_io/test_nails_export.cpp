@@ -252,7 +252,7 @@ TEST_CASE("nails_io.export_gcode_feed_rate", "[nails_io]") {
     const Sent sent = portable_sample();
     const Written w = write_nails(LOOMORA_NAILS_EXPORT_GCODE, sent, 1200.5);
     REQUIRE(w.rc > 0);
-    // One line per nail, each a G1 move at the caller's feed (millimetres per minute); the id is the comment.
+    // One line per nail, each a G1 move at the caller's feed (millimeters per minute); the id is the comment.
     CHECK(count_of(w.text, "\n") == sent.nails.size());
     CHECK(w.text.compare(w.text.size() - 1, 1, "\n") == 0);
     const std::vector<std::string> lines = lines_of(w.text);

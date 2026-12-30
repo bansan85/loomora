@@ -6,7 +6,7 @@
 //
 // The geometry is fixed: two nails of radius 100 um at (250, 500) and (750, 500), string diameter 100 um, pixels of
 // 100 um with pixel (0, 0) at the origin, so that the external tangent of two clockwise rotations runs along the row
-// of pixel centres y = 650 um. Only pixel (4, 6), centre (450, 650) um, is masked, and no other tangent covers it, so
+// of pixel centers y = 650 um. Only pixel (4, 6), center (450, 650) um, is masked, and no other tangent covers it, so
 // the first line of every test is the segment over that pixel.
 #include <catch2/catch.hpp>
 
@@ -34,7 +34,7 @@ lp::Point point(std::int64_t x, std::int64_t y) {
 
 lp::NailGeometry nail(std::int64_t x, std::int64_t y, std::int64_t radius) {
     lp::NailGeometry n = lp::NailGeometry();
-    n.centre = point(x, y);
+    n.center = point(x, y);
     n.radius = radius;
     return n;
 }
@@ -323,7 +323,7 @@ TEST_CASE("greedy spools: interleaved gives a tie of gains to the earlier spool"
 }
 
 TEST_CASE("greedy spools: interleaved takes the spool of larger gain at the next line", "[path][greedy][spools]") {
-    // Pixels (4, 5) and (4, 4), centres (450, 550) and (450, 450) um, with 3 and 1 layers. The first line of spool 0
+    // Pixels (4, 5) and (4, 4), centers (450, 550) and (450, 450) um, with 3 and 1 layers. The first line of spool 0
     // is the internal tangent from nail 0 (340, 620) to nail 1 (660, 380), which covers only (4, 5) and arrives
     // counter-clockwise. At line 2, spool 1 (unused, clockwise at nail 1) reaches (4, 5), now at 2 layers, by the same
     // tangent reversed. Spool 0 (counter-clockwise at nail 1) reaches only (4, 4), at 1 layer. A pixel of r layers adds

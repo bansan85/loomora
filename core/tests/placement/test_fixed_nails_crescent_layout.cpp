@@ -1,8 +1,8 @@
 // Fixed nails of a circle on a crescent support (spec 014): the nailing area of a fixed nail set is
 // its shape, placed at the offset of the set on the support. A 70 mm circle at the offset (-55, 0)
 // of the default 200 mm crescent moon: the outline placement puts every nail on that circle and
-// inside the support. The nails are stored relative to the centre of the layout, so the circle is
-// centred on the origin of the nail frame and the support is shifted by minus the offset. The set
+// inside the support. The nails are stored relative to the center of the layout, so the circle is
+// centered on the origin of the nail frame and the support is shifted by minus the offset. The set
 // is not stored yet (layout 0), so the run takes its offset from the parameters. Through
 // loomora_placement_run and the public C API only. Tagged [placement][nailing-area][layout].
 #include <catch2/catch.hpp>
@@ -36,7 +36,7 @@ struct Pt {
     double y;
 };
 
-// The outline of the shape of `params` (loomora_shape_resolve, y up, centred on the bounding box).
+// The outline of the shape of `params` (loomora_shape_resolve, y up, centered on the bounding box).
 std::vector<Pt> outline_of(const std::string &params) {
     size_t count = 0;
     REQUIRE(loomora_shape_resolve(params.c_str(), NULL, 0, &count) == LOOMORA_ERR_CAPACITY);

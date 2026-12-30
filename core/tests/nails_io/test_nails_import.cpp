@@ -112,7 +112,7 @@ std::string fixture(const char *name) {
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-// A 300 x 200 mm rectangle frame centred on the origin.
+// A 300 x 200 mm rectangle frame centered on the origin.
 const char *const kFrame =
     "{\"id\":1,\"name\":\"R\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":300,\"height_mm\":200},"
     "\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\",\"polyline\":"

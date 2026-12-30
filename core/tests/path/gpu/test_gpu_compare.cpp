@@ -90,12 +90,12 @@ std::vector<path::Point> polygon_of(const Value &list) {
     return out;
 }
 
-// The target pattern. Colours: 0 inside, 1 outside (disc), 2 first, 3 second (bars).
+// The target pattern. Colors: 0 inside, 1 outside (disc), 2 first, 3 second (bars).
 struct Pattern {
     std::string kind;
     std::int64_t cx, cy, r, block;
     bool axis_x;
-    std::int64_t colour[4][3];
+    std::int64_t color[4][3];
 };
 
 Pattern pattern_of(const Fields &f) {
@@ -116,12 +116,12 @@ Pattern pattern_of(const Fields &f) {
         if (!f.has(names[k]))
             continue;
         for (std::size_t c = 0; c < 3; ++c)
-            p.colour[k][c] = whole(num(at(f.get(names[k]), c)));
+            p.color[k][c] = whole(num(at(f.get(names[k]), c)));
     }
     return p;
 }
 
-// Luma of an RGB colour (the grayscale weights of the image operations, canvas.cpp luma_of).
+// Luma of an RGB color (the grayscale weights of the image operations, canvas.cpp luma_of).
 std::int64_t luma_rgb(const std::int64_t *c) {
     return (2126 * c[0] + 7152 * c[1] + 722 * c[2] + 5000) / 10000;
 }
@@ -129,17 +129,17 @@ std::int64_t luma_rgb(const std::int64_t *c) {
 // Luma of the raster pixel (x, y), row 0 at the top, of a raster of w by h pixels.
 std::int64_t raster_luma(const Pattern &p, std::int64_t x, std::int64_t y, std::int64_t w,
                          std::int64_t h) {
-    std::int64_t grey[3] = {0, 0, 0};
-    const std::int64_t *c = p.colour[1];
+    std::int64_t gray[3] = {0, 0, 0};
+    const std::int64_t *c = p.color[1];
     if (p.kind == "disc") {
         const std::int64_t dx = 2 * x + 1 - 2 * p.cx, dy = 2 * y + 1 - 2 * p.cy;
         if (dx * dx + dy * dy <= 4 * p.r * p.r)
-            c = p.colour[0];
+            c = p.color[0];
     } else if (p.kind == "ramp") {
-        grey[0] = grey[1] = grey[2] = p.axis_x ? x * 255 / (w - 1) : y * 255 / (h - 1);
-        c = grey;
+        gray[0] = gray[1] = gray[2] = p.axis_x ? x * 255 / (w - 1) : y * 255 / (h - 1);
+        c = gray;
     } else {
-        c = (x / p.block + y / p.block) % 2 == 0 ? p.colour[2] : p.colour[3];
+        c = (x / p.block + y / p.block) % 2 == 0 ? p.color[2] : p.color[3];
     }
     return luma_rgb(c);
 }
@@ -383,7 +383,7 @@ double ms_between(Clock::time_point from, Clock::time_point to) {
 
 // Summary of a finished run: the stop is the value the run returned, the time is measured by the
 // caller.
-Run summarise(const path::LineSearch &search, path::StopReason stop, double ms) {
+Run summarize(const path::LineSearch &search, path::StopReason stop, double ms) {
     Run run;
     run.summary.lines = search.lines();
     run.summary.stop = stop;
@@ -399,7 +399,7 @@ Run run_cpu(const Project &p) {
     path::GreedySearch search(p.input);
     const Clock::time_point from = Clock::now();
     const path::StopReason stop = search.run(p.max_lines, nullptr, nullptr);
-    return summarise(search, stop, ms_between(from, Clock::now()));
+    return summarize(search, stop, ms_between(from, Clock::now()));
 }
 
 // The GPU engine on WARP to the line limit of the project. Throws gpu::GpuError when the device or
@@ -408,7 +408,7 @@ Run run_gpu(const Project &p, gpu::GpuRuntime &runtime) {
     gpu::GpuSearch search(p.input, gpu::AdapterKind::kSoftware, runtime);
     const Clock::time_point from = Clock::now();
     const path::StopReason stop = search.run(p.max_lines, nullptr, nullptr);
-    return summarise(search, stop, ms_between(from, Clock::now()));
+    return summarize(search, stop, ms_between(from, Clock::now()));
 }
 
 // The first problem of a GPU result, or an empty text when the result is valid (SC-002, FR-015):

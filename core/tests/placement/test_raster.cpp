@@ -1,6 +1,6 @@
 // Luminance raster of the placement (spec 005, T016; research R3): the working grid of at most 1024 by
 // 1024 cells made by box filter, the use of a raster that is small enough as given, the mapping of a
-// cell to its centre in the frame bounding box (top row at +height/2), the validity of a raster, and the
+// cell to its center in the frame bounding box (top row at +height/2), the validity of a raster, and the
 // darkness at its two exact ends. Only the integer and mapping rules are checked here.
 #include <catch2/catch.hpp>
 
@@ -13,7 +13,7 @@
 
 using loomora::placement::Point;
 using loomora::placement::Raster;
-using loomora::placement::cell_centre;
+using loomora::placement::cell_center;
 using loomora::placement::darkness;
 using loomora::placement::is_valid_raster;
 using loomora::placement::working_grid;
@@ -128,28 +128,28 @@ TEST_CASE("a partial last row and column meet in the corner cell", "[placement][
     REQUIRE(grid.luma[static_cast<std::size_t>(511) * 513 + 512] == 0);
 }
 
-TEST_CASE("a pixel maps to the centre of its cell, the top row at +height/2",
+TEST_CASE("a pixel maps to the center of its cell, the top row at +height/2",
           "[placement][raster]") {
     // 4 by 2 cells over a 40 mm by 20 mm frame box: each cell is 10 mm wide and 10 mm high. The
     // values are exact in binary, so the comparisons are exact.
-    const Point top_left = cell_centre(0, 0, 4, 2, 40.0, 20.0);
+    const Point top_left = cell_center(0, 0, 4, 2, 40.0, 20.0);
     REQUIRE(top_left.x == -15.0);
     REQUIRE(top_left.y == 5.0);
 
-    const Point top_right = cell_centre(3, 0, 4, 2, 40.0, 20.0);
+    const Point top_right = cell_center(3, 0, 4, 2, 40.0, 20.0);
     REQUIRE(top_right.x == 15.0);
     REQUIRE(top_right.y == 5.0);
 
-    const Point bottom_left = cell_centre(0, 1, 4, 2, 40.0, 20.0);
+    const Point bottom_left = cell_center(0, 1, 4, 2, 40.0, 20.0);
     REQUIRE(bottom_left.x == -15.0);
     REQUIRE(bottom_left.y == -5.0);
 
-    const Point bottom_right = cell_centre(3, 1, 4, 2, 40.0, 20.0);
+    const Point bottom_right = cell_center(3, 1, 4, 2, 40.0, 20.0);
     REQUIRE(bottom_right.x == 15.0);
     REQUIRE(bottom_right.y == -5.0);
 
-    // One cell covering the whole box is centred on the origin.
-    const Point only = cell_centre(0, 0, 1, 1, 40.0, 20.0);
+    // One cell covering the whole box is centered on the origin.
+    const Point only = cell_center(0, 0, 1, 1, 40.0, 20.0);
     REQUIRE(only.x == 0.0);
     REQUIRE(only.y == 0.0);
 }

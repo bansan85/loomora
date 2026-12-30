@@ -1,6 +1,6 @@
 // Thumbnail of a vector run (spec 011, UI scenario compute-path-vector, step 19). Written test
 // first, against the public C API. The project is the one of that scenario: a 100 mm frame, a black
-// centred square of 50 mm, a contour layout (nails on the outline of the square, no motif) with a
+// centered square of 50 mm, a contour layout (nails on the outline of the square, no motif) with a
 // minimum distance of 2 mm and a nail diameter of 2 mm, one spool of 0.2 mm. The hatching run (45
 // degrees, 5 mm) adds nails to such a layout, and its steps name them by index. The run is driven
 // to its end, then loomora_path_job_thumbnail_png, loomora_path_job_canvas_png and
@@ -38,7 +38,7 @@ const char *const kHatching = "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}";
 
 std::string u_text(std::uint64_t v) { return fx::uint_text(static_cast<unsigned long>(v)); }
 
-// The image: 1 px per mm, row 0 at the top, black inside the centred square and white outside.
+// The image: 1 px per mm, row 0 at the top, black inside the centered square and white outside.
 Bytes image_rgba() {
     Bytes rgba(static_cast<std::size_t>(kSidePx) * kSidePx * 4);
     for (std::uint32_t y = 0; y < kSidePx; ++y) {

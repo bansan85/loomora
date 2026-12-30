@@ -592,7 +592,7 @@ TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
 }
 
 // The nail template (spec 013) of a nailing area outline with 500 nails on a circle of 200 mm: half
-// of them labelled, and the nailing area name on the sheets. The same PDF checker passes on its
+// of them labeled, and the nailing area name on the sheets. The same PDF checker passes on its
 // four sheets (402 mm outline, A4, 5 mm overlap).
 TEST_CASE("exports.nail_template_passes_pdf_check", "[exports]") {
     std::vector<loomora_nail> nails(500);
@@ -666,7 +666,7 @@ TEST_CASE("exports.nail_template_numbers_match_csv_labels", "[exports]") {
     const std::vector<std::string> pages = nail_plan_read::sheets(as_text(pdf));
     REQUIRE(pages.size() == 4); // two columns, then two rows, in the order of the writer
 
-    // The numbers of each sheet: the texts of 6 pt, in millimetres.
+    // The numbers of each sheet: the texts of 6 pt, in millimeters.
     const double mm_per_pt = 25.4 / 72.0;
     std::vector<std::vector<nail_plan_read::Text> > numbers(pages.size());
     for (size_t k = 0; k < pages.size(); ++k) {
@@ -684,7 +684,7 @@ TEST_CASE("exports.nail_template_numbers_match_csv_labels", "[exports]") {
         REQUIRE(row->second == label_text[i]); // the CSV label is the stored label (empty when there is none)
         const std::string want = label_text[i].empty() ? std::to_string(nails[i].id) : label_text[i];
         for (size_t k = 0; k < pages.size(); ++k) {
-            // The centre of the nail on sheet k, in millimetres of the sheet. A nail within 0.5 mm of the window edge
+            // The center of the nail on sheet k, in millimeters of the sheet. A nail within 0.5 mm of the window edge
             // is left out, as the sheet may clip it.
             const double column = static_cast<double>(k % 2);
             const double rows = static_cast<double>(k / 2);
@@ -697,7 +697,7 @@ TEST_CASE("exports.nail_template_numbers_match_csv_labels", "[exports]") {
             for (size_t t = 0; t < numbers[k].size(); ++t) {
                 const double text_x = numbers[k][t].x * mm_per_pt;
                 const double text_y = numbers[k][t].y * mm_per_pt;
-                // The number starts 0.5 mm right of the circle (radius 1 mm) and is centred on it vertically.
+                // The number starts 0.5 mm right of the circle (radius 1 mm) and is centered on it vertically.
                 if (std::fabs(text_x - (x + 1.5)) < 0.05 && std::fabs(text_y - y) < 1.5) {
                     REQUIRE(numbers[k][t].text == want);
                     printed = true;

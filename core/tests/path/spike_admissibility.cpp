@@ -4,7 +4,7 @@
 //   nails     number of nails, evenly spaced on a circle of radius 240 mm
 //   budget_s  optional: stop the build after this many seconds of build time (0 or absent: full build)
 //
-// Layout (all lengths in millimetres, converted to micrometres): outline a 360-gon of radius 500 mm, two rectangular
+// Layout (all lengths in millimeters, converted to micrometers): outline a 360-gon of radius 500 mm, two rectangular
 // exclusions inside the nail circle, nails of radius 1 mm, string diameter 0.2 mm, minimum step 2 mm (the layout's
 // minimum distance is not given by the requirements, so 2 mm is a value of this spike only).
 //
@@ -77,8 +77,8 @@ AdmissibilityInput build_input(std::size_t nails) {
     for (std::size_t k = 0; k < nails; ++k) {
         const double a = 2.0 * kPi * static_cast<double>(k) / static_cast<double>(nails);
         NailGeometry n = NailGeometry();
-        n.centre = um(240.0 * std::cos(a), 240.0 * std::sin(a));
-        n.radius = 1000;  // 1 mm, in micrometres
+        n.center = um(240.0 * std::cos(a), 240.0 * std::sin(a));
+        n.radius = 1000;  // 1 mm, in micrometers
         in.nails.push_back(n);
     }
     in.string_diameter = 200;  // 0.2 mm

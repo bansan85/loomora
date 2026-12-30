@@ -821,7 +821,7 @@ static const Image kImages[] = {
      "000000ff242424ff484848ff6c6c6cff909090ffb4b4b4ffd8d8d8fffcfcfcff000000ff242424ff484848ff6c6c6cff"
      "909090ffb4b4b4ffd8d8d8fffcfcfcff"
     },
-    {"detect colour ramp", 8, 8,
+    {"detect color ramp", 8, 8,
      "000080ff240080ff480080ff6c0080ff900080ffb40080ffd80080fffc0080ff002480ff242480ff482480ff6c2480ff"
      "902480ffb42480ffd82480fffc2480ff004880ff244880ff484880ff6c4880ff904880ffb44880ffd84880fffc4880ff"
      "006c80ff246c80ff486c80ff6c6c80ff906c80ffb46c80ffd86c80fffc6c80ff009080ff249080ff489080ff6c9080ff"
@@ -901,7 +901,7 @@ static const Image kImages[] = {
      "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
      "ffffffffffffffffffffffffffffffff"
     },
-    {"detect nine grey levels", 9, 8,
+    {"detect nine gray levels", 9, 8,
      "000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff"
      "5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bff"
      "bababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff"
@@ -909,7 +909,7 @@ static const Image kImages[] = {
      "5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bff"
      "bababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff"
     },
-    {"detect 95 of 100 in eight colours", 10, 10,
+    {"detect 95 of 100 in eight colors", 10, 10,
      "010101ff020202ff030303ff040404ff050505ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff"
      "000000ff000000ff000000ff000000ff000000ff202020ff202020ff202020ff202020ff202020ff202020ff202020ff"
      "202020ff202020ff202020ff202020ff202020ff404040ff404040ff404040ff404040ff404040ff404040ff404040ff"
@@ -920,7 +920,7 @@ static const Image kImages[] = {
      "c0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
      "e0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
     },
-    {"detect 94 of 100 in eight colours", 10, 10,
+    {"detect 94 of 100 in eight colors", 10, 10,
      "010101ff020202ff030303ff040404ff050505ff060606ff000000ff000000ff000000ff000000ff000000ff000000ff"
      "000000ff000000ff000000ff000000ff000000ff000000ff202020ff202020ff202020ff202020ff202020ff202020ff"
      "202020ff202020ff202020ff202020ff202020ff202020ff404040ff404040ff404040ff404040ff404040ff404040ff"
@@ -989,7 +989,7 @@ static const ThumbnailCase kThumbnailCases[] = {
 static const DetectCase kDetectCases[] = {
     {"checker", "detect checker", 1, 1},
     {"gray ramp", "detect gray ramp", 1, 1},
-    {"colour ramp", "detect colour ramp", 2, 2},
+    {"color ramp", "detect color ramp", 2, 2},
     {"disc on transparent", "detect disc on transparent", 1, 1},
     {"one red pixel", "detect one red pixel", 1, 1},
     {"eight red pixels", "detect eight red pixels", 1, 2},
@@ -999,9 +999,9 @@ static const DetectCase kDetectCases[] = {
     {"60 flat of 64", "detect 60 flat of 64", 1, 1},
     {"anthracite block on white", "detect anthracite block on white", 1, 1},
     {"red block on white", "detect red block on white", 1, 2},
-    {"nine grey levels", "detect nine grey levels", 2, 1},
-    {"95 of 100 in eight colours", "detect 95 of 100 in eight colours", 1, 1},
-    {"94 of 100 in eight colours", "detect 94 of 100 in eight colours", 2, 1},
+    {"nine gray levels", "detect nine gray levels", 2, 1},
+    {"95 of 100 in eight colors", "detect 95 of 100 in eight colors", 1, 1},
+    {"94 of 100 in eight colors", "detect 94 of 100 in eight colors", 2, 1},
 };
 
 } // namespace image_vectors

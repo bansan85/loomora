@@ -1,7 +1,7 @@
 // The method member of a layout entry of compute.json (spec 011, data-model.md, nailing area
 // table): an optional string, "delaunay" or "grid", absent meaning grid. It gives the placement of
 // the interior of the nailing area, apart from the outline member. Tested through the public C API
-// only: loomora_jobs_validate gives the normalised text, and a save with a reopen keeps the member.
+// only: loomora_jobs_validate gives the normalized text, and a save with a reopen keeps the member.
 // The expectations are literals written here.
 #include <catch2/catch.hpp>
 
@@ -42,11 +42,11 @@ struct Project {
 // The required members of a layout entry.
 const char kLayout[] = "\"min_distance_mm\":2,\"nail_diameter_mm\":2";
 
-// What loomora_jobs_validate gave back: the status (the length of the normalised text, or a
-// negative code), the normalised text, and the member path of each error of the report.
+// What loomora_jobs_validate gave back: the status (the length of the normalized text, or a
+// negative code), the normalized text, and the member path of each error of the report.
 struct Validation {
     int64_t status;
-    std::string normalised;
+    std::string normalized;
     std::vector<std::string> error_paths;
 };
 
@@ -74,7 +74,7 @@ Validation validate(const Project &p, const std::string &text) {
         std::string out(static_cast<std::size_t>(v.status), '\0');
         REQUIRE(loomora_jobs_validate(text.c_str(), p.e, reinterpret_cast<std::uint8_t *>(&out[0]),
                                       out.size(), nullptr) == v.status);
-        v.normalised = out;
+        v.normalized = out;
     }
     REQUIRE(report != nullptr);
     const int64_t count = loomora_report_count(report);
@@ -149,18 +149,18 @@ TEST_CASE("layout method: delaunay and grid are kept by validate", "[jobs][layou
         validate(p, p.compute(std::string("{") + kLayout + ",\"method\":\"delaunay\"}"));
     REQUIRE(delaunay.status >= 0);
     CHECK(delaunay.error_paths.empty());
-    const rapidjson::Document d_delaunay = parse(delaunay.normalised);
+    const rapidjson::Document d_delaunay = parse(delaunay.normalized);
     const rapidjson::Value &entry_delaunay = entry_of(d_delaunay, p.layout);
     REQUIRE(entry_delaunay.HasMember("method"));
     CHECK(std::string(entry_delaunay["method"].GetString()) == "delaunay");
-    // The normalised text validates to itself.
-    CHECK(validate(p, delaunay.normalised).normalised == delaunay.normalised);
+    // The normalized text validates to itself.
+    CHECK(validate(p, delaunay.normalized).normalized == delaunay.normalized);
 
     const Validation grid =
         validate(p, p.compute(std::string("{") + kLayout + ",\"method\":\"grid\"}"));
     REQUIRE(grid.status >= 0);
     CHECK(grid.error_paths.empty());
-    const rapidjson::Document d_grid = parse(grid.normalised);
+    const rapidjson::Document d_grid = parse(grid.normalized);
     const rapidjson::Value &entry_grid = entry_of(d_grid, p.layout);
     REQUIRE(entry_grid.HasMember("method"));
     CHECK(std::string(entry_grid["method"].GetString()) == "grid");
@@ -170,7 +170,7 @@ TEST_CASE("layout method: absent adds no member", "[jobs][layout]") {
     Project p;
     const Validation v = validate(p, p.compute(std::string("{") + kLayout + "}"));
     REQUIRE(v.status >= 0);
-    const rapidjson::Document d = parse(v.normalised);
+    const rapidjson::Document d = parse(v.normalized);
     CHECK_FALSE(entry_of(d, p.layout).HasMember("method"));
 }
 
@@ -213,10 +213,10 @@ TEST_CASE("layout method: delaunay and grid survive a save and a reopen", "[jobs
             p, p.compute(std::string("{") + kLayout + ",\"method\":\"" + values[i] + "\"}"));
         REQUIRE(v.status >= 0);
         REQUIRE(loomora_editor_set_compute(
-                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalised.data()),
-                    v.normalised.size()) == 0);
+                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalized.data()),
+                    v.normalized.size()) == 0);
         const Bytes stored = read_compute(save_bytes(p.e));
         const std::string text(stored.begin(), stored.end());
-        CHECK(text == v.normalised);
+        CHECK(text == v.normalized);
     }
 }

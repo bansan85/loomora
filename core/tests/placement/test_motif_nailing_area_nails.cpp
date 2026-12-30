@@ -54,7 +54,7 @@ std::string text_of(const rapidjson::Value &doc, const char *member) {
     return std::string(doc[member].GetString(), doc[member].GetStringLength());
 }
 
-// Runs the request on the sliver: 2 mm wide, 20 mm tall, centred on the origin, in a 100 mm frame. Fails the test
+// Runs the request on the sliver: 2 mm wide, 20 mm tall, centered on the origin, in a 100 mm frame. Fails the test
 // when the run itself fails, because a refused motif is an answer and not an error.
 void run_sliver(const std::string &params, Answer &answer) {
     Editor editor;

@@ -33,7 +33,7 @@ using loomora::path::widened_tangent;
 
 const std::uint32_t kSeed = 20261125u;
 const double kMarginUm = 1.0;    // research D6: safety margin of every predicate
-const double kRoundingUm = 1.0;  // tolerance on the whole-micrometre vertices of the offset
+const double kRoundingUm = 1.0;  // tolerance on the whole-micrometer vertices of the offset
 
 // ---- random numbers: the mt19937 output is fixed by the standard, the distributions are not ----
 
@@ -103,7 +103,7 @@ struct Tangent {
     V2 reach;
 };
 
-// Common tangent lines are parametrised by a unit normal n with n . c1 - c = s1 r1 and n . c2 - c = s2 r2, where
+// Common tangent lines are parametrized by a unit normal n with n . c1 - c = s1 r1 and n . c2 - c = s2 r2, where
 // s1, s2 are +1 or -1 (the side of each circle). With the travel direction u = (reach - leave) / |reach - leave|,
 // circle 1 lies on the right of u when s1 * sign(cross(u, n)) is negative, and likewise for circle 2.
 bool find_tangent(V2 c1, double r1, Rotation w1, V2 c2, double r2, Rotation w2, Tangent &out) {
@@ -244,8 +244,8 @@ bool reference_admissible(const AdmissibilityInput &in, std::size_t i, Rotation 
     const NailGeometry &a = in.nails[i];
     const NailGeometry &b = in.nails[j];
     const double e = static_cast<double>(in.string_diameter);
-    const V2 ca = to_v2(a.centre);
-    const V2 cb = to_v2(b.centre);
+    const V2 ca = to_v2(a.center);
+    const V2 cb = to_v2(b.center);
     if (norm(cb - ca) < static_cast<double>(in.min_step)) return false;
     Tangent t;
     if (!find_tangent(ca, static_cast<double>(a.radius) + e / 2.0, ri, cb, static_cast<double>(b.radius) + e / 2.0,
@@ -256,7 +256,7 @@ bool reference_admissible(const AdmissibilityInput &in, std::size_t i, Rotation 
         if (k == i || k == j) continue;
         const NailGeometry &c = in.nails[k];
         const double limit = static_cast<double>(c.radius) + e / 2.0 + kMarginUm;
-        if (distance_to_segment(to_v2(c.centre), t.leave, t.reach) < limit) return false;
+        if (distance_to_segment(to_v2(c.center), t.leave, t.reach) < limit) return false;
     }
     return true;
 }
@@ -272,7 +272,7 @@ std::vector<Point> rectangle(std::int64_t x0, std::int64_t y0, std::int64_t x1, 
     return r;
 }
 
-// A convex octagon with whole-micrometre vertices.
+// A convex octagon with whole-micrometer vertices.
 std::vector<Point> octagon(std::int64_t w, std::int64_t h) {
     const std::int64_t x1 = w / 3;
     const std::int64_t x2 = 2 * w / 3;
@@ -292,22 +292,22 @@ std::vector<Point> octagon(std::int64_t w, std::int64_t h) {
 
 NailGeometry nail(std::int64_t x, std::int64_t y, std::int64_t radius) {
     NailGeometry n = NailGeometry();
-    n.centre = point(x, y);
+    n.center = point(x, y);
     n.radius = radius;
     return n;
 }
 
 bool too_close(const std::vector<NailGeometry> &nails, const NailGeometry &candidate) {
     for (std::size_t k = 0; k < nails.size(); ++k) {
-        const std::int64_t dx = nails[k].centre.x - candidate.centre.x;
-        const std::int64_t dy = nails[k].centre.y - candidate.centre.y;
+        const std::int64_t dx = nails[k].center.x - candidate.center.x;
+        const std::int64_t dy = nails[k].center.y - candidate.center.y;
         if (dx * dx + dy * dy < 500 * 500) return true;
     }
     return false;
 }
 
 // A random small layout: a rectangle or an octagon, up to two rectangular exclusions, three to seven nails with
-// centres at least 500 um apart, string diameter and minimum step. All lengths in micrometres.
+// centers at least 500 um apart, string diameter and minimum step. All lengths in micrometers.
 AdmissibilityInput random_layout(std::mt19937 &rng) {
     AdmissibilityInput in;
     const std::int64_t w = draw(rng, 24000, 40000);
@@ -490,7 +490,7 @@ TEST_CASE("admissibility: the widened tangent is the Clipper2 offset by e/2 + 1 
         }
 
         // Sample points around the band, in its own coordinates. Points within 2 um of the boundary are skipped
-        // (the offset is rounded to whole micrometres).
+        // (the offset is rounded to whole micrometers).
         for (int s = 0; s < 300; ++s) {
             const double along = -5.0 + (band.length + 10.0) * unit(rng);
             const double across = -(w + 5.0) + (2.0 * w + 10.0) * unit(rng);
@@ -594,7 +594,7 @@ TEST_CASE("admissibility: an exclusion crossed by the widened tangent blocks it"
 }
 
 TEST_CASE("admissibility: a segment shorter than the minimum step is refused", "[path][admissibility]") {
-    // Centres 1500 um apart with a minimum step of 2000 um: refused in both directions, whatever the windings.
+    // Centers 1500 um apart with a minimum step of 2000 um: refused in both directions, whatever the windings.
     const AdmissibilityInput short_pair = pair_layout(1500, 2000, 400);
     AdmissibilityTable table(short_pair);
     build_all(table, 16);
@@ -608,8 +608,8 @@ TEST_CASE("admissibility: a segment shorter than the minimum step is refused", "
     REQUIRE(exact.admissible(0, kCounterClockwise, 1, kCounterClockwise));
 }
 
-TEST_CASE("admissibility: no internal tangent when the centres are too close", "[path][admissibility]") {
-    // Radius 1000 um and e = 400 um: the effective radii are 1200 um, so an internal tangent needs a centre
+TEST_CASE("admissibility: no internal tangent when the centers are too close", "[path][admissibility]") {
+    // Radius 1000 um and e = 400 um: the effective radii are 1200 um, so an internal tangent needs a center
     // distance above 2400 um.
     const AdmissibilityInput crowded = pair_layout(2000, 1000, 400);
     AdmissibilityTable tight(crowded);

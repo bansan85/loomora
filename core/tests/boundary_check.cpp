@@ -76,7 +76,7 @@ long call_greet() {
 }
 
 long call_greet_long() {
-    // Long enough to defeat the small-string optimisation of any standard library.
+    // Long enough to defeat the small-string optimization of any standard library.
     static const char text[] = "0123456789012345678901234567890123456789";
     unsigned char out[128];
     return loomora_greet(text, sizeof text - 1, out, sizeof out);

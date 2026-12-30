@@ -117,18 +117,18 @@ std::vector<nail_plan_read::Text> numbers_of_page(const std::string &content) {
     return numbers;
 }
 
-// The centres of the crosses of a page, in millimetres: a horizontal stroke then a vertical one through one centre.
-std::vector<std::pair<double, double> > cross_centres_mm(const std::string &content) {
+// The centers of the crosses of a page, in millimeters: a horizontal stroke then a vertical one through one center.
+std::vector<std::pair<double, double> > cross_centers_mm(const std::string &content) {
     const double mm = 25.4 / 72.0;
-    std::vector<std::pair<double, double> > centres;
+    std::vector<std::pair<double, double> > centers;
     const std::vector<nail_plan_read::Path> paths = nail_plan_read::paths(nail_plan_read::operators(content));
     for (size_t i = 0; i < paths.size(); ++i) {
         const nail_plan_read::Path &p = paths[i];
         if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
             continue;
-        centres.push_back(std::make_pair(p.points[2].x * mm, p.points[0].y * mm));
+        centers.push_back(std::make_pair(p.points[2].x * mm, p.points[0].y * mm));
     }
-    return centres;
+    return centers;
 }
 
 // The eight numbers of a registration mark, in order: its two arms, "x y m x y l x y m x y l S". The operators
@@ -153,7 +153,7 @@ std::vector<double> numbers_of_mark(const char *line) {
 // printable area, `margin_mm` from the page edges. A mark is two arms of 3 mm, the horizontal one then the vertical
 // one, each from its corner into the printable area, so every point lies on the page.
 void check_marks(const std::string &pdf, double margin_mm) {
-    const double mm = 72.0 / 25.4; // points per millimetre
+    const double mm = 72.0 / 25.4; // points per millimeter
     const double width = 210.0 * mm;
     const double height = 297.0 * mm;
     const double margin = margin_mm * mm;
@@ -333,7 +333,7 @@ TEST_CASE("exports.pdf_page_count_300x200_a4_overlap_10", "[exports]") {
     REQUIRE(count_of(pdf, "/Type /Page /") == 2);
     REQUIRE(count_of(pdf, "/Type /Pages /") == 1);
     REQUIRE(pdf.find("/Count 2 >>") != std::string::npos);
-    // 595.276 x 841.89 points: 210 x 297 mm at 72 / 25.4 points per millimetre.
+    // 595.276 x 841.89 points: 210 x 297 mm at 72 / 25.4 points per millimeter.
     REQUIRE(pdf.find("/MediaBox [0 0 595.276 841.89]") != std::string::npos);
 }
 
@@ -357,12 +357,12 @@ TEST_CASE("exports.pdf_cancel_by_sink_and_by_progress", "[exports]") {
     Collected sink_refused;
     sink_refused.refuse_sink = true;
     REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, collect_sink, &sink_refused, nullptr) ==
-            LOOMORA_ERR_CANCELLED);
+            LOOMORA_ERR_CANCELED);
 
     Collected progress_refused;
     progress_refused.refuse_progress = true;
     REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, collect_sink, &progress_refused, collect_progress) ==
-            LOOMORA_ERR_CANCELLED);
+            LOOMORA_ERR_CANCELED);
     REQUIRE(progress_refused.progress_done == std::vector<uint64_t>{1});
 }
 
@@ -496,10 +496,10 @@ TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
 
 namespace {
 
-// True when one of the centres lies within 0.01 mm of (x, y).
-bool has_centre(const std::vector<std::pair<double, double> > &centres, double x, double y) {
-    for (size_t i = 0; i < centres.size(); ++i)
-        if (std::fabs(centres[i].first - x) < 0.01 && std::fabs(centres[i].second - y) < 0.01)
+// True when one of the centers lies within 0.01 mm of (x, y).
+bool has_center(const std::vector<std::pair<double, double> > &centers, double x, double y) {
+    for (size_t i = 0; i < centers.size(); ++i)
+        if (std::fabs(centers[i].first - x) < 0.01 && std::fabs(centers[i].second - y) < 0.01)
             return true;
     return false;
 }
@@ -522,7 +522,7 @@ TEST_CASE("exports.pdf_template_numbers_and_crosshair", "[exports]") {
     std::sort(printed.begin(), printed.end());
     const std::vector<std::string> want = {"0", "1", "2"};
     REQUIRE(printed == want);
-    REQUIRE(has_centre(cross_centres_mm(streams[0]), 55.0, 55.0));
+    REQUIRE(has_center(cross_centers_mm(streams[0]), 55.0, 55.0));
 }
 
 TEST_CASE("exports.pdf_template_crosshair_on_sheets_holding_origin", "[exports]") {
@@ -530,9 +530,9 @@ TEST_CASE("exports.pdf_template_crosshair_on_sheets_holding_origin", "[exports]"
     // the first one. The second one starts 200 mm further on the drawing, so its window does not reach the origin.
     const std::vector<std::string> streams = content_streams(render(kA4, std::vector<loomora_nail>()));
     REQUIRE(streams.size() == 2);
-    REQUIRE(has_centre(cross_centres_mm(streams[0]), 150.0, 100.0));
+    REQUIRE(has_center(cross_centers_mm(streams[0]), 150.0, 100.0));
     // The registration marks sit on the corners of the page (no margin): no other cross lies inside it.
-    const std::vector<std::pair<double, double> > second = cross_centres_mm(streams[1]);
+    const std::vector<std::pair<double, double> > second = cross_centers_mm(streams[1]);
     for (size_t i = 0; i < second.size(); ++i) {
         const bool inside_page = second[i].first > 10.0 && second[i].first < 200.0 && second[i].second > 10.0 &&
                                  second[i].second < 287.0;

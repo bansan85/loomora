@@ -536,7 +536,7 @@ TEST_CASE("the progress callback cancels a write", "[zipw][progress]") {
     CHECK(code_thrown_by([&] {
               w.add_mimetype();
               w.add_deflate("a.bin", &data[0], data.size());
-          }) == LOOMORA_ERR_CANCELLED);
+          }) == LOOMORA_ERR_CANCELED);
 }
 
 TEST_CASE("an archive of many entries written and read back", "[zipw]") {

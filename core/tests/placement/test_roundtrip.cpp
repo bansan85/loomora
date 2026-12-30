@@ -132,7 +132,7 @@ std::string compute_json(uint32_t frame, uint32_t layout, uint32_t new_layout) {
            kSeed + "\"}}";
 }
 
-// loomora_jobs_validate of `text` against `e`: the normalised text, with no error and no warning.
+// loomora_jobs_validate of `text` against `e`: the normalized text, with no error and no warning.
 std::string validated(const loomora_editor *e, const std::string &text) {
     loomora_report *report = NULL;
     const int64_t size = loomora_jobs_validate(text.c_str(), e, NULL, 0, &report);

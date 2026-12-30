@@ -18,7 +18,7 @@ using placement::Point;
 
 namespace {
 
-// A square of side 2h millimetres, centred on the origin, counter-clockwise.
+// A square of side 2h millimeters, centered on the origin, counter-clockwise.
 std::vector<Point> square(double h) {
     std::vector<Point> p;
     p.push_back(Point{-h, -h});
@@ -28,7 +28,7 @@ std::vector<Point> square(double h) {
     return p;
 }
 
-// A 100 mm square support, a 64 by 64 image of one grey level.
+// A 100 mm square support, a 64 by 64 image of one gray level.
 Geometry flat_geometry(std::uint8_t luma) {
     Geometry g = Geometry();
     g.width_mm = 100.0;
@@ -78,7 +78,7 @@ bool min_distance_holds(const std::vector<PlacedNail> &nails, std::int64_t d_um)
 TEST_CASE("the density run places nails inside the support at the minimum distance", "[density-run][placement]") {
     const Geometry g = flat_geometry(128);
     const placement::Result r = placement::place(density_params(), g, NULL, NULL);
-    REQUIRE_FALSE(r.cancelled);
+    REQUIRE_FALSE(r.canceled);
     REQUIRE(r.nails.size() > 150u);
     REQUIRE(min_distance_holds(r.nails, 5000));
     for (std::size_t i = 0; i < r.nails.size(); ++i) {
@@ -158,7 +158,7 @@ TEST_CASE("the interior nails stay out of an exclusion zone", "[density-run][pla
 
 TEST_CASE("at density 100 % the black half gets the nails and the white half none", "[density-run][placement]") {
     // The independent test of SC-006: left half black, right half white (rho 0 there, so no nail is drawn).
-    // A grey light half is checked by the blue noise darkness test at the end of this file.
+    // A gray light half is checked by the blue noise darkness test at the end of this file.
     Geometry g = flat_geometry(0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)
@@ -186,8 +186,8 @@ TEST_CASE("a white image at 100 % gives reason no_detail", "[density-run][placem
     REQUIRE(r.report.reason == placement::kNoDetail);
 }
 
-TEST_CASE("a flat grey image gives reason no_detail, and the nails are placed", "[density-run][placement]") {
-    // Edge case of spec 005 (research R7): a 64 by 64 image of one grey level has no variation, so the reason
+TEST_CASE("a flat gray image gives reason no_detail, and the nails are placed", "[density-run][placement]") {
+    // Edge case of spec 005 (research R7): a 64 by 64 image of one gray level has no variation, so the reason
     // is no_detail; the nails are still placed, spread at the minimum distance.
     Params p = density_params();
     p.density_percent = 100.0;
@@ -289,7 +289,7 @@ TEST_CASE("a cancel of the Voronoi method is seen inside its first Lloyd step",
     p.min_distance_mm = 2.0;
     CancelOnSecond rec = {0, 0};
     const placement::Result r = placement::place(p, flat_geometry(100), cancel_on_second, &rec);
-    REQUIRE(r.cancelled);
+    REQUIRE(r.canceled);
     REQUIRE(r.nails.empty());
     REQUIRE(rec.calls == 2);
     REQUIRE(rec.done_at_second == 0u);
@@ -328,7 +328,7 @@ TEST_CASE("the outer contour of a density run keeps no nail, each lies on the su
     p.count = 60;
     p.min_distance_mm = 4.0;
     const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
-    REQUIRE_FALSE(r.cancelled);
+    REQUIRE_FALSE(r.canceled);
     REQUIRE(r.nails.empty());
     REQUIRE(r.report.reason == placement::kMinDistance);
 }
@@ -365,7 +365,7 @@ TEST_CASE("at density 0 % the Poisson disk nails ignore the image", "[density-ru
 
 TEST_CASE("the Poisson disk nails of a density run cover the four quarters of the frame",
           "[density-run][placement]") {
-    // A flat grey image: the nails spread over the whole support, not over one cluster around their first nail.
+    // A flat gray image: the nails spread over the whole support, not over one cluster around their first nail.
     Params p = density_params();
     p.targets.outer = false;
     p.density_method = placement::kPoissonDiskSampling;

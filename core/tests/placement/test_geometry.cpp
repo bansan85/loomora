@@ -1,5 +1,5 @@
 // Geometry of the placement (spec 005, T012, research R4 and R5): arc length of a closed polyline and of
-// an open one, even-odd point in polygon, and the rounding of a millimetre coordinate to the micrometre,
+// an open one, even-odd point in polygon, and the rounding of a millimeter coordinate to the micrometer,
 // half away from zero.
 #include <catch2/catch.hpp>
 
@@ -22,8 +22,8 @@ TEST_CASE("the outline of the support is clipped to the nailing area of the layo
     loomora::placement::Geometry g;
     g.width_mm = 200.0;
     g.height_mm = 200.0;
-    g.centre_x_mm = 0.0;
-    g.centre_y_mm = 0.0;
+    g.center_x_mm = 0.0;
+    g.center_y_mm = 0.0;
     g.outline = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
     loomora::placement::Params p = loomora::placement::Params();
     p.nailing_area = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
@@ -96,7 +96,7 @@ TEST_CASE("even-odd on a concave L shape: the notch is outside", "[placement][ge
     REQUIRE_FALSE(point_in_polygon(1.0, 3.0, shape));
 }
 
-TEST_CASE("even-odd on a pentagram: the doubly covered centre is outside", "[placement][geometry]") {
+TEST_CASE("even-odd on a pentagram: the doubly covered center is outside", "[placement][geometry]") {
     // Regular pentagon of radius 1 with vertex 0 at the top, visited in the order 0, 2, 4, 1, 3.
     // The tips are covered once, the central pentagon twice: the even-odd rule gives outside
     // there, where a non-zero winding rule would give inside.
@@ -112,14 +112,14 @@ TEST_CASE("even-odd on a pentagram: the doubly covered centre is outside", "[pla
     REQUIRE_FALSE(point_in_polygon(0.3, 0.0, pentagram));
 }
 
-TEST_CASE("rounding to the micrometre, half away from zero", "[placement][geometry]") {
+TEST_CASE("rounding to the micrometer, half away from zero", "[placement][geometry]") {
     REQUIRE(round_to_um(0.0) == 0);
     REQUIRE(round_to_um(0.0004) == 0);  // 0.4 um
     REQUIRE(round_to_um(0.0006) == 1);  // 0.6 um
     REQUIRE(round_to_um(1.0) == 1000);
     REQUIRE(round_to_um(-2.5) == -2500);
 
-    // Exact halves of a micrometre (binary fractions, so the scaled value is exact):
+    // Exact halves of a micrometer (binary fractions, so the scaled value is exact):
     // 62.5 um goes to 63, not to the even 62.
     REQUIRE(round_to_um(0.0625) == 63);
     REQUIRE(round_to_um(0.1875) == 188);
@@ -135,8 +135,8 @@ TEST_CASE("rounding to the micrometre, half away from zero", "[placement][geomet
     REQUIRE(round_to_um(-0.09375) == -94);
 }
 
-TEST_CASE("rounding returns a 64-bit micrometre value", "[placement][geometry]") {
-    // 9,999.999 mm is 9,999,999 um: the frame limit of 10,000 mm, in micrometres.
+TEST_CASE("rounding returns a 64-bit micrometer value", "[placement][geometry]") {
+    // 9,999.999 mm is 9,999,999 um: the frame limit of 10,000 mm, in micrometers.
     const std::int64_t value = round_to_um(9999.999);
     REQUIRE(value == 9999999);
 }

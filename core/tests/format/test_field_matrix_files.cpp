@@ -571,7 +571,7 @@ TEST_CASE("field_matrix.atomic_save", "[field_matrix][files]") {
     }
     {
         unsigned calls = 0;
-        CHECK(save_rc(p.builder.editor(), path, cancel_first, &calls) == LOOMORA_ERR_CANCELLED);
+        CHECK(save_rc(p.builder.editor(), path, cancel_first, &calls) == LOOMORA_ERR_CANCELED);
         CHECK(calls >= 1u);
         intact("cancel", 1);
     }

@@ -23,9 +23,9 @@ namespace {
 namespace gpu = loomora::path::gpu;
 namespace path = loomora::path;
 
-// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails
-// on a ring around the centre of the frame, every pixel masked. The target is kDiscLayers (Q8
-// units) inside a disc at the centre.
+// Scene (micrometers): a square frame of kSide pixels, one pixel per string diameter, twelve nails
+// on a ring around the center of the frame, every pixel masked. The target is kDiscLayers (Q8
+// units) inside a disc at the center.
 const std::int64_t kDiameter = 2000;
 const std::int64_t kSide = 24;
 const std::int64_t kFrame = kSide * kDiameter;
@@ -39,7 +39,7 @@ const std::int64_t kDiscLayers = 8 * 256;
 const std::int64_t kLongRunLayers = 24 * 256;
 const std::size_t kNails = 12;
 const double kTransparency = 0.1;
-const std::int64_t kLongBudget = 10000000; // micrometres: no length limit in these tests
+const std::int64_t kLongBudget = 10000000; // micrometers: no length limit in these tests
 
 // Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search
 // reads the clock twice per batch, at its start and at its end.
@@ -95,22 +95,22 @@ struct Scene {
 
 path::NailGeometry nail_at(std::int64_t x, std::int64_t y) {
     path::NailGeometry nail = path::NailGeometry();
-    nail.centre.x = x;
-    nail.centre.y = y;
+    nail.center.x = x;
+    nail.center.y = y;
     nail.radius = kNailRadius;
     return nail;
 }
 
 Scene make_scene() {
     Scene scene;
-    const std::int64_t centre = kFrame / 2;
+    const std::int64_t center = kFrame / 2;
     const double pi = 3.14159265358979323846;
     for (std::size_t k = 0; k < kNails; ++k) {
         const double angle = 2.0 * pi * static_cast<double>(k) / static_cast<double>(kNails);
         const std::int64_t x =
-            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
+            center + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
         const std::int64_t y =
-            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
+            center + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
         scene.nails.push_back(nail_at(x, y));
     }
     path::RegionGeometry region;
@@ -214,18 +214,18 @@ TEST_CASE("GPU batch: Stop leaves exactly the lines read back", "[path][gpu-batc
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
     const path::GreedyInput input = make_input(scene, kDiscLayers);
-    gpu::GpuSearch cancelled(input, gpu::AdapterKind::kSoftware, *runtime);
+    gpu::GpuSearch canceled(input, gpu::AdapterKind::kSoftware, *runtime);
     Recorder recorder = {0, 0, 0, 1};
-    REQUIRE(cancelled.run(40, record_call, &recorder) == path::kStopUser);
-    CHECK(cancelled.steps().size() == cancelled.lines() + 1);
+    REQUIRE(canceled.run(40, record_call, &recorder) == path::kStopUser);
+    CHECK(canceled.steps().size() == canceled.lines() + 1);
 
     // The lines of the first batch are the ones of a run to 16 lines, with nothing more.
     gpu::GpuSearch reference(input, gpu::AdapterKind::kSoftware, *runtime);
     REQUIRE(reference.run(16, nullptr, nullptr) == path::kStopLineLimit);
-    check_same_steps(cancelled, reference);
+    check_same_steps(canceled, reference);
 
-    CHECK(cancelled.run(40, nullptr, nullptr) == path::kStopUser);
-    CHECK(cancelled.lines() == 16);
+    CHECK(canceled.run(40, nullptr, nullptr) == path::kStopUser);
+    CHECK(canceled.lines() == 16);
 }
 
 TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock",

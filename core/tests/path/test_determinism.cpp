@@ -52,7 +52,7 @@ std::string request_json(const fx::Ids &ids, const char *resolution, uint32_t li
            "\",\"start_nail\":null}";
 }
 
-// A 64 x 64 opaque RGBA8 target: a grey gradient.
+// A 64 x 64 opaque RGBA8 target: a gray gradient.
 std::vector<std::uint8_t> target_pixels() {
     const std::uint32_t side = 64;
     std::vector<std::uint8_t> rgba(side * side * 4);

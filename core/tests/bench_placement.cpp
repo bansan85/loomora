@@ -130,7 +130,7 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     return json;
 }
 
-// The frame of a scenario: a square support centred on the origin, with the image for every method but the
+// The frame of a scenario: a square support centered on the origin, with the image for every method but the
 // outline (which takes none, as the UI does).
 placement::Geometry geometry_of(const Method &method, double side_mm, const placement::Raster &image) {
     placement::Geometry geometry = placement::Geometry();
@@ -256,7 +256,7 @@ bool run_stops(std::uint32_t count, const placement::Raster &image, double &wors
         state.finished.store(true);
         watcher.join();
         const std::size_t nails = timed.result.nails.size();
-        if (timed.result.cancelled && state.requested) {
+        if (timed.result.canceled && state.requested) {
             const double latency = seconds_between(state.requested_at, timed.end);
             if (latency > worst_latency_s)
                 worst_latency_s = latency;
@@ -318,9 +318,9 @@ int main(int argc, char **argv) {
         large_count = static_cast<std::uint32_t>(value);
     }
 #ifdef NDEBUG
-    std::printf("build: optimised (NDEBUG defined)\n");
+    std::printf("build: optimized (NDEBUG defined)\n");
 #else
-    std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
+    std::printf("build: NOT optimized (NDEBUG not defined): the timings are not meaningful\n");
 #endif
     try {
         const placement::Raster image = make_image();

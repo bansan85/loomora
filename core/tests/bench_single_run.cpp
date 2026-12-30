@@ -28,7 +28,7 @@ namespace {
 typedef std::chrono::steady_clock Clock;
 
 const std::uint32_t kSide = 1000;     // the image side, in pixels
-const double kSupportMm = 300.0;      // the side of the square support, in millimetres
+const double kSupportMm = 300.0;      // the side of the square support, in millimeters
 const std::uint32_t kCount = 200;     // the nails asked for
 const double kDistanceMm = 2.0;       // the minimum distance between two nails
 const double kNailDiameterMm = 1.0;   // the nail diameter
@@ -55,17 +55,17 @@ bool inside_polygon(const std::vector<Point2> &polygon, double px, double py) {
     return inside;
 }
 
-// The ten vertices of a five-point star centred in the image, one point up, inner radius 0.381966 of the outer.
+// The ten vertices of a five-point star centered in the image, one point up, inner radius 0.381966 of the outer.
 std::vector<Point2> star_polygon() {
     const double pi = 3.14159265358979323846;
     const double outer = 380.0;
     const double inner = outer * 0.381966;
-    const double centre = kSide / 2.0;
+    const double center = kSide / 2.0;
     std::vector<Point2> star;
     for (int k = 0; k < 10; ++k) {
         const double radius = (k % 2 == 0) ? outer : inner;
         const double angle = -pi / 2.0 + k * pi / 5.0;
-        Point2 p = {centre + radius * std::cos(angle), centre + radius * std::sin(angle)};
+        Point2 p = {center + radius * std::cos(angle), center + radius * std::sin(angle)};
         star.push_back(p);
     }
     return star;
@@ -88,12 +88,12 @@ Gray make_solid_shapes() {
 // The black and white threshold (128) separates the two, so the fill outline exists (the disc boundary).
 Gray make_photograph() {
     const double radius = 350.0;
-    const double centre = kSide / 2.0;
+    const double center = kSide / 2.0;
     Gray gray(static_cast<std::size_t>(kSide) * kSide, 40);
     for (std::uint32_t y = 0; y < kSide; ++y) {
         for (std::uint32_t x = 0; x < kSide; ++x) {
-            const double dx = x + 0.5 - centre;
-            const double dy = y + 0.5 - centre;
+            const double dx = x + 0.5 - center;
+            const double dy = y + 0.5 - center;
             if (dx * dx + dy * dy < radius * radius)
                 gray[static_cast<std::size_t>(y) * kSide + x] =
                     static_cast<std::uint8_t>(220 + (20 * x) / (kSide - 1));
@@ -172,9 +172,9 @@ double median_of(std::vector<double> values) {
 
 int main() {
 #ifdef NDEBUG
-    std::printf("build: optimised (NDEBUG defined)\n");
+    std::printf("build: optimized (NDEBUG defined)\n");
 #else
-    std::printf("build: NOT optimised (NDEBUG not defined): the timings are not meaningful\n");
+    std::printf("build: NOT optimized (NDEBUG not defined): the timings are not meaningful\n");
 #endif
     std::printf("image %u x %u pixels, support %.0f x %.0f mm, %u nails, minimum distance %.1f mm, "
                 "method edge (singular points)\n",
