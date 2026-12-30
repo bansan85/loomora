@@ -42,7 +42,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItemHeader | `shell.nav-header-computation` | Text | Computation |
 | NavigationViewItem "Network" | `shell.nav-network` | ListItem | Network |
 | NavigationViewItem "String" | `shell.nav-string` | ListItem | String |
-| NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realisation |
+| NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realization |
 | NavigationViewItem "Workshop" | `shell.nav-workshop` | ListItem | Workshop |
 | NavigationViewItem "Nail positioning" | `shell.nav-positioning` | ListItem | Nail positioning |
 | NavigationViewItem "Path export" | `shell.nav-path-export` | ListItem | Path export |
@@ -51,7 +51,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
 | UserControl `ShellBar` | none (its controls have the `project.` ids of the next section) | | The title bar of the window |
 | TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound), inside `shell.page-title-button` |
-| Button | `shell.page-title-button` | Button | Title of the page. Its tab stop and hand cursor are on only while a sub-window is shown: a click on it returns the page to its main window (the list), as the back button of the sub-window did. Greyed while a sub-window is shown |
+| Button | `shell.page-title-button` | Button | Title of the page. Its tab stop and hand cursor are on only while a sub-window is shown: a click on it returns the page to its main window (the list), as the back button of the sub-window did. Grayed while a sub-window is shown |
 | TextBlock | `shell.page-subtitle-separator` | Text | `>`, shown between the title and the sub-window (decorative, not read) |
 | TextBlock | `shell.page-subtitle` | Text | Name of the sub-window shown (Add support, Edit, Import image, Add spool, Add String), absent on the main window |
 
@@ -127,9 +127,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | Image `ImagesIntroImage` (introduction of the list) | `images.intro-image` | Image | The exploded view of the image layer, a heart-shaped plate (`ui/assets/exploded-view/overview-image.svg`) |
 | Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image (imports the file, then opens the editor on Source) |
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
-| SelectorBar | `images.subtabs` | SelectorBar | Source, Customisation, Anchored nails (the sub-tabs of the editor) |
+| SelectorBar | `images.subtabs` | SelectorBar | Source, Customization, Anchored nails (the sub-tabs of the editor) |
 | SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
-| SelectorBarItem "Customisation" | `images.tab-customisation` | SelectorBarItem | Customisation (see its section below) |
+| SelectorBarItem "Customization" | `images.tab-customisation` | SelectorBarItem | Customization (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
 | Button of a row (warning icon) | `images.image<N>-warning-button` | Button | Warning for <name of the image>: its issues, as the tooltip and the help text. Shown only while the image has one. A click, Enter or Space opens a flyout with each issue in full |
@@ -150,7 +150,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list.
 
-### Customisation sub-tab (`images.tab-customisation`)
+### Customization sub-tab (`images.tab-customisation`)
 
 Three groups, collapsed by default. Each control updates the preview while it is dragged. Reset all edits restores rotation, mirrors, tones and filters only.
 
@@ -166,7 +166,7 @@ Three groups, collapsed by default. Each control updates the preview while it is
 | Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
 | CheckBox | `images.threshold-check` | CheckBox | Threshold |
 | CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
-| Image | `images.customisation-preview` | Image | The image as customised, in its frame at the width in centimetres (the box of the stage), on a copy of at most 512 pixels |
+| Image | `images.customisation-preview` | Image | The image as customized, in its frame at the width in centimeters (the box of the stage), on a copy of at most 512 pixels |
 | Button `ZoomOutButton` (in the stage) | `images.zoom-out-button` | Button | Zoom out, on every sub-tab (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage) | `images.zoom-in-button` | Button | Zoom in, on every sub-tab (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (in the stage) | `images.reset-view-button` | Button | Reset view (default zoom, no pan), on every sub-tab |
@@ -188,7 +188,7 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | TextBlock | `images.anchored-set-note-text` | Text | The note under the dropdown when Strings use the chosen set: it is read only and names those Strings (collapsed otherwise) |
 | ComboBox | `images.anchored-fill-combo` | ComboBox | Fill of the chosen set: no entry is selected while the set has no fill (the placeholder Choose a fill), then only the fills the image type allows: Edge, Motif and Grid following the contours for solid shapes, Edge and Density for a photograph. Hidden with no set |
 | NumberBox | `images.anchored-width-number` | NumberBox | Width (cm) of the image, under the stage in the left column, on the Anchored nails sub-tab: 10 by default, stored on commit (Enter or lost focus). It is indicative until the image is placed on the support. A value that is not above 0, above 1000 or not a number is not stored, and its reason shows in `images.edit-problem-text` |
-| TextBlock | `images.anchored-height-text` | Text | Height of the image in centimetres, from its pixel ratio (empty while the width is refused) |
+| TextBlock | `images.anchored-height-text` | Text | Height of the image in centimeters, from its pixel ratio (empty while the width is refused) |
 | CheckBox "Show nails" | `images.anchored-show-nails-check` | CheckBox | Show nails, under the stage: shows or hides the anchored nails (checked by default, not stored) |
 | CheckBox "Enlarge nails" | `images.anchored-enlarge-nails-check` | CheckBox | Enlarge nails, under the stage: each nail is at least 5 px across at any zoom when checked, and at its real diameter when cleared (checked by default, not stored) |
 | Expander "Nails" | `images.anchored-nails-section` | Group | Nails (expanded by default) |
@@ -200,8 +200,8 @@ Two groups below the Fill list: Nails, open at first, and the options of the cho
 | NumberBox | `images.anchored-density-percent-number` | NumberBox | Density percent, from 0 to 100 (50 by default). Shown for Density only |
 | RadioButtons | `images.anchored-motif-radio` | RadioButtons | Motif pattern |
 | RadioButton | `images.anchored-motif-hatching-radio`, `images.anchored-motif-triangulation-radio` | RadioButton | Motif: Hatching, Triangulation |
-| NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimetres |
-| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimetres (defaults to 10 mm), Maximum number of nails (whole number from 5 to 100,000, default 500, required) |
+| NumberBox | `images.anchored-motif-step-number`, `images.anchored-grid-spacing-number` | NumberBox | Motif step and Grid spacing in millimeters |
+| NumberBox | `images.anchored-diameter-number`, `images.anchored-min-distance-number`, `images.anchored-max-number` | NumberBox | Nail diameter, Minimum distance in millimeters (defaults to 10 mm), Maximum number of nails (whole number from 5 to 100,000, default 500, required) |
 
 ## Job stage (`imgedit.`)
 
@@ -209,7 +209,7 @@ Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the image stage and 
 
 On the Data stage of a String and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`); the wheel does not change the size of the image, which is set with its handles, the Size slider, or the + and - keys (Data sub-tab).
 
-The outline of the image on the Data stage and its eight handles are drawn in `DrawingStyle.ImageColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
+The outline of the image on the Data stage and its eight handles are drawn in `DrawingStyle.ImageColor` (orange), a color apart from the accent color of the support outline (the accent color of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -230,8 +230,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | SelectorBar | `supports.subtabs` | SelectorBar | Shape, Fixed nails (the sub-tabs of the editor, above the rail of fields they switch; the stage beside the rail belongs to the whole editor) |
 | SelectorBarItem "Shape" | `supports.tab-shape` | SelectorBarItem | Shape: the stage of the support and the rail of the controls below. Fixed nails has the same layout: the rail beside the stage from a page of 960 px, under it on a narrower page |
 | SelectorBarItem "Fixed nails" | `supports.tab-fixed-nails` | SelectorBarItem | Fixed nails. Opening it on a new support saves the support first |
-| Stage `SupportStage` | `supports.stage` | Pane | The one stage of the editor, shared by Shape and Fixed nails: the support at scale, filled with its colour, with the support outline, the millimetre rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). On Shape it draws the support alone, read only (the fields set the support), and it is named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). On Fixed nails it adds the nailing area and the nails of the chosen set, and it is named after the position of the set, `Layout x 0.0 mm, y 0.0 mm`. The nailing area of an editable set shows its box with eight handles: a press inside the box moves the area, a handle resizes it, and the fields follow. No zone is drawn |
-| Path `SupportFill` (in the stage) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its colour |
+| Stage `SupportStage` | `supports.stage` | Pane | The one stage of the editor, shared by Shape and Fixed nails: the support at scale, filled with its color, with the support outline, the millimeter rulers, zoom (wheel around the pointer, buttons) and pan (drag of the empty area). On Shape it draws the support alone, read only (the fields set the support), and it is named after the size of the support, `Support 200.0 × 150.0 mm` (`No support outline` while a field is refused). On Fixed nails it adds the nailing area and the nails of the chosen set, and it is named after the position of the set, `Layout x 0.0 mm, y 0.0 mm`. The nailing area of an editable set shows its box with eight handles: a press inside the box moves the area, a handle resizes it, and the fields follow. No zone is drawn |
+| Path `SupportFill` (in the stage) | `supports.support-fill` | Path | Name `Support fill`: the support filled with its color |
 | Path `NailingAreaPath` (in the stage) | `supports.nailing-area` | Path | Name `Nail layout shape`: the nailing area of the chosen set, dashed. Fixed nails only: collapsed while the stage has no nailing area |
 | Path `NailsPath` (in the stage) | `supports.nails` | Path | Name `Nails`: the nails of the chosen set. Fixed nails only: collapsed while the stage has no nails |
 | Image `IntroImage` (introduction of the list) | `supports.intro-image` | Image | A support: a square board, with nails placed in a heart shape and string between them (`ui/assets/exploded-view/overview-support.svg`, shown above the list only) |
@@ -258,8 +258,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button tile "Crescent moon" | `supports.shape-crescent-moon` | Button | Crescent moon (opens the editor of a new support on this shape) |
 | Button tile "CSV coordinates" | `supports.shape-csv-coordinates` | Button | CSV coordinates (disabled: its help text is the reason of `support.csv`, not available in this version) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
-| Button `ColourButton` | `supports.colour-button` | Button | Colour (opens the colour picker; the support takes the colour confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the colour |
-| TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The colour of the support, `#rrggbb` (lower case) |
+| Button `ColourButton` | `supports.colour-button` | Button | Color (opens the color picker; the support takes the color confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the color |
+| TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The color of the support, `#rrggbb` (lower case) |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
@@ -283,18 +283,18 @@ The fixed nail sets of the support, with the controls that create and edit one. 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `supports.fixed-set-combo` | ComboBox | Fixed nail set: the sets of the support, then New fixed nail set while a new set is made. Editable while a set is shown: the text of the box is the name of the set, typed to rename it or to name a new set, stored on Enter or when the box loses focus. Fixed nails opens on the first set. Empty and disabled when the support has no set and + was not pressed: no field is shown until + starts one. Disabled while an operation is pending |
-| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent colour, while the support has no set shown |
+| Button "+" | `supports.fixed-add-set-button` | Button | New fixed nail set: starts a new set with the defaults. Disabled while a new set is shown. The main action, in the accent color, while the support has no set shown |
 | Button "−" | `supports.fixed-remove-set-button` | Button | Delete fixed nail set: deletes the chosen stored set through the dependents dialog, then shows the first set left |
 | Expander | `supports.fixed-layout-block` | Group | Layout (the shape, the fill, the placement, Combine with outline): the blocks of the fields of a set are Layout, Size and position, and Nails. One is open at a time, the first when a set is chosen. A field of a closed block is not shown |
 | Expander | `supports.fixed-size-block` | Group | Size and position (the grid spacing, the shape panel with its sizes and options, X and Y): the second block of the fields of a set |
 | Expander | `supports.fixed-nails-block` | Group | Nails (the maximum number of nails, the diameter and the minimum distance): the third block of the fields of a set |
-| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area shape (labelled Shape in the Layout block): the eleven shapes, CSV coordinates disabled with its reason |
+| ComboBox | `supports.fixed-area-combo` | ComboBox | Nailing area shape (labeled Shape in the Layout block): the eleven shapes, CSV coordinates disabled with its reason |
 | NumberBox | `supports.fixed-area-diameter-number`, `supports.fixed-area-side-number`, `supports.fixed-area-width-number`, `supports.fixed-area-height-number`, `supports.fixed-area-corner-number`, `supports.fixed-area-sides-number`, `supports.fixed-area-points-number`, `supports.fixed-area-inner-number`, `supports.fixed-area-petals-number`, `supports.fixed-area-petal-width-number`, `supports.fixed-area-crescent-number`, `supports.fixed-area-offset-number`, `supports.fixed-area-exponent-number` | Spinner/Edit | The sizes and details of the nailing area, the fields of the shape panel of the Shape sub-tab with the prefix `supports.fixed-area-` |
-| NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimetres (labelled X (mm) and Y (mm)) |
+| NumberBox | `supports.fixed-area-offset-x-number`, `supports.fixed-area-offset-y-number` | NumberBox | Nailing area x and Nailing area y in millimeters (labeled X (mm) and Y (mm)) |
 | ComboBox | `supports.fixed-fill-combo` | ComboBox | Fill: Outline, Interior (grid spacing shown for Interior), under the shape. Hidden on a set that a String uses |
-| ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labelled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
+| ComboBox | `supports.fixed-placement-combo` | ComboBox | Placement (labeled Placement), under the Fill: Delaunay, Grid. Shown for Interior only, Delaunay for a new set, Grid for a stored set without it. Hidden on a set that a String uses |
 | CheckBox | `supports.fixed-outline-check` | CheckBox | Combine with outline, under the Placement: shown for Interior only, checked for a new set, unchecked for a stored set without it. Hidden on a set that a String uses |
-| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (whole number from 5 to 100,000, default 500), Nail diameter in millimetres (labelled Diameter (mm)), Minimum distance in millimetres (labelled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centres of two nails, and between a nail centre and the edge of the support) |
+| NumberBox | `supports.fixed-count-number`, `supports.fixed-diameter-number`, `supports.fixed-min-distance-number` | NumberBox | Maximum number of nails (whole number from 5 to 100,000, default 500), Nail diameter in millimeters (labeled Diameter (mm)), Minimum distance in millimeters (labeled Minimum distance (mm), default 10 mm, help text: the smallest distance between the centers of two nails, and between a nail center and the edge of the support) |
 | TextBlock (live region, Assertive) | `supports.fixed-refusal-text` | Text | Reason of a refused run or a refused rename or deletion, under the rail |
 | TextBlock | `supports.fixed-set-note-text` | Text | The Strings that use the stored set |
 | Panel | `supports.fixed-nails-panel` | Pane | The content of the Fixed nails sub-tab |
@@ -323,7 +323,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "+" (tooltip "Add spool") | `spools.add-spool-button` | Button | Add spool |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
-| Button `ColourButton` | `spools.colour-button` | Button | Colour |
+| Button `ColourButton` | `spools.colour-button` | Button | Color |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm), its spin buttons step by 0.1 mm |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
@@ -383,11 +383,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/StringPage.xaml`, with `String
 | ComboBox | `string.anchored-set-combo` | ComboBox | Anchored nail set: the anchored sets of the image, by name, and No nails, under the title "Anchored nails". Always shown. Disabled when the image has no anchored set, with the reason as placeholder and help text. No nails is enabled when the image is not solid shapes and the support has fixed nail sets |
 | TextBlock | `string.nail-problem-text` | Text | The reason the nail source cannot be saved, under the nail dropdowns. Collapsed when there is none |
 | ComboBox | `string.image-combo` | ComboBox | Image, each entry as its name then its type ("Portrait, Photograph", spec 012 FR-006). The nail sets do not disable it. A change of image chooses the nail source that the new image gives: a solid shape image takes its anchored set |
-| NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimetres, from the centre of the support |
+| NumberBox | `string.image-x-number`, `string.image-y-number` | NumberBox | Image x and Image y in millimeters, from the center of the support |
 | Slider | `string.size-slider` | Slider | Size in percent (10 to 300, default 100) |
 | Button | `string.reset-placement-button` | Button | Reset position and size (0, 0, 100) |
 | ListView | `string.spool-list` | List | Spools of the String (multiple selection) |
-| Stage | `string.stage` | Pane | The one stage of the String, on every sub-tab: the support outline, the image as customised and placed, the nails of the chosen fixed nail set, or the anchored nails of the image (drawn while Show nails is checked, updated at each change), and the strings of the job (listed under Parameters). Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section). A click on the drawing of the path opens the path viewer, once the job is finished |
+| Stage | `string.stage` | Pane | The one stage of the String, on every sub-tab: the support outline, the image as customized and placed, the nails of the chosen fixed nail set, or the anchored nails of the image (drawn while Show nails is checked, updated at each change), and the strings of the job (listed under Parameters). Rulers, zoom, pan and the image handles. Zoom buttons: `string.zoom-in-button`, `string.zoom-out-button`, `string.reset-view-button` (see the imgedit section). A click on the drawing of the path opens the path viewer, once the job is finished |
 | CheckBox "Show strings" | `string.show-strings-check` | CheckBox | Shows or hides the strings over the image, to check them against the original image. Checked by default, disabled when there is no path, not stored |
 | CheckBox "Show nails" | `string.show-nails-check` | CheckBox | Shows or hides the nails on the stage (the fixed nail set or the anchored nails). Checked by default, not stored |
 | CheckBox "Show image" | `string.show-image-check` | CheckBox | Shows or hides the image on the stage, to see the strings better. Checked by default, not stored |
@@ -404,11 +404,11 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | TextBlock `JobText` | `string.job-text` | Text | Job summary |
 | TextBlock `ReadyText` | `string.ready-text` | Text | The reason Start is disabled, when the String is not ready (its text is its accessible name) |
 | Button `StartButton` | `string.start-button` | Button | Start, or Stop while a run is in progress: the same button (see the Run sub-tab) |
-| Canvas `PathStrings` (child of the stage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool colour <#rrggbb>, opacity <n>, lines shown <n>`. The layer slider sets the lines shown |
+| Canvas `PathStrings` (child of the stage, the strings of the job) | `string.path-strings` | Pane | Name: `Path strings, spool color <#rrggbb>, opacity <n>, lines shown <n>`. The layer slider sets the lines shown |
 | Path `SupportFill` (child of the stage, the support background) | `string.support-fill` | Path | Name `Support fill`. Drawn in layout mode only |
 | Path `NailingAreaPath`, Path `NailsPath` (children of the stage) | `string.nailing-area`, `string.nails` | Path | Names `Nail layout shape` and `Nails`: the nailing area, in layout mode only, and the nails of the chosen fixed nail set, drawn on every sub-tab while Show nails is checked. Each is collapsed while the stage has none |
-| Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred. Shown by a click on the drawing of the path in the stage, hidden by its close button |
-| Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
+| Grid `PathViewer` (overlay of the shell window) | `string.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centered. Shown by a click on the drawing of the path in the stage, hidden by its close button |
+| Image `PathViewerImage` (in the viewer) | `string.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its center (the middle of the viewer shows the middle of the drawing) |
 | Button `PathViewerCloseButton` (in the viewer) | `string.path-viewer-close-button` | Button | Close the path viewer |
 | Button `PathViewerDownloadButton` (in the viewer) | `string.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `string.layer-slider` | Slider | Layer |
@@ -417,7 +417,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
 | Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |
 | TextBlock `GreedyParamsHint` | `string.greedy-params-hint-text` | Text | Greedy has no extra parameter. |
-| NumberBox "Regularisation lambda" | `string.regularisation-lambda-number` | Spinner/Edit | Regularisation lambda |
+| NumberBox "Regularization lambda" | `string.regularisation-lambda-number` | Spinner/Edit | Regularization lambda |
 | CheckBox "Non-negative least squares" | `string.non-negative-least-squares-check` | CheckBox | Non-negative least squares |
 | RadioButtons "Metaheuristic variant" | `string.metaheuristic-variant-group` | Group | Metaheuristic variant |
 | RadioButton "Genetic algorithm" | `string.genetic-algorithm-radio` | RadioButton | Genetic algorithm (added) |
@@ -532,8 +532,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | RadioButton "Local printer" | `positioning.local-printer-radio` | RadioButton | Local printer |
 | ComboBox `PrinterBox` | `positioning.printer-combo` | ComboBox | Printer |
 | ComboBox "Tiling paper size" | `positioning.tiling-paper-size-combo` | ComboBox | Tiling paper size |
-| TextBox "Overlap in millimetres" | `positioning.overlap-in-millimetres-box` | Edit | Overlap in millimetres |
-| NumberBox `MarginBox` | `positioning.margin-box` | Spinner/Edit | Print margin in millimetres |
+| TextBox "Overlap in millimeters" | `positioning.overlap-in-millimetres-box` | Edit | Overlap in millimeters |
+| NumberBox `MarginBox` | `positioning.margin-box` | Spinner/Edit | Print margin in millimeters |
 | CheckBox "Registration marks" | `positioning.registration-marks-check` | CheckBox | Registration marks |
 | Button `TemplateButton` | `positioning.template-export-button` | Button | Export PDF… |
 | Button "Back to Nail positioning" | `positioning.nail-files-back-button` | Button | Back to Nail positioning |
@@ -551,9 +551,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | TextBlock (live region, Polite, Assertive for a refusal or a failure) | `positioning.export-plan-status-text` | Text | Outcome of the last export: progress, success, a refusal or a failure. Refusals and failures give their reason, what stayed unchanged and the next step |
 | Button "Back to Nail positioning" | `positioning.ar-back-button` | Button | Back to Nail positioning |
 | InfoBar "Planned notice" | `positioning.planned-notice` | Group | Planned notice |
-| TextBox "Marker side, millimetres" | `positioning.marker-side-millimetres-box` | Edit | Marker side, millimetres |
-| TextBox "Marker sheet margin, millimetres" | `positioning.marker-sheet-margin-millimetres-box` | Edit | Marker sheet margin, millimetres |
-| TextBox "Placement tolerance, millimetres" | `positioning.placement-tolerance-millimetres-box` | Edit | Placement tolerance, millimetres |
+| TextBox "Marker side, millimeters" | `positioning.marker-side-millimetres-box` | Edit | Marker side, millimeters |
+| TextBox "Marker sheet margin, millimeters" | `positioning.marker-sheet-margin-millimetres-box` | Edit | Marker sheet margin, millimeters |
+| TextBox "Placement tolerance, millimeters" | `positioning.placement-tolerance-millimetres-box` | Edit | Placement tolerance, millimeters |
 | Button "Export marker sheet" | `positioning.export-marker-sheet-button` | Button | Export marker sheet |
 | Button "Start placement session" | `positioning.start-placement-session-button` | Button | Start placement session |
 
@@ -660,7 +660,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 
-A number field that holds a value out of range has a 2 px frame in the error colour (`SystemFillColorCriticalBrush`) and its message (for example `Corner radius (%): must be from 0 to 50`) as its help text; the shape problem notice of the Supports page shows the same message. Such a value is not taken: the shape keeps its last valid values, and OK does not save. The bounds are in `Prototype/ShapeFieldRules.cs` and `Prototype/FieldRules.cs`; every number field of the pages works this way (`Prototype/FieldGate.cs`).
+A number field that holds a value out of range has a 2 px frame in the error color (`SystemFillColorCriticalBrush`) and its message (for example `Corner radius (%): must be from 0 to 50`) as its help text; the shape problem notice of the Supports page shows the same message. Such a value is not taken: the shape keeps its last valid values, and OK does not save. The bounds are in `Prototype/ShapeFieldRules.cs` and `Prototype/FieldRules.cs`; every number field of the pages works this way (`Prototype/FieldGate.cs`).
 
 ## Result menu and rename dialog (`result-menu.`)
 

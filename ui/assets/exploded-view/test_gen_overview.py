@@ -38,7 +38,7 @@ def caption_of(svg: str) -> str:
 
 
 def caption_circle(svg: str) -> tuple[float, float, float]:
-    """Return the centre x, the centre y and the radius of the circle of the caption."""
+    """Return the center x, the center y and the radius of the circle of the caption."""
     tag = re.search(r"<circle [^>]*/>", caption_of(svg)).group(0)
     cx = float(re.search(r'\scx="([0-9.\-]+)"', tag).group(1))
     cy = float(re.search(r'\scy="([0-9.\-]+)"', tag).group(1))
@@ -91,10 +91,10 @@ class GenOverviewTest(unittest.TestCase):
                 self.assertNotIn("<text", go.build_svg(layer))
                 self.assertNotIn("<text", go.build_svg(layer, numbers=True))
 
-    def test_spool_is_light_grey_unless_highlighted(self) -> None:
+    def test_spool_is_light_gray_unless_highlighted(self) -> None:
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                expected = go.ACCENT if layer is go.Layer.SPOOL else go.MUTED_GREY
+                expected = go.ACCENT if layer is go.Layer.SPOOL else go.MUTED_GRAY
                 svg = go.build_svg(layer)
                 tag = re.match(r"<g\s[^>]*>", group_of(svg, "spool")).group(0)
                 self.assertEqual(attr_of(tag, "stroke"), expected)
@@ -104,7 +104,7 @@ class GenOverviewTest(unittest.TestCase):
             with self.subTest(layer=layer):
                 strings = group_of(go.build_svg(layer), "level-3-strings")
                 curve_tag = next(tag for tag in re.findall(r"<path [^>]*/>", strings) if " C " in tag)
-                self.assertEqual(attr_of(curve_tag, "stroke"), go.MUTED_GREY)
+                self.assertEqual(attr_of(curve_tag, "stroke"), go.MUTED_GRAY)
 
     def test_string_lines_are_highlighted_in_the_strings_overlay(self) -> None:
         strings = group_of(go.build_overlay_svg(go.Layer.STRINGS), "level-3-strings")
@@ -117,12 +117,12 @@ class GenOverviewTest(unittest.TestCase):
                 groups = re.findall(r'<g id="([^"]+)"', go.build_overlay_svg(layer))
                 self.assertEqual(groups, [GROUP_IDS[layer]])
 
-    def test_overlay_uses_only_the_highlight_colour(self) -> None:
-        # The overlay lies over the plain picture: no muted grey and no white fill may hide it.
+    def test_overlay_uses_only_the_highlight_color(self) -> None:
+        # The overlay lies over the plain picture: no muted gray and no white fill may hide it.
         for layer in go.Layer:
             with self.subTest(layer=layer):
-                colours = set(re.findall(r"#[0-9A-Fa-f]{6}", go.build_overlay_svg(layer)))
-                self.assertEqual(colours, {go.ACCENT})
+                colors = set(re.findall(r"#[0-9A-Fa-f]{6}", go.build_overlay_svg(layer)))
+                self.assertEqual(colors, {go.ACCENT})
 
     def test_overlay_leaves_out_the_string_to_spool(self) -> None:
         # The string to the spool is never highlighted, so the strings overlay holds straight lines only.
@@ -217,7 +217,7 @@ class GenOverviewTest(unittest.TestCase):
                 path = go.OUT_DIR / f"overview-{layer.value}.svg"
                 self.assertEqual(path.read_text(encoding="utf-8"), go.build_overlay_svg(layer))
 
-    def test_plain_view_has_no_highlight_colour(self) -> None:
+    def test_plain_view_has_no_highlight_color(self) -> None:
         self.assertNotIn(go.ACCENT, go.build_svg(None))
 
     def test_plain_view_has_the_geometry_of_each_highlight(self) -> None:

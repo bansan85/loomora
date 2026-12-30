@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The app mark: a ring of string through six nails, on a transparent background.
-     Colours: accent and text tokens of the web UI, light values by default, dark values in dark mode.
+     Colors: accent and text tokens of the web UI, light values by default, dark values in dark mode.
      The nails have a light outline, so the dark nails stay visible on a dark background. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <style>

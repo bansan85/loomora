@@ -33,11 +33,11 @@ int Scale(int pixels);
 // stock GUI font scaled to the DPI of the system when the message font cannot be read.
 HFONT Font();
 
-// Brush for the class background of the main window (the system face colour, or the dark one).
+// Brush for the class background of the main window (the system face color, or the dark one).
 HBRUSH BackgroundBrush();
 
 // Answer to WM_CTLCOLOREDIT (edit = true) or WM_CTLCOLORSTATIC (edit = false): the brush for the
-// dark theme, after setting the text and background colours of `dc`; NULL when the dark theme is
+// dark theme, after setting the text and background colors of `dc`; NULL when the dark theme is
 // not in use, in which case the default window procedure paints the control.
 HBRUSH ControlColors(HDC dc, bool edit);
 

@@ -14,9 +14,9 @@ the spool. The string path ends in an S-shaped string that runs onto the
 spool. The camera turns 30 degrees around the vertical axis and sits at a
 grazing 20 degree elevation.
 
-In the full picture, the highlighted layer is bold and coloured, and the other
-layers are thin and very light grey. The string from the spool to the heart is
-never highlighted. The spool is light grey unless it is the highlighted layer.
+In the full picture, the highlighted layer is bold and colored, and the other
+layers are thin and very light gray. The string from the spool to the heart is
+never highlighted. The spool is light gray unless it is the highlighted layer.
 With --numbers, each layer also gets overview-<layer>-numbered.svg: the full
 picture with a numbered circle beside the drawing that gives the number of the
 highlighted layer. The number is drawn with strokes: WinUI 3 ignores SVG text.
@@ -44,9 +44,9 @@ BOARD_GAP_SCALE: Final = 0.5 * 1.15 * 0.85  # kept share of the board gap: half,
 LAYER_GAP_SCALE: Final = 0.5 * 1.15 * 1.15  # kept share of the upper gaps: half, +15%, +15%
 AZIMUTH: Final = math.radians(30)     # camera turned around the vertical axis
 ELEVATION: Final = math.radians(20)   # grazing elevation
-ACCENT: Final = "#0078D4"             # colour of the highlighted layer
-BLACK: Final = "#000000"              # colour of the caption: circle and number
-MUTED_GREY: Final = "#B3B3B3"         # colour of the layers that are not highlighted
+ACCENT: Final = "#0078D4"             # color of the highlighted layer
+BLACK: Final = "#000000"              # color of the caption: circle and number
+MUTED_GRAY: Final = "#B3B3B3"         # color of the layers that are not highlighted
 MUTED_WIDTH: Final = 0.5              # line width of the layers that are not highlighted
 SUPPORT_TOP_FILL: Final = "#FFFFFF"   # fill of the support top in the full picture, none in an overlay
 PIN_HEAD_RADIUS: Final = 2.5          # pin head radius when the nails are not highlighted
@@ -57,8 +57,8 @@ BADGE_LINE_WIDTH: Final = 2.0         # outline width of the numbered circle
 BADGE_RADIUS: Final = 34.0            # radius of the numbered circle
 BADGE_DIGIT_HEIGHT: Final = 39.0      # height of the digits in the circle
 BADGE_DIGIT_STROKE: Final = 5.0       # stroke width of the digits
-SPOOL_X: Final = 449.0               # board x of the spool centre: 1.3 times the former 230 from the board centre
-SPOOL_Y: Final = BOARD_SIDE / 2      # board y of the spool centre
+SPOOL_X: Final = 449.0               # board x of the spool center: 1.3 times the former 230 from the board center
+SPOOL_Y: Final = BOARD_SIDE / 2      # board y of the spool center
 SPOOL_SCALE: Final = 3.2             # SVG units per unit of the 16 unit spool icon
 SPOOL_STROKE: Final = 1.6            # stroke width of the spool outline and wound lines
 
@@ -289,10 +289,10 @@ def point_attr(view: View, x: float, y: float, z: float) -> str:
 
 
 def paint(layer: Layer, highlight: Layer | None) -> tuple[str, float]:
-    """Colour and line width of a layer: bold and coloured if it is the highlight."""
+    """Color and line width of a layer: bold and colored if it is the highlight."""
     if layer is highlight:
         return ACCENT, HIGHLIGHT_WIDTH[layer]
-    return MUTED_GREY, MUTED_WIDTH
+    return MUTED_GRAY, MUTED_WIDTH
 
 
 def support_svg(pt: PointFormatter, highlight: Layer | None, top_fill: str = SUPPORT_TOP_FILL) -> str:
@@ -301,17 +301,17 @@ def support_svg(pt: PointFormatter, highlight: Layer | None, top_fill: str = SUP
     The top face takes top_fill: white in the full picture, none in an overlay,
     so the plain picture shows through it.
     """
-    colour, width = paint(Layer.SUPPORT, highlight)
+    color, width = paint(Layer.SUPPORT, highlight)
     return f'''  <g id="level-0-support">
-    <polygon points="{pt(0, 0, 0)} {pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(0, 0, BOARD_THICKNESS)}" fill="{colour}"/>
-    <polygon points="{pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, BOARD_SIDE, 0)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)}" fill="{colour}"/>
-    <polygon points="{pt(0, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(0, BOARD_SIDE, BOARD_THICKNESS)}" fill="{top_fill}" stroke="{colour}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
+    <polygon points="{pt(0, 0, 0)} {pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(0, 0, BOARD_THICKNESS)}" fill="{color}"/>
+    <polygon points="{pt(BOARD_SIDE, 0, 0)} {pt(BOARD_SIDE, BOARD_SIDE, 0)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)}" fill="{color}"/>
+    <polygon points="{pt(0, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, 0, BOARD_THICKNESS)} {pt(BOARD_SIDE, BOARD_SIDE, BOARD_THICKNESS)} {pt(0, BOARD_SIDE, BOARD_THICKNESS)}" fill="{top_fill}" stroke="{color}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
   </g>'''
 
 
 def heart_svg(pt: PointFormatter, poly: list[Point], z_heart: float, highlight: Layer | None) -> str:
     """The heart plate: only the sides facing the viewer are drawn, then its top."""
-    colour, width = paint(Layer.HEART, highlight)
+    color, width = paint(Layer.HEART, highlight)
     area = polygon_area(poly)
     sub = poly[::4]
     side_paths = []
@@ -325,15 +325,15 @@ def heart_svg(pt: PointFormatter, poly: list[Point], z_heart: float, highlight: 
             )
     heart_top = "M " + " L ".join(pt(x, y, z_heart + HEART_THICKNESS) for x, y in sub) + " Z"
     side_svg = "\n".join(side_paths)
-    return f'''  <g id="level-1-heart" fill="{colour}">
+    return f'''  <g id="level-1-heart" fill="{color}">
 {side_svg}
-    <path d="{heart_top}" stroke="{colour}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
+    <path d="{heart_top}" stroke="{color}" stroke-width="{f2(width)}" stroke-linejoin="round"/>
   </g>'''
 
 
 def nails_svg(view: View, nails: list[Point], z_nails: float, highlight: Layer | None) -> str:
     """The nails: pins with a head, painted far to near."""
-    colour, width = paint(Layer.NAILS, highlight)
+    color, width = paint(Layer.NAILS, highlight)
     head_radius = HIGHLIGHT_PIN_HEAD_RADIUS if highlight is Layer.NAILS else PIN_HEAD_RADIUS
     pins = []
     for x, y in nails:
@@ -346,13 +346,13 @@ def nails_svg(view: View, nails: list[Point], z_nails: float, highlight: Layer |
         ))
     pins.sort(key=lambda item: item[0])
     pin_svg = "\n".join(item[1] for item in pins)
-    return f'''  <g id="level-2-nails" stroke="{colour}" stroke-width="{f2(width)}" fill="{colour}">
+    return f'''  <g id="level-2-nails" stroke="{color}" stroke-width="{f2(width)}" fill="{color}">
 {pin_svg}
   </g>'''
 
 
-def spool_centre(view: View, z_strings: float) -> Point:
-    """Centre of the spool icon, in SVG units."""
+def spool_center(view: View, z_strings: float) -> Point:
+    """Center of the spool icon, in SVG units."""
     return project_xy(view, SPOOL_X, SPOOL_Y, z_strings)
 
 
@@ -370,11 +370,11 @@ def s_string_svg(view: View, nails: list[Point], z_strings: float) -> str:
     """The S-shaped string: from the nail furthest right to the left side of the spool."""
     start = max(nails, key=lambda p: screen_x(p[0], p[1]))
     x0, y0 = project_xy(view, start[0], start[1], z_strings)
-    cx, cy = spool_centre(view, z_strings)
+    cx, cy = spool_center(view, z_strings)
     x1, y1 = cx - 5.5 * SPOOL_SCALE, cy
     xm = (x0 + x1) / 2
     # The string to the spool is never highlighted.
-    return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none" stroke="{MUTED_GREY}" stroke-width="{f2(MUTED_WIDTH)}"/>'
+    return f'    <path d="M {f2(x0)},{f2(y0)} C {f2(xm)},{f2(y0)} {f2(xm)},{f2(y1)} {f2(x1)},{f2(y1)}" fill="none" stroke="{MUTED_GRAY}" stroke-width="{f2(MUTED_WIDTH)}"/>'
 
 
 def string_lines_svg(view: View, nails: list[Point], strings: list[tuple[int, int]], z_strings: float) -> str:
@@ -394,8 +394,8 @@ def strings_svg(
     highlight: Layer | None,
 ) -> str:
     """The string path: one straight line per string, then the S-shaped string onto the spool."""
-    colour, width = paint(Layer.STRINGS, highlight)
-    return f'''  <g id="level-3-strings" stroke="{colour}" stroke-width="{f2(width)}">
+    color, width = paint(Layer.STRINGS, highlight)
+    return f'''  <g id="level-3-strings" stroke="{color}" stroke-width="{f2(width)}">
 {string_lines_svg(view, nails, strings, z_strings)}
 {s_string_svg(view, nails, z_strings)}
   </g>'''
@@ -410,14 +410,14 @@ def strings_overlay_svg(view: View, nails: list[Point], strings: list[tuple[int,
 
 def spool_svg(view: View, z_strings: float, highlight: Layer | None) -> str:
     """The spool, drawn as the Spools tab icon: two flanges, a body and three wound lines."""
-    colour, _ = paint(Layer.SPOOL, highlight)
-    cx, cy = spool_centre(view, z_strings)
+    color, _ = paint(Layer.SPOOL, highlight)
+    cx, cy = spool_center(view, z_strings)
     s = SPOOL_SCALE
     wound = "\n".join(
         f'    <line x1="{f2(x)}" y1="{f2(cy - 3.5 * s)}" x2="{f2(x)}" y2="{f2(cy + 3.5 * s)}" stroke-width="{f2(SPOOL_STROKE)}"/>'
         for x in (cx - 2.5 * s, cx + 0.5 * s, cx + 3.5 * s)
     )
-    return f'''  <g id="spool" stroke="{colour}" fill="{colour}">
+    return f'''  <g id="spool" stroke="{color}" fill="{color}">
     <rect x="{f2(cx - 8 * s)}" y="{f2(cy - 7 * s)}" width="{f2(2 * s)}" height="{f2(14 * s)}" stroke="none"/>
     <rect x="{f2(cx + 6 * s)}" y="{f2(cy - 7 * s)}" width="{f2(2 * s)}" height="{f2(14 * s)}" stroke="none"/>
     <rect x="{f2(cx - 5.5 * s)}" y="{f2(cy - 3.5 * s)}" width="{f2(11 * s)}" height="{f2(7 * s)}" fill="none" stroke-width="{f2(SPOOL_STROKE)}"/>
@@ -434,7 +434,7 @@ def arc_points(cx: float, cy: float, r: float, a0: float, a1: float, n: int) -> 
     return points
 
 
-# Strokes of the digits 1 to 5 in a unit box, y up, digit centred at x 0.3
+# Strokes of the digits 1 to 5 in a unit box, y up, digit centered at x 0.3
 DIGIT_STROKES: Final[dict[int, list[list[Point]]]] = {
     1: [[(0.12, 0.80), (0.36, 1.00), (0.36, 0.00)]],
     2: [arc_points(0.30, 0.72, 0.28, 160, -30, 12) + [(0.02, 0.00), (0.58, 0.00)]],
@@ -445,7 +445,7 @@ DIGIT_STROKES: Final[dict[int, list[list[Point]]]] = {
 
 
 def digit_svg(number: int, cx: float, cy: float) -> str:
-    """Group of strokes that draws the digit, centred on the point cx, cy."""
+    """Group of strokes that draws the digit, centered on the point cx, cy."""
     paths: list[str] = []
     for stroke in DIGIT_STROKES[number]:
         points = " L ".join(
@@ -465,10 +465,10 @@ def caption_svg(view: View, anchor: tuple[float, float, float], number: int, bad
     Only the screen height of the anchor is used.
     """
     _, anchor_y = project_xy(view, *anchor)
-    centre_x = badge_x + BADGE_RADIUS
+    center_x = badge_x + BADGE_RADIUS
     return f'''  <g id="caption" stroke="{BLACK}" fill="none">
-    <circle cx="{f2(centre_x)}" cy="{f2(anchor_y)}" r="{f2(BADGE_RADIUS)}" stroke-width="{f2(BADGE_LINE_WIDTH)}"/>
-{digit_svg(number, centre_x, anchor_y)}
+    <circle cx="{f2(center_x)}" cy="{f2(anchor_y)}" r="{f2(BADGE_RADIUS)}" stroke-width="{f2(BADGE_LINE_WIDTH)}"/>
+{digit_svg(number, center_x, anchor_y)}
   </g>'''
 
 

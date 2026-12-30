@@ -60,7 +60,7 @@ ParametersFn Parameters() {
     return dynload::Resolve<ParametersFn>(GetModuleHandleW(L"user32.dll"), "SystemParametersInfoW");
 }
 
-// SPI_GETHIGHCONTRAST. When a high contrast scheme is on, the system colours are left alone: no
+// SPI_GETHIGHCONTRAST. When a high contrast scheme is on, the system colors are left alone: no
 // dark theme of our own.
 bool HighContrastOn() {
     const ParametersFn parameters = Parameters();
@@ -158,7 +158,7 @@ void CreateFontAndBrushes() {
         g_backgroundBrush = CreateSolidBrush(kDarkBackground);
         g_editBrush = CreateSolidBrush(kDarkEdit);
         if (g_backgroundBrush == NULL || g_editBrush == NULL)
-            g_dark = false; // no brush: keep the system colours
+            g_dark = false; // no brush: keep the system colors
     }
 }
 
