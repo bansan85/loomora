@@ -377,3 +377,55 @@ TEST_CASE("path job: several spools are woven in request order, and the result l
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
+
+TEST_CASE("path job: with two colour spools, the spool whose ink the target needs draws the first line",
+          "[path][spools][colour]") {
+    // The green spool is first in the request, the red one second. A red target takes red ink: green ink absorbs
+    // the red channel and gains nothing on it, so the first line is the red spool's (interleaved weaving).
+    fx::Ids ids;
+    loomora_editor *editor = nullptr;
+    REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, &ids, "Path job colour") == 0);
+    uint32_t green = 0;
+    uint32_t red = 0;
+    REQUIRE(loomora_editor_add_spool(
+                editor, "{\"name\":\"Green\",\"color\":\"#00ff00\",\"opacity\":0.6,\"diameter_mm\":0.2}", &green) == 0);
+    REQUIRE(loomora_editor_add_spool(
+                editor, "{\"name\":\"Red\",\"color\":\"#ff0000\",\"opacity\":0.6,\"diameter_mm\":0.2}", &red) == 0);
+    const int32_t saved = fx::save_project(editor, LOOMORA_PATH_TEST_PROJECT);
+    loomora_editor_close(editor);
+    REQUIRE(saved == 0);
+    loomora_project *project = nullptr;
+    loomora_report *report = nullptr;
+    const int32_t rc = loomora_project_open_path(LOOMORA_PATH_TEST_PROJECT, nullptr, nullptr, &project, &report);
+    loomora_report_free(report);
+    REQUIRE(rc == 0);
+
+    const std::string request =
+        "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
+        ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(green) + "," +
+        fx::uint_text(red) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"interleaved\"," +
+        "\"engine\":\"cpu\",\"line_count\":400,\"max_length_m\":0.02,\"error_threshold_pct\":0," +
+        "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"start_nail\":null}";
+    // A 64 x 64 opaque red target.
+    std::vector<std::uint8_t> target(64 * 64 * 4);
+    for (std::size_t i = 0; i < target.size(); i += 4) {
+        target[i] = 255;
+        target[i + 1] = 0;
+        target[i + 2] = 0;
+        target[i + 3] = 255;
+    }
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], 64, 64, kAvailableBytes, &job) == 0);
+    for (int i = 0; i < 1000 && progress_of(job).phase < 2u; ++i)
+        REQUIRE(loomora_path_job_advance(job, 100000, nullptr, nullptr) == 0);
+    REQUIRE(progress_of(job).phase >= 2u);
+
+    // Step 0 is the start of the red spool (index 1 in the request), step 1 its first line.
+    const std::vector<loomora_step> steps = steps_of(job);
+    REQUIRE(steps.size() > 1u);
+    CHECK(steps[0].spool_index == 1u);
+    CHECK(steps[1].spool_index == 1u);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}

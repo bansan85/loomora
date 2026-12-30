@@ -71,6 +71,11 @@ std::int64_t step_length_um(const GreedyInput &input, const StringState &state, 
 std::int64_t segment_gain(const GreedyCanvas &canvas, std::int64_t string_diameter,
                           const Candidate &c);
 
+// |exp(-target) - exp(-placed)| in Q32 for one channel of a pixel, with placed = target - residual:
+// the transmittance gap of the colour model (colour separation). Both absorbances are clamped to
+// [0, 32] first, the range of exp_neg_q32. Pure.
+std::uint64_t colour_gap_q32(std::int64_t target, std::int64_t residual);
+
 // 100 times sum / count in Q32 percent, rounded to the nearest unit. Precondition: count >= 1 and
 // count <= 2^31. Pure.
 std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count);

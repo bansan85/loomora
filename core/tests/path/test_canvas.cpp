@@ -331,3 +331,80 @@ TEST_CASE("path canvas: the nail outline mask holds the centres inside and withi
     CHECK(mask[0] == false);          // (50, 50)
     CHECK(mask[9 * 10 + 9] == false); // (950, 950)
 }
+
+// The colour model (colour separation): the absorbance of an ink and of a target in each channel,
+// in Q32 (canvas.hpp). The expected values are ln 2 and ln 255 times 2^32, written in double
+// (allowed in the tests), with a tolerance of 64 units, twice the error of ln_q32 (fixed_math.hpp).
+
+TEST_CASE("path colour: a pure red ink absorbs in green and blue, not in red", "[path][colour]") {
+    const std::uint8_t red[3] = {255, 0, 0};
+    std::uint64_t d[3] = {1, 1, 1};
+    lp::ink_absorbance_q32(red, 0.5, d);
+    const double ln2 = std::log(2.0) * 4294967296.0;
+    CHECK(d[0] == 0u); // red over white: the red channel of the layer is white, T = 1
+    CHECK(std::fabs(static_cast<double>(d[1]) - ln2) <= 64.0);
+    CHECK(std::fabs(static_cast<double>(d[2]) - ln2) <= 64.0);
+    CHECK(d[1] > d[0]);
+    CHECK(d[2] > d[0]);
+}
+
+TEST_CASE("path colour: a black ink absorbs -ln(1 - a) in each channel, a white ink nothing",
+          "[path][colour]") {
+    const std::uint8_t black[3] = {0, 0, 0};
+    const std::uint8_t white[3] = {255, 255, 255};
+    std::uint64_t d[3] = {1, 1, 1};
+    lp::ink_absorbance_q32(black, 0.5, d);
+    const double ln2 = std::log(2.0) * 4294967296.0;
+    for (int c = 0; c < 3; ++c)
+        CHECK(std::fabs(static_cast<double>(d[c]) - ln2) <= 64.0);
+    lp::ink_absorbance_q32(white, 0.5, d);
+    CHECK(d[0] == 0u);
+    CHECK(d[1] == 0u);
+    CHECK(d[2] == 0u);
+}
+
+TEST_CASE("path colour: a black layer at a = 0.999 is clamped to the transmittance 1/255",
+          "[path][colour]") {
+    // 1 - a is 0.001 below the floor 1/255, so the layer absorbs ln 255, the largest absorbance of
+    // the model.
+    const std::uint8_t black[3] = {0, 0, 0};
+    std::uint64_t d[3] = {0, 0, 0};
+    lp::ink_absorbance_q32(black, 0.999, d);
+    const double ln255 = std::log(255.0) * 4294967296.0;
+    for (int c = 0; c < 3; ++c)
+        CHECK(std::fabs(static_cast<double>(d[c]) - ln255) <= 64.0);
+}
+
+TEST_CASE("path colour: the target absorbance of a channel is -ln(channel / 255)",
+          "[path][colour]") {
+    const double ln255 = std::log(255.0) * 4294967296.0;
+    CHECK(lp::target_absorbance_q32(255, false) == 0u);
+    // Channel 0 is read as 1: T = 1/255.
+    CHECK(std::fabs(static_cast<double>(lp::target_absorbance_q32(0, false)) - ln255) <= 64.0);
+    const double half = -std::log(128.0 / 255.0) * 4294967296.0;
+    CHECK(std::fabs(static_cast<double>(lp::target_absorbance_q32(128, false)) - half) <= 64.0);
+}
+
+TEST_CASE("path colour: a solid shape takes no absorbance from 250 up, a photograph does",
+          "[path][colour]") {
+    CHECK(lp::target_absorbance_q32(250, true) == 0u);
+    CHECK(lp::target_absorbance_q32(255, true) == 0u);
+    CHECK(lp::target_absorbance_q32(249, true) > 0u);
+    const double at250 = -std::log(250.0 / 255.0) * 4294967296.0;
+    CHECK(std::fabs(static_cast<double>(lp::target_absorbance_q32(250, false)) - at250) <= 64.0);
+}
+
+TEST_CASE("path canvas: a target pixel is composited over the support colour before its luma", "[path][canvas]") {
+    // A transparent pixel is the support colour, so its luma is the luma of the support.
+    const std::uint8_t dark[3] = {16, 16, 16};
+    const std::uint8_t black[3] = {0, 0, 0};
+    const std::uint8_t white[3] = {255, 255, 255};
+    const std::uint8_t transparent[4] = {255, 0, 0, 0};
+    CHECK(lp::luma_over(transparent, dark) == 16);
+    CHECK(lp::luma_over(transparent, white) == 255);
+    // Half-transparent white over black: each channel is 255 * 128 / 255 = 128, and the luma of grey 128 is 128.
+    const std::uint8_t half_white[4] = {255, 255, 255, 128};
+    CHECK(lp::luma_over(half_white, black) == 128);
+    CHECK(lp::composite_channel(0, 0, 200) == 200);
+    CHECK(lp::composite_channel(255, 255, 7) == 255);
+}

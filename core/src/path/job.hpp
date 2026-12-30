@@ -83,6 +83,7 @@ struct JobNail {
 // The project values the job copied at creation, for the settings and the preview.
 struct JobSource {
     std::string spool_color;     // "#rrggbb" of the spool
+    std::vector<std::string> spool_colors; // "#rrggbb" of each spool of the request, in request order
     double spool_diameter_mm;    // the spool's diameter_mm
     double min_distance_mm;      // compute.json, layouts.<lid>.min_distance_mm
     double string_diameter_mm;   // the diameter used by the computation

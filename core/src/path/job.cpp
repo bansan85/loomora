@@ -268,13 +268,10 @@ Polygon polygon_um(const format::model::Shape &shape) {
     return out;
 }
 
-// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
-// the frame's proportions (frame_window, so that the image is not stretched), as luma over white
-// with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
-// entries. `alpha` receives the alpha of each of these pixels, in the same order.
-std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
-                                         std::uint32_t th, const ImageWindow &win,
-                                         const Adjustments &adj, std::vector<std::uint8_t> &alpha) {
+// The RGBA of the target after the adjustments of compute.json (image_ops, research D2): tw by th pixels,
+// straight alpha.
+std::vector<std::uint8_t> adjusted_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
+                                          const Adjustments &adj) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -284,14 +281,25 @@ std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t
                           scratch.empty() ? nullptr : &scratch[0], scratch.size());
     if (rc < 0 || static_cast<std::size_t>(rc) != bytes)
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "images: the adjustments cannot be applied to the target");
+    return adjusted;
+}
 
+// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
+// the frame's proportions (frame_window, so that the image is not stretched), as luma over the support colour
+// `background` with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
+// entries. `alpha` receives the alpha of each of these pixels, in the same order.
+std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
+                                         std::uint32_t th, const ImageWindow &win,
+                                         const Adjustments &adj, const std::uint8_t background[3],
+                                         std::vector<std::uint8_t> &alpha) {
+    const std::vector<std::uint8_t> adjusted = adjusted_target(rgba, tw, th, adj);
     std::vector<std::uint8_t> luma(static_cast<std::size_t>(win.w) * win.h);
     alpha.assign(luma.size(), 0);
     for (std::uint32_t y = 0; y < win.h; ++y) {
         const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
         for (std::uint32_t x = 0; x < win.w; ++x) {
             const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
-            luma[row + x] = luma_over_white(p);
+            luma[row + x] = luma_over(p, background);
             alpha[row + x] = p[3];
         }
     }
@@ -309,6 +317,43 @@ std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma, 
     for (std::size_t i = 0; i < small.size(); ++i)
         layers[i] = table[small[i]];
     return layers;
+}
+
+// The absorbance planes of the target for the colour model (colour separation, canvas.hpp): for each channel, the
+// adjusted target composited over the support colour, cut to the window and turned upside down as luma_of_target does,
+// box-resampled to nx by ny pixels, then converted to the target absorbance of each value. planes[c] receives nx * ny
+// entries, row by row.
+void target_absorbance_planes(const std::vector<std::uint8_t> &adjusted, std::uint32_t tw, const ImageWindow &win,
+                              const std::uint8_t background[3], bool solid, std::uint32_t nx, std::uint32_t ny,
+                              std::vector<std::int64_t> planes[3]) {
+    // One absorbance per value (256 integer logarithms), then a lookup for each pixel.
+    std::vector<std::int64_t> table(256);
+    for (std::uint32_t v = 0; v < 256; ++v)
+        table[v] = static_cast<std::int64_t>(target_absorbance_q32(static_cast<std::uint8_t>(v), solid));
+    for (std::size_t c = 0; c < 3; ++c) {
+        std::vector<std::uint8_t> channel(static_cast<std::size_t>(win.w) * win.h);
+        for (std::uint32_t y = 0; y < win.h; ++y) {
+            const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
+            for (std::uint32_t x = 0; x < win.w; ++x) {
+                const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
+                channel[row + x] = composite_channel(p[c], p[3], background[c]);
+            }
+        }
+        const std::vector<std::uint8_t> small = box_resample(channel, win.w, win.h, nx, ny);
+        planes[c].resize(small.size());
+        for (std::size_t i = 0; i < small.size(); ++i)
+            planes[c][i] = table[small[i]];
+    }
+}
+
+// The ink of a spool for the colour model (greedy.hpp): the absorbance of one layer of its colour at the transparency
+// of the job. The colour is "#rrggbb", read as background_rgb_of reads it (canvas.hpp).
+Ink ink_of_spool(const std::string &colour, double transparency) {
+    std::uint8_t rgb[3];
+    background_rgb_of(colour, rgb);
+    Ink ink = Ink();
+    ink_absorbance_q32(rgb, transparency, ink.absorbance);
+    return ink;
 }
 
 // ---- the anchored fill (spec 014, research R1) ----
@@ -1784,10 +1829,20 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
         const ImageWindow window = frame_window(tw, th, width_um, height_um);
+        // The support colour: the target is composited over it, for one spool and for several (canvas.hpp).
+        std::uint8_t background[3];
+        background_rgb_of(frame->frame.background, background);
         std::vector<std::uint8_t> alpha;
         const std::vector<std::uint8_t> luma =
-            luma_of_target(target, tw, th, window, adjustments, alpha);
-        canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
+            luma_of_target(target, tw, th, window, adjustments, background, alpha);
+        if (rq.spools.size() > 1) {
+            // Several spools: the search separates the colours, with one residual per channel, so the luma layers
+            // stay unused by the run (colour separation).
+            target_absorbance_planes(adjusted_target(target, tw, th, adjustments), tw, window, background,
+                                     adjustments.solid, size.nx, size.ny, canvas.target_absorbance);
+        } else {
+            canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
+        }
         if (s.vector_mode) {
             // The solid shapes of the image and their pixels on the canvas. The residual error of the run counts
             // these pixels only (FR-011), and a string takes its layers from them only.
@@ -1811,6 +1866,12 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.input.transparency = opacity;
         s.input.max_length = budgets[0];
         s.input.spool_max_length = budgets;
+        if (rq.spools.size() > 1) {
+            // The inks of the spools in request order. shortcut: all spools use the first spool's opacity, as they
+            // use its diameter, per-spool opacities needed when spools differ.
+            for (std::size_t k = 0; k < rq.spools.size(); ++k)
+                s.input.inks.push_back(ink_of_spool(project.spool(rq.spools[k])->spool.color, opacity));
+        }
         s.input.error_threshold_percent = rq.error_threshold_pct;
         s.v_min_distance_um = mm_to_um(min_distance_mm);
         s.v_outline = points_mm_of(frame->frame.outline);
@@ -1914,6 +1975,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.canvas_w = static_cast<std::uint32_t>(size.nx);
         s.canvas_h = static_cast<std::uint32_t>(size.ny);
         s.source.spool_color = spool->spool.color;
+        for (std::size_t k = 0; k < rq.spools.size(); ++k)
+            s.source.spool_colors.push_back(project.spool(rq.spools[k])->spool.color);
         s.source.spool_diameter_mm = spool->spool.diameter_mm;
         s.source.min_distance_mm = min_distance_mm;
         s.source.string_diameter_mm = diameter_mm;

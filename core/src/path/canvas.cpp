@@ -197,14 +197,18 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     return static_cast<std::uint8_t>(sum / 10000);
 }
 
-std::uint8_t luma_over_white(const std::uint8_t *rgba) {
-    // (c a + 255 (255 - a)) / 255 rounded: +127 gives the nearest integer, since 255 is odd and no value is a tie.
-    const std::uint32_t a = rgba[3];
+std::uint8_t composite_channel(std::uint8_t c, std::uint8_t alpha, std::uint8_t background) {
+    // (c a + b (255 - a)) / 255 rounded: +127 gives the nearest integer, since 255 is odd and no value is a tie.
+    const std::uint32_t a = alpha;
+    return static_cast<std::uint8_t>((static_cast<std::uint32_t>(c) * a +
+                                      static_cast<std::uint32_t>(background) * (255u - a) + 127u) /
+                                     255u);
+}
+
+std::uint8_t luma_over(const std::uint8_t *rgba, const std::uint8_t background[3]) {
     std::uint8_t over[3];
-    for (std::size_t k = 0; k < 3; ++k) {
-        const std::uint32_t c = rgba[k];
-        over[k] = static_cast<std::uint8_t>((c * a + 255u * (255u - a) + 127u) / 255u);
-    }
+    for (std::size_t k = 0; k < 3; ++k)
+        over[k] = composite_channel(rgba[k], rgba[3], background[k]);
     return luma_of(over[0], over[1], over[2]);
 }
 
@@ -261,6 +265,33 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid) {
 std::int64_t max_layers_q8(double transparency) {
     // The count of black: luma 1 (0 is read as 1), T = 1/255.
     return layers_of_luma(1, layer_coefficient_q32(layer_transparency_q32(transparency)));
+}
+
+void ink_absorbance_q32(const std::uint8_t rgb[3], double transparency,
+                        std::uint64_t absorbance[3]) {
+    const std::uint64_t a = layer_transparency_q32(transparency);
+    // round(2^32 / 255): the floor of tau, the transmittance of black (1/255).
+    const std::uint64_t floor_q32 = (kOneQ32 + 127) / 255;
+    for (std::size_t c = 0; c < 3; ++c) {
+        // 1 - rgb / 255 in Q32, rounded half up. The product a (1 - rgb / 255) is below 2^32: a
+        // < 1.
+        const std::uint64_t dark = (static_cast<std::uint64_t>(255 - rgb[c]) * kOneQ32 + 127) / 255;
+        std::uint64_t tau = kOneQ32 - mul_q32(a, dark);
+        if (tau < floor_q32)
+            tau = floor_q32;
+        absorbance[c] = static_cast<std::uint64_t>(-ln_q32(tau));
+    }
+}
+
+std::uint64_t target_absorbance_q32(std::uint8_t channel, bool solid) {
+    // A clean white of a solid shape is the paper itself: no absorbance, as luma_layers_q8 has no
+    // layer for it.
+    if (solid && channel >= kSolidWhite)
+        return 0;
+    const std::uint64_t v = channel < 1 ? 1u : channel;
+    // T = v / 255 in Q32, rounded half up: round(v 2^32 / 255) = (2 v 2^32 + 255) / 510.
+    const std::uint64_t t = (2 * v * kOneQ32 + 255) / 510;
+    return static_cast<std::uint64_t>(-ln_q32(t));
 }
 
 double vector_residual_percent(const std::vector<std::int64_t> &target, const std::vector<std::int64_t> &residual,

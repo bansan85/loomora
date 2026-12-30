@@ -545,6 +545,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
         loomora::path::PreviewVisit visit;
         visit.nail = step_nail_of(h, run_nails, steps[i], i);
         visit.rotation = static_cast<loomora::path::Rotation>(steps[i].rotation);
+        visit.spool = steps[i].spool_index;
         in.visits.push_back(visit);
     }
     in.nails = run_nails;
@@ -557,6 +558,14 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
     std::memcpy(in.background_rgb, h.background_rgb, sizeof in.background_rgb);
     in.alpha = h.opacity;
+    // Two or more spools: the colour of each, in request order, for the mixed drawing.
+    if (h.job->source().spool_colors.size() > 1) {
+        for (const std::string &hex : h.job->source().spool_colors) {
+            loomora::path::PreviewInk ink = loomora::path::PreviewInk();
+            rgb_of(hex, ink.rgb);
+            in.inks.push_back(ink);
+        }
+    }
     return in;
 }
 

@@ -51,9 +51,13 @@ ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.
 std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 
-// Luma of an RGBA8 pixel over white (straight alpha, 4 bytes read): each channel c becomes c a / 255 + (255 - a),
-// rounded to the nearest integer, then luma_of. A transparent pixel is white.
-std::uint8_t luma_over_white(const std::uint8_t *rgba);
+// One channel over the support colour (straight alpha): c a / 255 + b (255 - a) / 255, rounded to the nearest integer,
+// where c is the channel of the pixel, a its alpha and b the channel of the support.
+std::uint8_t composite_channel(std::uint8_t c, std::uint8_t alpha, std::uint8_t background);
+
+// Luma of an RGBA8 pixel over the support colour (straight alpha, 4 bytes read): each channel is composite_channel over
+// background[k], then luma_of. A transparent pixel is the support colour. Pre: background has three values.
+std::uint8_t luma_over(const std::uint8_t *rgba, const std::uint8_t background[3]);
 
 // The support colour: the RGB of frame.background ("#rrggbb"). A text that is not that form gives white (the frame is
 // validated by the caller). The support is the paper of the drawing: the canvas colour (research D2, requirements
@@ -82,6 +86,21 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid);
 // most it, so the sums of the greedy stay bounded (greedy.cpp). At a = 0.01 it is 551 layers, about 141,000 units; at
 // a = 0.001 it is 5538 layers, about 1.418e6 units.
 std::int64_t max_layers_q8(double transparency);
+
+// Absorbance of one layer of an ink in each channel, Q32: d_c = -ln(tau_c), tau_c = 1 - a (1 -
+// rgb_c / 255), the transmittance of a layer over white. tau_c is clamped to [1/255, 1], the floor
+// of the luma model. a is clamped by layer_transparency. A white channel gives 0, and a black ink
+// gives -ln(1 - a) in every channel (the luma coefficient).
+/// @pre absorbance has room for three values.
+/// @return absorbance[c] for c = 0 to 2, non-negative.
+void ink_absorbance_q32(const std::uint8_t rgb[3], double transparency,
+                        std::uint64_t absorbance[3]);
+
+// Target absorbance of one channel of a pixel, Q32: -ln(T), T = channel / 255 with the channel read
+// as 1 when it is 0 (T >= 1/255, as luma_layers_q8). A solid shape (`solid`) has T = 1, that is 0,
+// from 250 up.
+/// @return a value in [0, ln 255] in Q32.
+std::uint64_t target_absorbance_q32(std::uint8_t channel, bool solid);
 
 // The residual error of a vector run (FR-011, ADR 0039 point 4): the transmittance error in percent, 100 times the mean
 // over the pixels of the shape (mask true) of |T_target - T_reached|, between 0 and 100. target holds the layer count of
