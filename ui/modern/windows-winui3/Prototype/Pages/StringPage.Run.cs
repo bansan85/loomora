@@ -173,17 +173,17 @@ public sealed partial class StringPage
     }
 
     // A completed run is saved as a result of the project, under its result name, once the name is valid and the editor shows its
-    // String. No question is asked. A refused save keeps the job, and its reason shows in the status.
+    // String. No question is asked. A refused save keeps the job, and its reason shows in the status. A saved run is not saved again.
     private void SaveFinishedRun()
     {
         PathComputationSession job = PathComputationSession.Shared;
-        if (!_editing || job.JobString != _stringId || !SavesRun(job.IsDone, job.Phase, job.Error != null, _saving)
-            || SaveRefusal(job) != null)
+        if (!_editing || job.JobString != _stringId
+            || !SavesRun(job.IsDone, job.Phase, job.Error != null, _saving, job.IsSaved) || SaveRefusal(job) != null)
             return;
         _ = SaveRunAsync();
     }
 
-    // Saves the completed run with the session's save. A saved job is dropped by the session.
+    // Saves the completed run with the session's save. The session keeps the job, marked as saved.
     private async Task SaveRunAsync()
     {
         _saving = true;
@@ -205,9 +205,14 @@ public sealed partial class StringPage
         UpdateRunStatus();
     }
 
-    // Whether a run is saved as a result: it is over, it completed (it was not stopped nor failed), and no save of it is in progress.
-    internal static bool SavesRun(bool done, uint phase, bool failed, bool saving) =>
-        done && phase == PathComputationSession.PhaseFinished && !failed && !saving;
+    // Whether a run is saved as a result: it is over, it completed (it was not stopped nor failed), and it is neither being saved
+    // nor saved.
+    internal static bool SavesRun(bool done, uint phase, bool failed, bool saving, bool saved) =>
+        done && phase == PathComputationSession.PhaseFinished && !failed && !saving && !saved;
+
+    // Whether a start asks before it drops the computation: only an unsaved finished one. A saved one is dropped at once, and a run in
+    // progress is not dropped.
+    internal static bool StartNeedsDiscardPrompt(bool hasJob, bool running, bool saved) => hasJob && !running && !saved;
 
     // True while the session saves the completed run (SaveRunAsync).
     private bool _saving;
@@ -269,7 +274,7 @@ public sealed partial class StringPage
         ProgressLevelText.Text = LowerResolutionUsed(job.Level, ResolutionBox.SelectedIndex)
             ? "Lower resolution used: memory is limited"
             : string.Empty;
-        RunStatusText.Text = job.IsDone ? UnsavedText(job.Phase, SaveRefusal(job)) : string.Empty;
+        RunStatusText.Text = job.IsDone && !job.IsSaved ? UnsavedText(job.Phase, SaveRefusal(job)) : string.Empty;
     }
 
     // The unsaved part of the status of a finished job: a stopped run is not saved, and a finished run that is not saved gives the
@@ -422,17 +427,15 @@ public sealed partial class StringPage
         }
     }
 
-    // The run of a click on Start. An unsaved finished computation is discarded only after the person confirmed it. A refused save
-    // does not start the run.
+    // The run of a click on Start. An unsaved finished computation is discarded only after the person confirmed it. A saved one is
+    // discarded at once. A refused save does not start the run.
     private async Task StartRunAsync()
     {
         PathComputationSession job = PathComputationSession.Shared;
+        if (StartNeedsDiscardPrompt(job.HasJob, job.IsRunning, job.IsSaved) && !await ConfirmDiscardAsync())
+            return;
         if (job.HasJob && !job.IsRunning)
-        {
-            if (!await ConfirmDiscardAsync())
-                return;
             job.Discard();
-        }
         if (!await SaveWithNailRuleAsync())
             return;
         StringParams? saved = JobsEntry.Strings(Session).FirstOrDefault(item => item.Id == _stringId);

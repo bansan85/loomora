@@ -131,6 +131,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // A job that has stopped (finished or stopped by the person) and can be saved or discarded.
     public bool IsDone => HasJob && !_running && (Phase == PhaseFinished || Phase == PhaseStopped);
 
+    // True once the job is saved as a result. A saved job stays until it is discarded or a new run starts: its strings stay drawn.
+    public bool IsSaved { get; private set; }
+
     // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
     // is, spec 006 D-UI2), or null when the request is valid. Only the project is read, as it stands (unsaved changes
     // included): nothing is saved or started. The refusal also gives the reason when the project cannot be read.
@@ -214,6 +217,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
+        IsSaved = false;
         ReadUses(s);
         _running = true;
         Error = null;
@@ -226,12 +230,14 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     }
 
     // Saves the stopped or finished job as a result of the project: the steps, the settings and the thumbnail (built by the
-    // backend), the result object (name and the UTC time from the clock), then the editor stores them. The job is
-    // dropped after a successful save. Returns the editor's result; a refusal is not a change.
+    // backend), the result object (name and the UTC time from the clock), then the editor stores them. A successful save marks
+    // the job as saved, and the job is kept. A saved job is not saved again. Returns the editor's result. A refusal is not a change.
     public async Task<SessionResult> SaveAsync(ProjectSession session, string name)
     {
         if (!IsDone)
             return SessionResult.Fail(Native.ErrInvalid, "Run the computation first.", "The project is unchanged.");
+        if (IsSaved)
+            return SessionResult.Fail(Native.ErrInvalid, "The computation is already saved.", "The project is unchanged.");
         string createdAt = Clock.UtcTimestamp();
         (PathResultParts? parts, string? refusal) = await Task.Run(() => CollectResult(name, createdAt));
         if (parts == null)
@@ -239,7 +245,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
         SessionResult saved = await session.EditAsync(editor => AddResult(editor, parts));
         if (saved.Succeeded)
-            Discard();
+        {
+            IsSaved = true;
+            RaiseChanged();
+        }
         return saved;
     }
 
@@ -494,6 +503,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         Error = null;
         EngineJson = null;
         _freeWhenDone = false;
+        IsSaved = false;
         RaiseChanged();
     }
 
