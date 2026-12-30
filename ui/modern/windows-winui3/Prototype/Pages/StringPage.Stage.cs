@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -17,6 +18,10 @@ public sealed partial class StringPage
 {
     // The longest side of the stage preview copy, in px: the size of research R5 that the preview benchmark measures (spec 012, Q15).
     private const int StagePreviewMaxSide = 512;
+
+    // The view boxes under the stage (ShowNailsBox, ShowPictureBox): the nails and the image are shown. Not stored.
+    private bool _showNails = true;
+    private bool _showImage = true;
 
     // Sets the stage: the layout mode, its automation id and the image preview size. The stage's changes feed the placement.
     private void ConfigureStage()
@@ -43,10 +48,10 @@ public sealed partial class StringPage
         LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
         Stage.SetSupportColour(frame?.Background);
         RefreshAnchoredNails();
-        await StringStage.ShowSupportAsync(Stage, Session, frame, layout, () => ticket == _stageTicket);
+        await StringStage.ShowSupportAsync(Stage, Session, frame, layout, _showNails, () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
-        _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement,
+        _canvas = await StringStage.ShowImageAsync(Stage, Session, _imageId, _geometry, _adjustments, _placement, _showImage,
                                                    () => ticket == _stageTicket);
         if (ticket != _stageTicket)
             return;
@@ -55,6 +60,35 @@ public sealed partial class StringPage
         ShowNoNailZone();
         await RefreshPreviewAsync();
     }
+
+    // A view box under the stage: the stage is drawn again with it. Show nails hides the nails, Show image hides the image. The fixed
+    // nails and the anchored nails do not depend on the image, so Show image leaves them drawn.
+    private void ShowNailsBox_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyShowNails();
+        _ = ShowStageAsync();
+    }
+
+    // Takes the Show nails box as the nails shown (NailsShown). Only that state changes.
+    internal void ApplyShowNails() => _showNails = ShowNailsBox.IsChecked == true;
+
+    // Whether the nails are shown (Show nails).
+    internal bool ShowsNails => _showNails;
+
+    // Enlarge nails: the stage draws each nail at least 5 px across when checked. Show nails keeps its state.
+    private void EnlargeNailsBox_Click(object sender, RoutedEventArgs e) => ApplyEnlargeNails();
+
+    // Takes the Enlarge nails box as the drawing of the stage. Only the size of the nails changes, not which nails are shown.
+    internal void ApplyEnlargeNails() => Stage.EnlargeNails = EnlargeNailsBox.IsChecked == true;
+
+    private void ShowPictureBox_Click(object sender, RoutedEventArgs e)
+    {
+        _showImage = ShowPictureBox.IsChecked == true;
+        _ = ShowStageAsync();
+    }
+
+    // The nails to draw: all of them when Show nails is checked, none otherwise. The nails of a run are kept whole, so they come back.
+    private IReadOnlyList<LayoutNailMm> NailsShown(IReadOnlyList<LayoutNailMm> nails) => _showNails ? nails : Array.Empty<LayoutNailMm>();
 
     // ---- the anchored nails ----
 
@@ -88,6 +122,8 @@ public sealed partial class StringPage
             return;
         _anchoredKey = wanted;
         CancelAnchoredNails();
+        if (wanted is { } key && NoNailAreaNow() == NoNailArea.SolidShapes)
+            _ = ShowSolidZoneAsync(key);
         if (_anchoredQueued)
             return;
         _anchoredQueued = true;
@@ -132,7 +168,7 @@ public sealed partial class StringPage
     private void DrawKeptAnchoredNails(FrameInfo? frame)
     {
         if (frame != null && _anchoredShown is { } shown && StringStage.SameAnchoredRun(shown.Key, CurrentAnchoredKey()))
-            StringStage.DrawAnchoredNails(Stage, frame, shown.Nails);
+            StringStage.DrawAnchoredNails(Stage, frame, NailsShown(shown.Nails));
     }
 
     // Places the anchored nails of the String and draws them, or shows the reason they are not placed. A String that shows no anchored
@@ -166,8 +202,6 @@ public sealed partial class StringPage
         {
             RgbaImage target = await StringStage.TargetAsync(Session, source.Image, geometry, adjustments, placement);
             PlacementGray gray = StringStage.CoverGrayOf(ImagesPage.PlacementGrayOf(target, ImagesPage.PlacementMaxSide), width, height);
-            if (StringStage.NoNailAreaOf(new NoNailRefs(frame.Id, source.Image, type, null, source.Set)) == NoNailArea.SolidShapes)
-                await ShowSolidZoneAsync(key, gray, width, height, cancel);
             SessionResult ensured = await Session.EnsureEditorAsync();
             if (cancel.IsCancellationRequested)
                 return;
@@ -197,7 +231,7 @@ public sealed partial class StringPage
             using NailSet nails = outcome.Nails!;
             List<LayoutNailMm> layout = StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails));
             _anchoredShown = (key, layout);
-            StringStage.DrawAnchoredNails(Stage, frame, layout);
+            StringStage.DrawAnchoredNails(Stage, frame, NailsShown(layout));
             ShowAnchoredRefusal(null);
         }
         catch (ImageException ex)
@@ -229,18 +263,33 @@ public sealed partial class StringPage
 
     // ---- the no-nail zone ----
 
-    // The rings of the solid shapes of the last run that read them, with the key of that run. Null when that read was refused or failed.
+    // The rings of the solid shapes last read, with the key of that read. Null when the read was refused or failed.
     private (AnchoredRunKey Key, List<SupportOutlineMm> Rings)? _solidShown;
+
+    // The ticket of the last solid read: a read that ends after a newer one is dropped.
+    private int _solidTicket;
+
+    // The preview copy of the image the solid rings are read from, with the generation of the project it was made for.
+    private (uint Image, int Generation, BandCopy Copy)? _bandCopy;
+
+    // The support of the String as the project holds it now. Null when it is not in the project.
+    private FrameInfo? FrameNow() => _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
+
+    // The area the no-nail zone of the String is cut from now (StringStage.NoNailAreaOf).
+    private NoNailArea NoNailAreaNow()
+    {
+        string? type = _imageId is uint picture ? JobsEntry.ImageType(Session, picture) : null;
+        return StringStage.NoNailAreaOf(new NoNailRefs(FrameNow()?.Id, _imageId, type, _fixedSetId, _anchoredSetId));
+    }
 
     // Sets the no-nail zone of the stage: the area its nails cannot leave, with the minimum distance of the set that places them
     // (StringStage.NoNailAreaOf). Without an area the zone is cleared. A photograph needs the canvas of its image: the page clears
     // the canvas when the image changes, so the zone waits for the canvas that ShowStageAsync reads. A solid-shape image takes the rings
-    // its run read for the inputs now shown.
+    // read for its image, adjustments and support (ShowSolidZoneAsync).
     private void ShowNoNailZone()
     {
-        FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
-        string? type = _imageId is uint picture ? JobsEntry.ImageType(Session, picture) : null;
-        NoNailArea kind = StringStage.NoNailAreaOf(new NoNailRefs(frame?.Id, _imageId, type, _fixedSetId, _anchoredSetId));
+        FrameInfo? frame = FrameNow();
+        NoNailArea kind = NoNailAreaNow();
         SupportOutlineMm? area = null;
         IReadOnlyList<SupportOutlineMm>? rings = null;
         double minDistanceMm = 0;
@@ -253,31 +302,37 @@ public sealed partial class StringPage
         Stage.SetLayoutNoNailArea(area == null ? rings : new[] { area }, minDistanceMm);
     }
 
-    // The rings of the solid shapes of the String and the minimum distance of its anchored set. No rings while the run of the inputs now
-    // shown has not read them, or while the anchored set has no rules.
+    // The rings of the solid shapes of the String and the minimum distance of its anchored set. No rings while no read has been made for the
+    // image, adjustments and support now shown, or while the anchored set has no rules. The rings of the last read stay while the placement
+    // changes, until the read of the placement now shown ends.
     private (IReadOnlyList<SupportOutlineMm>? Rings, double MinDistanceMm) SolidZoneOf(uint anchored)
     {
-        if (_solidShown is not { } shown || !StringStage.SameAnchoredRun(shown.Key, CurrentAnchoredKey())
+        if (_solidShown is not { } shown || !StringStage.SameBandSource(shown.Key, CurrentAnchoredKey())
             || JobsEntry.AnchoredRulesOf(Session, anchored) is not { } rules)
             return (null, 0);
         return (shown.Rings, rules.MinDistanceMm);
     }
 
-    // Reads the solid shapes of the gray of a run off the UI thread, keeps them with the key of the run, and draws the zone. A read that is
-    // refused or fails clears the zone and is logged. The anchored nails of the run do not depend on it, so the refusal line keeps its text.
-    private async Task ShowSolidZoneAsync(AnchoredRunKey key, PlacementGray gray, double widthMm, double heightMm, CancellationToken cancel)
+    // Reads the solid shapes of the image under the placement of the key off the UI thread, from a preview copy of the image, and draws the
+    // zone. The read runs at each change of the placement, so the zone follows it. A read that is refused or fails clears the zone and is
+    // logged. The anchored nails of a run do not depend on it.
+    private async Task ShowSolidZoneAsync(AnchoredRunKey key)
     {
+        int ticket = ++_solidTicket;
         List<SupportOutlineMm>? rings;
         try
         {
-            rings = await Task.Run(() => StringStage.SolidAreasOf(gray, widthMm, heightMm));
+            BandCopy copy = await BandCopyAsync(key.Source.Image);
+            PlacementGray gray = await StringStage.PreviewGrayAsync(copy, key, StagePreviewMaxSide);
+            (double width, double height) = PlacementGeometry.BoxOf(key.Frame);
+            rings = await Task.Run(() => StringStage.SolidAreasOf(gray, width, height));
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine("loomora: reading the solid shapes of String " + (_stringId?.ToString() ?? "new") + " failed: " + ex);
             rings = null;
         }
-        if (cancel.IsCancellationRequested)
+        if (ticket != _solidTicket)
             return;
         if (rings == null)
         {
@@ -286,8 +341,24 @@ public sealed partial class StringPage
                                     + " could not be read: the no-nail zone is cleared.");
         }
         else
+        {
             _solidShown = (key, rings);
+        }
         ShowNoNailZone();
+    }
+
+    // The preview copy of an image, made once for the project generation it is read in (the copy is kept while the image and the
+    // generation are the same). Throws ImageException when the image cannot be read.
+    private async Task<BandCopy> BandCopyAsync(uint image)
+    {
+        int generation = Session.HandleGeneration;
+        if (_bandCopy is { } kept && kept.Image == image && kept.Generation == generation)
+            return kept.Copy;
+        DecodedImage decoded = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, image));
+        RgbaImage copy = await Images.MakeThumbnailAsync(decoded.Image, StagePreviewMaxSide);
+        var made = new BandCopy(copy, ImageEditPipeline.PreviewBlurScale(decoded.Image.Width, decoded.Image.Height, copy.Width, copy.Height));
+        _bandCopy = (image, generation, made);
+        return made;
     }
 
     // The nailing area of a fixed set at the offset of the set, and its minimum distance. No area when the set is not in the project.

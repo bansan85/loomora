@@ -27,18 +27,22 @@ internal sealed record NoNailRefs(uint? Support, uint? Image, string? ImageType,
 internal sealed record AnchoredRunKey(AnchoredSource Source, ImageGeometry Geometry, ImageAdjustments Adjustments,
                                       StringPlacement Placement, FrameInfo Frame);
 
+// A copy of the image of a String at the stage preview size, and the blur scale of that copy (ImageEditPipeline.PreviewBlurScale).
+internal sealed record BandCopy(RgbaImage Image, double BlurScale);
+
 internal static class StringStage
 {
     private static readonly SupportOutlineMm NoOutline = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
 
-    // Shows the support and the nails of a fixed nail set on the stage. A null frame shows no outline, a null layout no nails.
-    // current tells whether this call is still the latest one: an answer that is no longer current is dropped.
+    // Shows the support and the nails of a fixed nail set on the stage. A null frame shows no outline, a null layout no nails, and
+    // showNails false draws the support without its nails. current tells whether this call is still the latest one: an answer that
+    // is no longer current is dropped.
     internal static async Task ShowSupportAsync(JobStage stage, ProjectSession session, FrameInfo? frame, LayoutInfo? layout,
-                                                Func<bool> current)
+                                                bool showNails, Func<bool> current)
     {
         stage.SetLayoutShapes(frame == null ? NoOutline : StageOutlineOf(frame), Array.Empty<LayoutNailMm>(), frame?.Id);
         stage.SetLayoutNailingArea(null);
-        if (frame == null || layout == null)
+        if (frame == null || layout == null || !showNails)
             return;
         List<LayoutNailMm>? nails = await ReadNailsAsync(session, layout.Id);
         if (!current())
@@ -51,9 +55,10 @@ internal static class StringStage
     // Shows the image of a String on the stage with its rotation and mirrors, its adjustments and its placement. A null image
     // clears the stage's image. Returns the canvas the placement is stored against, or null when it is not known. The canvas is
     // read before the image starts, so the stage never shows the whole image at zoom 100 % while the placement is on its way.
+    // visible false clears the image from the stage and keeps the canvas, so the placement and the no-nail zone keep their size.
     internal static async Task<(int Width, int Height)?> ShowImageAsync(JobStage stage, ProjectSession session, uint? image,
                                                                         ImageGeometry geometry, ImageAdjustments adjustments,
-                                                                        StringPlacement placement, Func<bool> current)
+                                                                        StringPlacement placement, bool visible, Func<bool> current)
     {
         if (image == null)
         {
@@ -63,8 +68,17 @@ internal static class StringStage
         (int Width, int Height)? canvas = await CanvasOrNullAsync(session, image.Value, geometry.RotationDeg);
         if (!current())
             return null;
-        stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Value));
-        stage.Adjustments = ToStageAdjustments(adjustments);
+        if (visible)
+        {
+            stage.Start(null, ImageEdit.None, new ImageEditInput(null, session, image.Value));
+            stage.Adjustments = ToStageAdjustments(adjustments);
+        }
+        else
+        {
+            // shortcut: a hidden image is cleared, so showing it again decodes it again. Upgrade when JobStage can hide its image
+            // and keep it loaded.
+            stage.ClearImage();
+        }
         if (canvas != null)
             stage.Geometry = ToStage(geometry, placement, canvas.Value, stage.ImageBoxSize);
         return canvas;
@@ -236,9 +250,10 @@ internal static class StringStage
         return flat == null ? null : NoNailZone.Moved(StagePointsOf(flat), offset);
     }
 
-    // The image rectangle of a photograph as the stage places it, in mm from the centre of the support (y up): the image fitted in the
-    // support box, zoomed by the placement and centred at its pan. The pan is a fraction of the shown size. Null when the canvas or the
-    // support has no size.
+    // The photograph area of a String as the stage places it, in mm from the centre of the support (y up): the image fitted in the
+    // support box, zoomed by the placement, centred at its pan (a fraction of the shown size) and cut to its crop (fractions of the
+    // shown image, from its top left corner). The crop part outside the image gives no nail, so it is left out. Null when the canvas or
+    // the support has no size, or when the crop holds no part of the image.
     internal static SupportOutlineMm? ImageRectangleMm(StringPlacement placement, (int Width, int Height) canvas,
                                                        (double Width, double Height) supportMm)
     {
@@ -247,12 +262,16 @@ internal static class StringStage
         (double fitWidth, double fitHeight) = FitOf(canvas.Width, canvas.Height, supportMm);
         double width = fitWidth * placement.ZoomPercent / 100;
         double height = fitHeight * placement.ZoomPercent / 100;
-        double x = placement.Pan.X * width;
-        double y = placement.Pan.Y * height;
-        return new SupportOutlineMm(new[]
-        {
-            (x - width / 2, y - height / 2), (x + width / 2, y - height / 2), (x + width / 2, y + height / 2), (x - width / 2, y + height / 2),
-        });
+        double imageLeft = placement.Pan.X * width - width / 2;
+        double imageTop = placement.Pan.Y * height + height / 2;
+        PlacementCrop crop = placement.Crop;
+        double left = Math.Max(imageLeft, imageLeft + crop.Left * width);
+        double right = Math.Min(imageLeft + width, imageLeft + (crop.Left + crop.Width) * width);
+        double top = Math.Min(imageTop, imageTop - crop.Top * height);
+        double bottom = Math.Max(imageTop - height, imageTop - (crop.Top + crop.Height) * height);
+        if (!(right > left && top > bottom))
+            return null;
+        return new SupportOutlineMm(new[] { (left, bottom), (right, bottom), (right, top), (left, top) });
     }
 
     // ---- the anchored nails ----
@@ -267,16 +286,35 @@ internal static class StringStage
     // True when `shown` and `wanted` are keys of the same run: both exist and hold the same inputs. A null key never is the same run.
     internal static bool SameAnchoredRun(AnchoredRunKey? shown, AnchoredRunKey? wanted) => wanted != null && wanted == shown;
 
+    // True when the solid rings of `shown` hold for `wanted`: the same image, geometry, adjustments, anchored set and support. The
+    // placement is not compared, since the rings are read again for each placement. A null key never holds.
+    internal static bool SameBandSource(AnchoredRunKey? shown, AnchoredRunKey? wanted) =>
+        wanted != null && shown != null && shown.Source == wanted.Source && shown.Geometry == wanted.Geometry
+        && shown.Adjustments == wanted.Adjustments && ReferenceEquals(shown.Frame, wanted.Frame);
+
     // The target of an anchored String at full size, with its adjustments applied: the image turned and mirrored, cut to the placement,
     // then adjusted. The job applies the same adjustments to the same target. Throws ImageException when the image cannot be read.
     internal static async Task<RgbaImage> TargetAsync(ProjectSession session, uint image, ImageGeometry geometry,
                                                       ImageAdjustments adjustments, StringPlacement placement)
     {
         DecodedImage source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, image));
-        var edit = new ImageEdit(Brightness: adjustments.Brightness, Contrast: adjustments.Contrast, Gamma: adjustments.Gamma,
-                                 Blur: adjustments.Blur, Threshold: adjustments.Threshold, Grayscale: adjustments.Grayscale,
-                                 Invert: adjustments.Invert);
-        return await ImageEditPipeline.BuildStringPreviewAsync(source.Image, edit, geometry, placement);
+        return await ImageEditPipeline.BuildStringPreviewAsync(source.Image, EditOf(adjustments), geometry, placement);
+    }
+
+    // The adjustments of an image as the edit of its target.
+    private static ImageEdit EditOf(ImageAdjustments adjustments) => new ImageEdit(
+        Brightness: adjustments.Brightness, Contrast: adjustments.Contrast, Gamma: adjustments.Gamma, Blur: adjustments.Blur,
+        Threshold: adjustments.Threshold, Grayscale: adjustments.Grayscale, Invert: adjustments.Invert);
+
+    // The gray of the target of a String built from its preview copy: the copy turned, cut to the placement and adjusted as TargetAsync
+    // does, its luminance capped to maxSide px, and cut to the proportions of the support box. The result is read at the size of the
+    // copy, so it costs little at each change of the placement. Throws ImageException when the target cannot be built.
+    internal static async Task<PlacementGray> PreviewGrayAsync(BandCopy copy, AnchoredRunKey key, int maxSide)
+    {
+        RgbaImage target = await ImageEditPipeline.BuildStringPreviewAsync(copy.Image,
+            ImageEditPipeline.WithPreviewBlur(EditOf(key.Adjustments), copy.BlurScale), key.Geometry, key.Placement);
+        (double width, double height) = PlacementGeometry.BoxOf(key.Frame);
+        return CoverGrayOf(ImagesPage.PlacementGrayOf(target, maxSide), width, height);
     }
 
     // The gray of a target cut to the proportions of its support box, centred, as the core cuts a job target (frame_window). The run
