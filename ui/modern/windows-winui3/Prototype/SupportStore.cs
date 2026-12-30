@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -64,6 +65,10 @@ internal static unsafe class SupportStore
         }
         return rows;
     }
+
+    // The nail sets of a support: the 2D layouts of its frame. A layout of a 3D frame is not counted.
+    public static int NailSetsOf(uint support, IEnumerable<LayoutInfo> layouts) =>
+        layouts.Count(layout => !layout.Is3D && layout.Frame == support);
 
     private static List<string> ItemJsons(ProjectSession session)
     {
