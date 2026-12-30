@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Prototype.Pages;
@@ -34,6 +35,8 @@ internal static class StringsSelfTest
         CheckSetMotifPatterns(failures);
         // The project checks await the core. They run on a worker thread, so that no UI context waits for them.
         Task.Run(() => CheckProjectAsync(failures)).GetAwaiter().GetResult();
+        Task.Run(() => CheckClosedSessionAsync(failures)).GetAwaiter().GetResult();
+        CheckUiQueueClosed(failures);
     }
 
     // The request names the String and carries its compute members, and none of the items the String holds.
@@ -161,6 +164,7 @@ internal static class StringsSelfTest
             await CheckAnchoredRulesRemoved(failures, fixture);
             await CheckStringDefaults(failures, fixture);
             await CheckImageTypeReset(failures, fixture);
+            await CheckRunEndsWithCloseAsync(failures, fixture);
         }
         finally
         {
@@ -262,6 +266,61 @@ internal static class StringsSelfTest
             await JobsEntry.SetImageTypeAsync(f.Session, f.Image, SolidShapes);
         Expect(failures, back.Succeeded, "the image type must change back: " + (backRefusal ?? back.Reason));
         Expect(failures, noReset.Count == 0, "a change that keeps the fills must report no reset");
+    }
+
+    // A run still going when its session closes is stopped and waited for: CloseAsync returns with the run over and its job
+    // dropped. The String takes the anchored set of the fixture with edge rules, as CheckStringDefaults does.
+    private static async Task CheckRunEndsWithCloseAsync(List<string> failures, Fixture f)
+    {
+        (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, Rules("edge", 300));
+        if (!set.Succeeded)
+        {
+            failures.Add("anchored rules must be saved for the run: " + (problem ?? set.Reason));
+            return;
+        }
+        StringParams s = SampleString(5, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool }, Anchored = f.Set.Id };
+        var run = new PathComputationSession();
+        string? refusal = await run.StartAsync(f.Session, s);
+        if (refusal != null)
+        {
+            failures.Add("a run must start for the close check: " + refusal);
+            return;
+        }
+        await run.CloseAsync();
+        Expect(failures, !run.IsRunning && !run.HasJob, "a run closed with its session must end and drop its job");
+    }
+
+    // A session closed before a run starts starts no run: the refusal names the window as closing.
+    private static async Task CheckClosedSessionAsync(List<string> failures)
+    {
+        var run = new PathComputationSession();
+        await run.CloseAsync();
+        using var project = new ProjectSession();
+        string? refusal = await run.StartAsync(project, SampleString(3, 5));
+        Expect(failures, refusal == PathComputationSession.ClosingRefusal, "a closed session must start no run");
+    }
+
+    // The UI queue of a run takes no work once its session is closed. A fake context counts the posted work.
+    private static void CheckUiQueueClosed(List<string> failures)
+    {
+        var ui = new CountingContext();
+        PathComputationSession.QueueUi(ui, closed: false, () => { });
+        PathComputationSession.QueueUi(ui, closed: true, () => { });
+        Expect(failures, ui.Posts == 1, "a closed session must queue no UI work");
+        bool ranClosed = false;
+        PathComputationSession.QueueUi(null, closed: true, () => ranClosed = true);
+        Expect(failures, !ranClosed, "a closed session must run no UI work at once");
+        bool ranOpen = false;
+        PathComputationSession.QueueUi(null, closed: false, () => ranOpen = true);
+        Expect(failures, ranOpen, "an open session without a UI context must run its work at once");
+    }
+
+    // A synchronization context that counts the posted work and runs none of it.
+    private sealed class CountingContext : SynchronizationContext
+    {
+        internal int Posts { get; private set; }
+
+        public override void Post(SendOrPostCallback d, object? state) => Posts++;
     }
 
     // A String of the vector mode, 900 lines and 60 m, with the layout given (null for anchored nails) and no anchored set.

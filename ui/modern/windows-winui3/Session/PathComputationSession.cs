@@ -49,6 +49,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The text of a refusal for memory (LOOMORA_ERR_NO_MEMORY), the same at create and at validate.
     internal const string NoMemoryText = "Not enough memory for this computation";
 
+    // The refusal of a run started once the window is closing (CloseAsync).
+    internal const string ClosingRefusal = "The window is closing.";
+
     // The start of a refusal of the engine (contracts/c-api-path-gpu.md, "Refusals"): shown under the engine control.
     private const string EngineRefusalStart = "engine: ";
 
@@ -84,8 +87,11 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private bool _running;
     private bool _freeWhenDone;
 
-    // Completes when the run ends (after Finish); the items the run uses (FR-015).
-    private TaskCompletionSource<bool>? _ended;
+    // The run of the job: completes once the worker has ended and Finish has run on the UI thread.
+    private Task? _run;
+    // Set when the window or the session closes (CloseAsync): no UI work is queued from then on.
+    private volatile bool _closed;
+    // The items the run uses (FR-015).
     private uint? _frame;
     private uint? _layout;
     private uint? _image;
@@ -159,6 +165,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // geometry and the placement of the String. Returns null when the run started, else the reason it did not.
     public async Task<string?> StartAsync(ProjectSession session, StringParams s)
     {
+        if (_closed)
+            return ClosingRefusal;
         if (_running)
             return "A computation is already running.";
         if (HasJob)
@@ -206,7 +214,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
-        _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         ReadUses(s);
         _running = true;
         Error = null;
@@ -214,7 +221,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         StopReason = 0;
         Lines = 0;
         RaiseChanged();
-        _ = Task.Run(() => RunLoop(job));
+        _run = RunAsync(job);
         return null;
     }
 
@@ -274,15 +281,23 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             _stopRequested = true;
     }
 
-    // Stops the run, waits for its last line and drops the job: nothing from it is saved (FR-015). At once when no run is
-    // in progress.
+    // Stops the run, waits for its worker to end and drops the job: nothing from it is saved (FR-015). At once when no run
+    // has started.
     public async Task StopAndDiscardAsync()
     {
-        Task? ended = _running ? _ended?.Task : null;
+        Task? run = _run;
         Stop();
-        if (ended != null)
-            await ended;
+        if (run != null)
+            await run;
         Discard();
+    }
+
+    // Closes the session with its window: no UI work is queued from now on, the run is stopped and waited for, and the job
+    // is dropped. Nothing from the run is saved.
+    public async Task CloseAsync()
+    {
+        _closed = true;
+        await StopAndDiscardAsync();
     }
 
     // True while a run is in progress and it uses the item (kind, id): its support, its nail layout, its image or one of
@@ -371,7 +386,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
+    // Drops the job: a stopped or finished job at once, a running one after its last line (Finish frees it).
     public void Discard()
     {
         if (_running)
@@ -385,10 +400,18 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     public void Dispose() => Discard();
 
-    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. The progress is read
-    // after each call and holds the counts of the whole job, so a call that adds many lines (a GPU batch) is one update.
-    // Each call's progress is marshalled to the UI thread.
-    private void RunLoop(nint job)
+    // The run: the worker (RunLoop) advances the job, then Finish runs on the UI thread, the context of the start. The task
+    // completes after Finish, so an awaiting caller sees the run over.
+    private async Task RunAsync(nint job)
+    {
+        int rc = await Task.Run(() => RunLoop(job));
+        Finish(rc);
+    }
+
+    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails, and returns the code of
+    // the last call. The progress is read after each call and holds the counts of the whole job, so a call that adds many
+    // lines (a GPU batch) is one update. Each call's progress is marshalled to the UI thread.
+    private int RunLoop(nint job)
     {
         int rc = 0;
         try
@@ -412,8 +435,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         {
             rc = Native.ErrInternal;
         }
-        int result = rc;
-        Post(() => Finish(result));
+        return rc;
     }
 
     // The progress callback of loomora_path_job_advance (after each line, or each batch on the GPU, on the worker thread):
@@ -423,7 +445,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private void Finish(int rc)
     {
         _running = false;
-        _ended?.TrySetResult(true);
         if (rc == Native.ErrNoMemory)
             Error = NoMemoryText;
         else if (rc != 0 && rc != Native.ErrCancelled)
@@ -476,10 +497,16 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         RaiseChanged();
     }
 
-    private void Post(Action action)
+    private void Post(Action action) => QueueUi(_ui, _closed, action);
+
+    // Queues an action on the UI context of a run, or runs it at once when there is none. Nothing is queued once the session
+    // is closed.
+    internal static void QueueUi(SynchronizationContext? ui, bool closed, Action action)
     {
-        if (_ui != null)
-            _ui.Post(_ => action(), null);
+        if (closed)
+            return;
+        if (ui != null)
+            ui.Post(_ => action(), null);
         else
             action();
     }

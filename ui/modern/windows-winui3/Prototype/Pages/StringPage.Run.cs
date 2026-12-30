@@ -27,18 +27,15 @@ public sealed partial class StringPage
     {
         Stage.PathOpened += Stage_PathOpened;
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
-        _previewTimer.Tick += (sender, e) => _ = RefreshPreviewAsync();
+        _previewTimer.Tick += PreviewTimer_Tick;
         _validateTimer.Interval = TimeSpan.FromMilliseconds(200);
-        _validateTimer.Tick += (sender, e) =>
-        {
-            _validateTimer.Stop();
-            RunValidation();
-        };
+        _validateTimer.Tick += ValidateTimer_Tick;
         Notice.WireAll(this);
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
         Loaded += (sender, e) =>
         {
+            _runUnloaded = false;
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
             PathComputationSession.Shared.PropertyChanged += Job_PropertyChanged;
             GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
@@ -48,17 +45,39 @@ public sealed partial class StringPage
             UpdateRunStatus();
             _ = ShowStageAsync();
         };
-        Unloaded += (sender, e) =>
-        {
-            PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
-            GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
-            _previewTimer.Stop();
-        };
+        Unloaded += RunPage_Unloaded;
         DisablePlanned();
         UpdateGpuItem();
         UpdateEngine();
         UpdateLayer();
         UpdateCompare();
+    }
+
+    // The page unloads: the run timers stop, and their ticks do nothing until the page loads again.
+    private void RunPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _runUnloaded = true;
+        PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
+        GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
+        _previewTimer.Stop();
+        _validateTimer.Stop();
+    }
+
+    // The preview timer refreshes the drawing during a run. A tick after the unload stops the timer.
+    private void PreviewTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (_runUnloaded)
+            _previewTimer.Stop();
+        else
+            _ = RefreshPreviewAsync();
+    }
+
+    // The validation timer recomputes the refusal 200 ms after a change. A tick after the unload does nothing.
+    private void ValidateTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        _validateTimer.Stop();
+        if (!_runUnloaded)
+            RunValidation();
     }
 
     // The Show strings box shows or hides the path strings. Nothing is stored: the path is drawn again.

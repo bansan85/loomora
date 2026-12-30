@@ -186,13 +186,12 @@ public sealed partial class ShellWindow : Window
             // The values of the editor are stored first (a refused value keeps the window open), then the unsaved changes are asked about.
             proceed = await CommitOpenEditorAsync() && await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
             if (proceed && PathComputationSession.Shared.IsRunning)
-            {
                 proceed = await RunPrompt.ConfirmStopAsync(RootGrid.XamlRoot,
                                                            "A computation is running. Closing the window stops it.",
                                                            "Stop and close");
-                if (proceed)
-                    await PathComputationSession.Shared.StopAndDiscardAsync();
-            }
+            // The run, if any, is stopped and its worker awaited before the session closes.
+            if (proceed)
+                await PathComputationSession.Shared.CloseAsync();
         }
         finally
         {
