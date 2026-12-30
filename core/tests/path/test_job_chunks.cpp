@@ -11,6 +11,8 @@
 // 24 nails, written to LOOMORA_PATH_TEST_PROJECT in the build directory.
 #include <catch2/catch.hpp>
 
+#include <rapidjson/document.h>
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -45,10 +47,13 @@ int32_t record(void *user, uint64_t done, uint64_t total) {
     return 0; // never cancels
 }
 
-// The reference project with 24 nails, saved and opened through the C API.
-loomora_project *open_reference(fx::Ids *ids) {
+// The reference project with 24 nails, saved and opened through the C API. With `second`, a second spool is added to
+// it, and its id is written there.
+loomora_project *open_reference(fx::Ids *ids, uint32_t *second = nullptr) {
     loomora_editor *editor = nullptr;
     REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, ids, "Path job chunks") == 0);
+    if (second != nullptr)
+        REQUIRE(loomora_editor_add_spool(editor, fx::spool_json().c_str(), second) == 0);
     const int32_t saved = fx::save_project(editor, LOOMORA_PATH_TEST_PROJECT);
     loomora_editor_close(editor);
     REQUIRE(saved == 0);
@@ -314,4 +319,61 @@ TEST_CASE("path admissibility: the table built in several chunks equals one buil
     // Neighbouring nails of the ring are linked by admissible tangents (the test is not vacuous).
     REQUIRE(admissible_count > 0);
     REQUIRE(adjacent_count > 0);
+}
+
+TEST_CASE("path job: several spools are woven in request order, and the result lists them in that order",
+          "[path][spools]") {
+    fx::Ids ids;
+    uint32_t second = 0;
+    loomora_project *project = open_reference(&ids, &second);
+    // The first spool of the request is `ids.spool`, then `second`. Each has a budget of max_length_m (20 mm).
+    const std::string request =
+        "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
+        ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "," +
+        fx::uint_text(second) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\"," +
+        "\"engine\":\"cpu\",\"line_count\":400,\"max_length_m\":0.02,\"error_threshold_pct\":0," +
+        "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"start_nail\":null}";
+    const std::vector<std::uint8_t> target = target_pixels();
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], 64, 64, kAvailableBytes, &job) == 0);
+    for (int i = 0; i < 1000 && progress_of(job).phase < 2u; ++i)
+        REQUIRE(loomora_path_job_advance(job, 100000, nullptr, nullptr) == 0);
+    REQUIRE(progress_of(job).phase >= 2u);
+
+    // Each step names its spool by its position in the request. The steps of the first spool come before those of
+    // the second, and the second starts at the nail where the first ended.
+    const std::vector<loomora_step> steps = steps_of(job);
+    REQUIRE(steps.size() > 1u);
+    bool seen_second = false;
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        INFO("step " << i);
+        REQUIRE(steps[i].spool_index < 2u);
+        if (steps[i].spool_index == 1u) {
+            if (!seen_second) {
+                seen_second = true;
+                CHECK(steps[i].type == 1);
+                if (i > 0)
+                    CHECK(steps[i].nail == steps[i - 1].nail);
+            }
+        } else {
+            CHECK_FALSE(seen_second);
+        }
+    }
+
+    // The result lists the two spools of the request, in request order.
+    const int64_t size = loomora_path_job_result_json(job, "Two spools", "2026-12-29T10:00:00Z", nullptr, 0, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<char> text(static_cast<std::size_t>(size) + 1u);
+    REQUIRE(loomora_path_job_result_json(job, "Two spools", "2026-12-29T10:00:00Z", &text[0], text.size(), nullptr,
+                                         0) == size);
+    rapidjson::Document doc;
+    doc.Parse(&text[0]);
+    REQUIRE_FALSE(doc.HasParseError());
+    REQUIRE(doc["spools"].IsArray());
+    REQUIRE(doc["spools"].Size() == 2u);
+    CHECK(doc["spools"][0]["spool"].GetUint() == ids.spool);
+    CHECK(doc["spools"][1]["spool"].GetUint() == second);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
 }

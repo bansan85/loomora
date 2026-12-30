@@ -181,9 +181,40 @@ void for_each_covered(const GreedyCanvas &canvas, std::int64_t e, const Candidat
     }
 }
 
+// One spool of the run: its budget, its string and the length drawn on it (micrometres). A spool that has not drawn
+// yet has its string at the last nail of the run, with clockwise rotation and no arrival (research D5).
+struct Lane {
+    std::int64_t budget;
+    std::int64_t length;
+    bool used;             // the start record of the spool is written
+    bool done;             // no further line can be drawn on the spool
+    std::size_t nail;      // the nail of the string, when used
+    Rotation rotation;     // the rotation of the string, when used
+    bool arrived;          // a segment of the spool has been drawn
+    double arrival_angle;  // the arrival normal angle of its last segment
+};
+
+// The lane of each spool of the run, in weaving order: the budgets of input.spool_max_length, or max_length alone.
+std::vector<Lane> lanes_of(const GreedyInput &input) {
+    const std::vector<std::int64_t> budgets =
+        input.spool_max_length.empty() ? std::vector<std::int64_t>(1, input.max_length) : input.spool_max_length;
+    std::vector<Lane> lanes;
+    for (std::size_t k = 0; k < budgets.size(); ++k) {
+        const Lane lane = {budgets[k], 0, false, false, 0, kClockwise, false, 0.0};
+        lanes.push_back(lane);
+    }
+    return lanes;
+}
+
+// The candidate chosen for the next line, and the spool that draws it.
+struct Pick {
+    std::size_t lane;
+    Candidate candidate;
+};
+
 class Search {
 public:
-    Search(GreedyInput input, MemoryBudget *budget);
+    Search(GreedyInput input, MemoryBudget *budget, Weaving weaving);
     StopReason run(std::size_t max_lines, GreedyCallback callback, void *user);
     const std::vector<GreedyStep> &steps() const { return steps_; }
     std::size_t lines() const { return lines_; }
@@ -194,9 +225,13 @@ public:
 private:
     void build(std::size_t state, MemoryBudget &budget);
     void subtract_layer(const Candidate &c);
-    StringState string_state() const;
-    bool select(std::size_t state, Candidate &best, bool &positive);
     std::uint64_t error_q32() const;
+    StringState state_of(const Lane &lane) const;
+    void start_lane(std::size_t k);
+    bool select(std::size_t state, const StringState &from, const Lane &lane, Candidate &best, bool &positive);
+    bool try_lane(std::size_t k, Candidate &best, bool &positive);
+    bool next_pick(Pick &pick, bool &positive);
+    void draw(const Pick &pick);
 
     // The input: the canvas is moved into canvas_ (in_ keeps the rest).
     GreedyInput in_;
@@ -209,6 +244,7 @@ private:
     std::int64_t max_layers_;           // the saturation of a layer count, Q8 (max_layers_q8)
     GreedyCanvas canvas_;               // the residual and the mask, the residual updated by each line
     std::vector<std::int64_t> target_;  // the target layers of each pixel, Q8: the residual at the start
+    // The candidates of each state. They depend on the string diameter and the table only, so the spools share them.
     std::vector<std::vector<Candidate> > heaps_;
     std::vector<char> built_;
     std::uint64_t masked_;              // number of masked pixels: the error is their mean
@@ -216,14 +252,11 @@ private:
                                         // subtract_layer. At most masked_ 2^32, below 2^63 for masked_ <= 2^31
                                         // (a canvas of 2^31 pixels)
     std::uint64_t threshold_;           // error_threshold_percent in Q32 percent, converted once
-
-    // The state of the string: the current nail and rotation, the arrival normal angle of the last segment, the
-    // length drawn so far (micrometres, whole).
-    std::size_t cur_;
-    Rotation cur_rot_;
-    bool arrived_;
-    double arrival_angle_;
-    std::int64_t length_;
+    Weaving weaving_;
+    std::vector<Lane> lanes_;
+    std::size_t last_nail_;             // the nail of the last record of the run
+    std::int64_t length_;               // the string drawn on all spools, micrometres
+    bool budget_hit_;                   // a spool has used up its budget
 
     // The state of the run: the records, the lines drawn in all, the user cancel and the final stop (kStopNone while
     // the run can go on).
@@ -233,7 +266,7 @@ private:
     StopReason stop_;
 };
 
-Search::Search(GreedyInput input, MemoryBudget *budget)
+Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
     : in_(std::move(input)),
       unlimited_(std::numeric_limits<std::uint64_t>::max()),
       budget_(budget != nullptr ? *budget : unlimited_),
@@ -248,11 +281,11 @@ Search::Search(GreedyInput input, MemoryBudget *budget)
       masked_(0),
       diff_sum_(0),
       threshold_(percent_to_q32(in_.error_threshold_percent)),
-      cur_(in_.start_nail),
-      cur_rot_(kClockwise),
-      arrived_(false),
-      arrival_angle_(0.0),
+      weaving_(weaving),
+      lanes_(lanes_of(in_)),
+      last_nail_(in_.start_nail),
       length_(0),
+      budget_hit_(false),
       steps_(),
       lines_(0),
       cancelled_(false),
@@ -264,11 +297,9 @@ Search::Search(GreedyInput input, MemoryBudget *budget)
     const detail::ErrorSum initial = detail::initial_error_sum(canvas_, in_.transparency);
     masked_ = initial.count;
     diff_sum_ = initial.sum;
-    GreedyStep start;
-    start.kind = kStepStart;
-    start.nail = cur_;
-    start.winding = kClockwise;
-    steps_.push_back(start);
+    // A single spool writes its start now, so a run that draws no line keeps the start record, as the GPU search does.
+    if (lanes_.size() == 1)
+        start_lane(0);
 }
 
 // Builds the heap of a state from the admissible candidates with a positive gain on the current residual. A later
@@ -323,16 +354,20 @@ std::uint64_t Search::error_q32() const {
     return masked_ == 0 ? 0 : detail::percent_q32(diff_sum_, masked_);
 }
 
-// The string state that the step lengths of this search are measured from (detail::step_length_um).
-StringState Search::string_state() const {
-    StringState state = {cur_, cur_rot_, arrived_, arrival_angle_};
+// The string state of a spool, from which its step lengths are measured (detail::step_length_um).
+StringState Search::state_of(const Lane &lane) const {
+    if (!lane.used) {
+        const StringState fresh = {last_nail_, kClockwise, false, 0.0};
+        return fresh;
+    }
+    const StringState state = {lane.nail, lane.rotation, lane.arrived, lane.arrival_angle};
     return state;
 }
 
-// Finds the best candidate of the state that fits the string budget. `positive` tells whether the state has a
-// candidate with a gain above zero, fitting or not. The chosen candidate is removed from the heap; the caller puts it
-// back.
-bool Search::select(std::size_t state, Candidate &best, bool &positive) {
+// Finds the best candidate of the state `state` that fits the budget of `lane`, from the string state `from`. `positive`
+// tells whether the state has a candidate with a gain above zero, fitting or not. The chosen candidate stays in the
+// heap, so a spool that is not drawn leaves the heap as it was.
+bool Search::select(std::size_t state, const StringState &from, const Lane &lane, Candidate &best, bool &positive) {
     std::vector<Candidate> &heap = heaps_[state];
     std::vector<Candidate> aside;
     bool found = false;
@@ -348,12 +383,16 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
             std::push_heap(heap.begin(), heap.end(), LowerPriority());
             continue;
         }
-        if (length_ + detail::step_length_um(in_, string_state(), top) <= in_.max_length) {
+        if (lane.length + detail::step_length_um(in_, from, top) <= lane.budget) {
             best = top;
             found = true;
             break;
         }
         aside.push_back(top);
+    }
+    if (found) {
+        heap.push_back(best);
+        std::push_heap(heap.begin(), heap.end(), LowerPriority());
     }
     positive = found || !aside.empty();
     for (std::size_t k = 0; k < aside.size(); ++k) {
@@ -363,11 +402,101 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
     return found;
 }
 
+// The best candidate of spool `k` that fits its budget (see select). Builds the heap of the state when needed.
+bool Search::try_lane(std::size_t k, Candidate &best, bool &positive) {
+    const StringState from = state_of(lanes_[k]);
+    const std::size_t state = 2 * from.nail + static_cast<std::size_t>(from.rotation);
+    if (!built_[state])
+        build(state, budget_);
+    return select(state, from, lanes_[k], best, positive);
+}
+
+// Chooses the spool and the candidate of the next line. Sequential: the first spool that has a candidate, in the order
+// of the spools. Interleaved: the candidate of largest gain over the spools, a tie going to the earlier spool. A spool
+// whose candidates do not fit its budget, or that has none, is done for the rest of the run. An unused spool of an
+// interleaved run stays open, since the last nail of the run moves. `positive` tells whether some spool has a candidate
+// with a gain above zero that does not fit its budget. Returns false when no spool can draw.
+bool Search::next_pick(Pick &pick, bool &positive) {
+    positive = false;
+    for (std::size_t k = 0; k < lanes_.size(); ++k) {
+        Lane &lane = lanes_[k];
+        if (!lane.done && lane.length >= lane.budget) {
+            lane.done = true;
+            budget_hit_ = true;
+        }
+    }
+    bool found = false;
+    for (std::size_t k = 0; k < lanes_.size(); ++k) {
+        Lane &lane = lanes_[k];
+        if (lane.done)
+            continue;
+        Candidate best = Candidate();
+        bool any = false;
+        const bool fits = try_lane(k, best, any);
+        positive = positive || any;
+        if (fits) {
+            if (!found || best.gain > pick.candidate.gain) {
+                pick.lane = k;
+                pick.candidate = best;
+                found = true;
+            }
+            if (weaving_ == kWeaveSequential)
+                return true;
+        } else if (lane.used || weaving_ == kWeaveSequential) {
+            lane.done = true;
+            budget_hit_ = budget_hit_ || any;
+        }
+    }
+    return found;
+}
+
+// Writes the start record of spool `k`: its string starts at the last nail of the run, with clockwise rotation.
+void Search::start_lane(std::size_t k) {
+    Lane &lane = lanes_[k];
+    lane.used = true;
+    lane.nail = last_nail_;
+    lane.rotation = kClockwise;
+    lane.arrived = false;
+    lane.arrival_angle = 0.0;
+    GreedyStep start = GreedyStep();
+    start.kind = kStepStart;
+    start.nail = lane.nail;
+    start.winding = kClockwise;
+    start.spool = k;
+    steps_.push_back(start);
+}
+
+// Draws the line of `pick`. The spool gets its start record first when it has not drawn yet.
+void Search::draw(const Pick &pick) {
+    Lane &lane = lanes_[pick.lane];
+    if (!lane.used)
+        start_lane(pick.lane);
+    const Candidate &c = pick.candidate;
+    const std::int64_t step = detail::step_length_um(in_, state_of(lane), c);
+    subtract_layer(c);
+    lane.length += step;
+    length_ += step;
+    ++lines_;
+    lane.nail = c.nail;
+    lane.rotation = c.rotation;
+    lane.arrived = true;
+    lane.arrival_angle = c.arrive_angle;
+    last_nail_ = c.nail;
+
+    GreedyStep record = GreedyStep();
+    record.kind = kStepSegment;
+    record.nail = c.nail;
+    record.winding = c.rotation;
+    record.spool = pick.lane;
+    record.length_um = step;
+    steps_.push_back(record);
+}
+
 // The lines of the run, resumed from the state left by the previous call. Stop conditions in the order of
 // data-model.md: line limit (the call returns, the run can go on), error threshold (checked before the length cap,
-// owner decision 2026-11-25), length limit; then no candidate with a positive gain (no_improvement), no candidate
-// fitting the budget (length_limit), then the user cancel, checked before a line is drawn. The other stops are final:
-// every later call returns them. The callback is called after each drawn line.
+// owner decision 2026-11-25), length limit; then no spool that can draw: length_limit when a budget was used up or
+// a candidate does not fit it, else no_improvement, then the user cancel, checked before a line is drawn. The other
+// stops are final: every later call returns them. The callback is called after each drawn line.
 StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *user) {
     if (stop_ != kStopNone)
         return stop_;
@@ -378,18 +507,11 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
             stop_ = kStopErrorThreshold;
             return stop_;
         }
-        if (length_ >= in_.max_length) {
-            stop_ = kStopLengthLimit;
-            return stop_;
-        }
 
-        const std::size_t state = 2 * cur_ + static_cast<std::size_t>(cur_rot_);
-        if (!built_[state])
-            build(state, budget_);
-        Candidate best = Candidate();
+        Pick pick = Pick();
         bool positive = false;
-        if (!select(state, best, positive)) {
-            stop_ = positive ? kStopLengthLimit : kStopNoImprovement;
+        if (!next_pick(pick, positive)) {
+            stop_ = (budget_hit_ || positive) ? kStopLengthLimit : kStopNoImprovement;
             return stop_;
         }
         if (cancelled_) {
@@ -397,25 +519,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
             return stop_;
         }
 
-        // Draw the line: the length, the residual and the transmittance error (subtract_layer), the new state. The
-        // candidate stays in the heap of its state, with its gain before the update as an upper bound.
-        const std::int64_t step = detail::step_length_um(in_, string_state(), best);
-        subtract_layer(best);
-        length_ += step;
-        ++lines_;
-        heaps_[state].push_back(best);
-        std::push_heap(heaps_[state].begin(), heaps_[state].end(), LowerPriority());
-        cur_ = best.nail;
-        cur_rot_ = best.rotation;
-        arrived_ = true;
-        arrival_angle_ = best.arrive_angle;
-
-        GreedyStep record;
-        record.kind = kStepSegment;
-        record.nail = best.nail;
-        record.winding = best.rotation;
-        steps_.push_back(record);
-
+        draw(pick);
         if (callback != nullptr && callback(user, lines_, max_lines) != 0)
             cancelled_ = true;
     }
@@ -560,11 +664,12 @@ ErrorSum initial_error_sum(const GreedyCanvas &canvas, double transparency) {
 // The pimpl of GreedySearch: the search of the anonymous namespace, owned by the public class.
 struct GreedySearch::Impl {
     Search search;
-    Impl(GreedyInput input, MemoryBudget *budget) : search(std::move(input), budget) {}
+    Impl(GreedyInput input, MemoryBudget *budget, Weaving weaving)
+        : search(std::move(input), budget, weaving) {}
 };
 
-GreedySearch::GreedySearch(GreedyInput input, MemoryBudget *budget)
-    : impl_(new Impl(std::move(input), budget)) {}
+GreedySearch::GreedySearch(GreedyInput input, MemoryBudget *budget, Weaving weaving)
+    : impl_(new Impl(std::move(input), budget, weaving)) {}
 
 GreedySearch::~GreedySearch() {}
 

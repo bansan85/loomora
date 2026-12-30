@@ -341,7 +341,7 @@ TEST_CASE("a light copy is refused with the field image, which has no target", "
     loomora_project_close(light);
 }
 
-TEST_CASE("no spool or two spools are refused with the field spools and the reason Select one spool", "[path]") {
+TEST_CASE("no spool is refused with the reason Select at least one spool", "[path][spools]") {
     fstest::ScratchDir dir("path-validate-spools");
 
     Variant none;
@@ -351,8 +351,12 @@ TEST_CASE("no spool or two spools are refused with the field spools and the reas
     REQUIRE(open_project(none, dir.file("no-spool.loomora"), &b0, &p0) == 0);
     REQUIRE(p0 != nullptr);
     check_refused(p0, request_text(b0.ids.frame, b0.ids.layout, b0.ids.image, "[]", "null"), "spools",
-                  "Select one spool");
+                  "Select at least one spool.");
     loomora_project_close(p0);
+}
+
+TEST_CASE("two spools of the project are accepted, a spool that the project lacks is refused", "[path][spools]") {
+    fstest::ScratchDir dir("path-validate-two-spools");
 
     Variant two;
     two.spools = 2;
@@ -361,7 +365,15 @@ TEST_CASE("no spool or two spools are refused with the field spools and the reas
     REQUIRE(open_project(two, dir.file("two-spools.loomora"), &b2, &p2) == 0);
     REQUIRE(p2 != nullptr);
     REQUIRE(b2.spools.size() == 2u);
-    check_refused(p2, valid_request(b2), "spools", "Select one spool");
+
+    int32_t rc = -1;
+    validate(p2, valid_request(b2), &rc);
+    CHECK(rc == 0);
+
+    check_refused(p2,
+                  request_text(b2.ids.frame, b2.ids.layout, b2.ids.image,
+                               spools_text({b2.spools[0], 999u}), "null"),
+                  "spools", "no such spool in the project");
     loomora_project_close(p2);
 }
 

@@ -427,20 +427,62 @@ TEST_CASE("path request: gpu_adapter is hardware or software", "[path]") {
     }
 }
 
-TEST_CASE("path request: strategy interleaved is refused", "[path]") {
-    // data-model.md, request table, field strategy: Default "sequential", Rule "`interleaved` refused: field
-    // `strategy`".
-    refused(request("\"strategy\":\"interleaved\""), "strategy");
-    accepted(request("\"strategy\":\"sequential\""));
+TEST_CASE("path request: strategy is sequential or interleaved, sequential when absent", "[path][spools]") {
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request("\"strategy\":\"interleaved\""), r, message) == 0);
+    CHECK(r.strategy == lp::kInterleaved);
+    REQUIRE(parse(request("\"strategy\":\"sequential\""), r, message) == 0);
+    CHECK(r.strategy == lp::kSequential);
+    REQUIRE(parse(request_spools("[4]"), r, message) == 0);
+    CHECK(r.strategy == lp::kSequential);
+    refused(request("\"strategy\":\"random\""), "strategy");
 }
 
-TEST_CASE("path request: spools is an array of exactly one id", "[path]") {
-    // data-model.md, request table, field spools: Type "array of one id", Rule "exactly one id, and it exists (...
-    // none or several is refused with the field `spools`, research D15)". The existence is checked by the project.
-    refused(request_spools("[]"), "spools");
-    refused(request_spools("[4,5]"), "spools");
+TEST_CASE("path request: spools takes one or more distinct ids, in the order given", "[path][spools]") {
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request_spools("[4]"), r, message) == 0);
+    REQUIRE(r.spools.size() == 1);
+    CHECK(r.spools[0] == 4);
+    CHECK(r.spool == 4);
+
+    REQUIRE(parse(request_spools("[4,5]"), r, message) == 0);
+    REQUIRE(r.spools.size() == 2);
+    CHECK(r.spools[0] == 4);
+    CHECK(r.spools[1] == 5);
+    CHECK(r.spool == 4);
+
+    REQUIRE(parse(request_spools("[7,4,5]"), r, message) == 0);
+    REQUIRE(r.spools.size() == 3);
+    CHECK(r.spools[0] == 7);
+    CHECK(r.spools[1] == 4);
+    CHECK(r.spools[2] == 5);
+    CHECK(r.spool == 7);
+}
+
+TEST_CASE("path request: zero spools is refused with the reason Select at least one spool", "[path][spools]") {
+    const std::string message = refused(request_spools("[]"), "spools");
+    CHECK(message == "spools: Select at least one spool.");
     refused(request_spools("4"), "spools");
-    accepted(request_spools("[4]"));
+}
+
+TEST_CASE("path request: a spool listed twice is refused", "[path][spools]") {
+    refused(request_spools("[4,4]"), "spools");
+    refused(request_spools("[4,5,4]"), "spools");
+}
+
+TEST_CASE("path request: several spools run on the CPU: auto takes it, gpu is refused", "[path][spools]") {
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request_spools("[4,5]"), r, message) == 0);
+    CHECK(r.engine == lp::kEngineCpu);
+    refused("{\"frame\":1,\"layout\":2,\"image\":3,\"spools\":[4,5],\"engine\":\"gpu\"}", "engine");
+}
+
+TEST_CASE("path request: a vector run takes one spool", "[path][spools][vector]") {
+    refused("{\"frame\":1,\"layout\":2,\"image\":3,\"spools\":[4,5],\"mode\":\"vector\",\"fill_pattern\":\"hatching\"}",
+            "spools");
 }
 
 TEST_CASE("path request: start_nail is a nail id or null", "[path]") {

@@ -79,10 +79,16 @@ struct GreedyInput {
     std::size_t start_nail;
     std::int64_t max_length;         // string budget, micrometres
     double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
+    // String budget of each spool, micrometres, in weaving order (one spool each). Empty: one spool with max_length.
+    std::vector<std::int64_t> spool_max_length;
 };
 
+// How the spools of a run are woven. kWeaveSequential weaves each spool until its budget is used, then the next one
+// starts. kWeaveInterleaved draws, at each line, the candidate of largest gain among the spools that have length left.
+enum Weaving { kWeaveSequential, kWeaveInterleaved };
+
 struct GreedyResult {
-    std::vector<GreedyStep> steps;  // lines = steps.size() - 1
+    std::vector<GreedyStep> steps;  // a start for each spool drawn, then one record per line
     StopReason stop;
     std::size_t lines;
     double length_um;               // string used, micrometres
@@ -100,8 +106,10 @@ class GreedySearch : public LineSearch {
 public:
     // `budget` is charged with the tables of the search and with the candidate heap of each state the run builds. Null
     // means no limit. A charge that does not fit throws MemoryBudgetExceeded from the constructor or from run, and the
-    // search must not run again after that. Pre: the budget outlives the search.
-    explicit GreedySearch(GreedyInput input, MemoryBudget *budget = nullptr);
+    // search must not run again after that. `weaving` orders the spools of input.spool_max_length. Pre: the budget
+    // outlives the search.
+    explicit GreedySearch(GreedyInput input, MemoryBudget *budget = nullptr,
+                          Weaving weaving = kWeaveSequential);
     ~GreedySearch() override;
     GreedySearch(const GreedySearch &) = delete;
     GreedySearch &operator=(const GreedySearch &) = delete;

@@ -522,7 +522,9 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 
 The rendering differs significantly between the two: the user must be able to **compare the simulations** before choosing. Each instruction carries a spool identifier.
 
-**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Parameters sub-tab of the String tab and the Spools tab offer no weaving strategy choice. The path is computed sequentially, the only strategy the backend computes.
+**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Parameters sub-tab of the String tab and the Spools tab offer a weaving strategy choice only when several spools are chosen. With one spool the path is computed sequentially. With several spools both strategies are offered:
+- **Sequential**: the spools are woven one after the other, in the order of the list. Each spool is woven until its budget is used (its available length, capped by `max_length_m`), or the error threshold or the line count is reached. The next spool then starts at the nail where the previous one ended.
+- **Interleaved**: at each line, the candidate segment with the largest error reduction is taken among the spools that still have length. Each spool continues from its own last nail. A spool not yet used starts at the nail where the last segment ended. A tie goes to the spool earlier in the list.
 
 ---
 
