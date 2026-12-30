@@ -114,7 +114,7 @@ endif()
 #   gnustl defines std::future only when ATOMIC_INT_LOCK_FREE > 1 (not for armeabi, ARMv5TE): NANOFLANN_NO_THREADS,
 #   the switch of nanoflann itself, removes the concurrent build (a tree asked for more than one thread throws). The
 #   backend builds its trees with one thread (n_thread_build is 1, the default of KDTreeSingleIndexAdaptorParams,
-#   core/src/path/admissibility.cpp), which never reaches that branch, so the behaviour is the same.
+#   core/src/path/admissibility.cpp), which never reaches that branch, so the behavior is the same.
 set(LOOMORA_NANOFLANN_ANDROID_LOG2_SHIM OFF)
 set(LOOMORA_NANOFLANN_ANDROID_NO_THREADS OFF)
 if(LOOMORA_TARGET_ANDROID)

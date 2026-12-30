@@ -38,13 +38,13 @@ typedef struct loomora_report loomora_report;
 #define LOOMORA_ERR_NO_MEMORY -16              /* allocation failed */
 #define LOOMORA_ERR_READ_ONLY_PROJECT -17      /* edit of a light project */
 #define LOOMORA_ERR_NOT_FOUND -18              /* unknown kind, identifier or entry */
-#define LOOMORA_ERR_CANCELLED -19              /* the progress callback asked to stop */
+#define LOOMORA_ERR_CANCELED -19              /* the progress callback asked to stop */
 #define LOOMORA_ERR_HAS_DEPENDENTS -20         /* the edit needs confirmation: dependents listed */
 #define LOOMORA_ERR_INVALID_ITEM -21           /* the item does not satisfy the data model */
 #define LOOMORA_ERR_TOO_LARGE_FOR_PLATFORM -22 /* an offset the platform cannot address */
 
 /* Progress callback: called about every 4 MiB processed with the bytes done and the total
-   (0 when unknown). A non-zero return cancels the operation with LOOMORA_ERR_CANCELLED and, for
+   (0 when unknown). A non-zero return cancels the operation with LOOMORA_ERR_CANCELED and, for
    a save, leaves the previous file intact. */
 typedef int32_t (*loomora_progress_fn)(void *user, uint64_t done, uint64_t total);
 
@@ -225,12 +225,12 @@ LOOMORA_API int32_t loomora_editor_add_layout(loomora_editor *e, uint32_t frame,
                                               const loomora_nail *nails, size_t count, uint32_t *id);
 LOOMORA_API int32_t loomora_editor_layout_set_label(loomora_editor *e, uint32_t layout, uint32_t nail_id,
                                                     const char *label_or_null); /* NULL removes it */
-/* The offset of a layout on its support, in mm from the centre of the support: x_mm to the right, y_mm up. The
+/* The offset of a layout on its support, in mm from the center of the support: x_mm to the right, y_mm up. The
    nails of the layout are not moved. Both values must be finite; otherwise LOOMORA_ERR_INVALID_ITEM (the offset
    is unchanged). Returns 0, LOOMORA_ERR_NOT_FOUND for an unknown layout, or LOOMORA_ERR_INVALID for a NULL editor.
    A layout is read back with loomora_project_item_json (the members x_mm and y_mm). */
 LOOMORA_API int32_t loomora_editor_layout_set_offset(loomora_editor *e, uint32_t layout, double x_mm, double y_mm);
-/* The width of an image in centimetres, the width_cm member: the size of the image on the support, used for
+/* The width of an image in centimeters, the width_cm member: the size of the image on the support, used for
    the display of the image and the preview of its nails only (no placement reads it). The value must be
    finite, above 0 and at most 1000; otherwise LOOMORA_ERR_INVALID_ITEM (the width is unchanged). Returns 0,
    LOOMORA_ERR_NOT_FOUND for an unknown image, or LOOMORA_ERR_INVALID for a NULL editor. No result changes.
@@ -303,7 +303,7 @@ LOOMORA_API int32_t loomora_editor_set_result_bookmarks(loomora_editor *e, uint3
                                                         const char *json);
 
 /* Validates the staged project, writes a new archive and replaces `path` atomically: after any
-   failure, including LOOMORA_ERR_CANCELLED from the progress callback, the previous file is intact
+   failure, including LOOMORA_ERR_CANCELED from the progress callback, the previous file is intact
    and no temporary file is left. `modified_at` is the caller's time. `options`: LOOMORA_SAVE_*.
    `report` (may be NULL) receives a report to free with loomora_report_free: the warnings after a
    success, the cause after a failure. */
@@ -368,11 +368,11 @@ LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *
    LOOMORA_ERR_INVALID_ITEM). */
 LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
 
-/* Validates and normalises the text of compute.json (the compute parameters; ADR 0025, spec 014)
+/* Validates and normalizes the text of compute.json (the compute parameters; ADR 0025, spec 014)
    against the items of `e` (read only: nothing is staged, use loomora_editor_set_compute to store
    the result). `json` is a NUL-terminated UTF-8 JSON object. Variable-size result: returns the
-   length of the normalised JSON (compact, members in their input order, unknown members kept, the
-   defaults of the page added, the rotation of an image normalised to [0, 360)) and writes it to buf
+   length of the normalized JSON (compact, members in their input order, unknown members kept, the
+   defaults of the page added, the rotation of an image normalized to [0, 360)) and writes it to buf
    only when cap is at least that length (no NUL is written), or returns a negative LOOMORA_ERR_*.
    An id of a layouts or images entry that names no item of `e` is pruned: the entry is removed, and
    a spool of the spools of a String that names no spool is removed from its array (the others keep
@@ -418,7 +418,7 @@ LOOMORA_API int64_t loomora_jobs_nail_sources(const char *compute_json, const lo
    {"max_length_m": <number or null>, "line_count": <integer or null>} to buf when cap is large
    enough, and returns its length in bytes, or a negative LOOMORA_ERR_* (LOOMORA_ERR_INVALID_ITEM
    when string_json is not a JSON object). max_length_m is the available length of the first spool
-   of the String, in metres. line_count is that length over the smaller side of the nails of the
+   of the String, in meters. line_count is that length over the smaller side of the nails of the
    layout that the String names, or else over the smaller side of the outline of its support,
    rounded half away from zero, at least 1 and at most 100000. Each is null when its value cannot be
    computed: no spool length, or a missing support or layout, or a side of 0. Thread-safety: as

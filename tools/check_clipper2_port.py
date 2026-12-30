@@ -82,7 +82,7 @@ def parse_dump(text, source):
             number, row = take("a vertex line")
             fields = row.split()
             if len(fields) != 2 or not all(COORDINATE_RE.match(field) for field in fields):
-                raise DumpError("%s:%d: expected '<x> <y>' in micrometres, found '%s'"
+                raise DumpError("%s:%d: expected '<x> <y>' in micrometers, found '%s'"
                                 % (source, number, row))
             points.append((int(fields[0]), int(fields[1])))
         paths.append((closed, points))

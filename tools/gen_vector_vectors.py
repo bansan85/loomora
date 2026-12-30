@@ -15,7 +15,7 @@ compare the strings of the backend with these sets.
 
 Rules, written apart from the C++ backend (spec 010 FR-002, FR-003, FR-005, FR-007, research R-03, R-04, R-06,
 R-07, R-08, R-10, D5):
-  - Admissible string: two different nails, a centre distance of at least the layout minimum distance, a segment
+  - Admissible string: two different nails, a center distance of at least the layout minimum distance, a segment
     that lies inside the shape or on its outline (1 um tolerance), and no other nail within the nail radius plus
     half the string diameter plus 1 um of at least one of the segments the string can follow: the tangents of the
     end nails, one per pair of winding directions (spec 006 FR-002, D4 and D6). Their ends are rounded to um, and the
@@ -25,12 +25,12 @@ R-07, R-08, R-10, D5):
     corner is a nail unless it is strictly nearer than the minimum distance to a motif nail or to an earlier kept
     corner. Outer corners come first, then hole corners. The corner nails are layout nails: they block the strings
     and are outline nodes, and they take no hatching part.
-  - Support edge: the support is the unclipped frame of FRAME_UM, centred on the origin (SUPPORT_UM). A motif nail
+  - Support edge: the support is the unclipped frame of FRAME_UM, centered on the origin (SUPPORT_UM). A motif nail
     or a corner strictly nearer than the minimum distance to its outline is dropped first, with the strings that end
     on it (run_motif, nails_clear_of_edge). A dropped nail blocks nothing: the corners and the strings are made from
     the kept nails. A layout nail of the Eulerian path that is strictly nearer is refused: it cuts its cycle, and the
     sides that end on it are left out (plan_eulerian, cut_cycle_at_refused).
-  - Hatching: lines at the stored angle, offset from the centre of the outer bounding box, N = floor(W / step)
+  - Hatching: lines at the stored angle, offset from the center of the outer bounding box, N = floor(W / step)
     lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once. The
     outline sides are strings too: the hatching and corner nails on each outline cycle, in order along it, joined
     pair by pair and the last with the first. They are not tested for admissibility, because every outline nail is
@@ -41,7 +41,7 @@ R-07, R-08, R-10, D5):
     Every outline side must be a Delaunay edge, which the generator checks, so the constrained triangulation of
     FR-005 equals the Delaunay one. An empty circle through four or more nails is accepted only when every
     diagonal of its polygon lies outside the shape, so the strings inside the shape do not depend on the choice.
-  - Polygonal patterns: pure lattices centred on the centre of the outer bounding box (squares, diamonds and
+  - Polygonal patterns: pure lattices centered on the center of the outer bounding box (squares, diamonds and
     honeycomb). A candidate edge is a pair of nails one cell apart (within 3 um), and it is a string when it is
     admissible. The nails are the ends of the kept edges and the corner nails, and the corner nails block the edges.
   - Eulerian path: nails along each outline cycle with every corner, each side cut into equal parts of at least
@@ -73,11 +73,11 @@ HATCH_ANGLE_DEG = 45
 HATCH_STEP_UM = 5000            # 5 mm (Q-1)
 TRIANGULATION_SPACING_UM = 10000  # 10 mm, the default spacing_mm of the parameter table
 LATTICE_CELL_UM = 10000         # 10 mm, the default cell_size_mm of the parameter table
-LATTICE_RANGE = 6               # lattice cells generated on each side of the centre
-LATTICE_TOLERANCE_UM = 3        # rounding of two lattice nodes to micrometres (job.cpp kLatticeToleranceUm)
+LATTICE_RANGE = 6               # lattice cells generated on each side of the center
+LATTICE_TOLERANCE_UM = 3        # rounding of two lattice nodes to micrometers (job.cpp kLatticeToleranceUm)
 CONTOUR_SPACING_UM = 5000       # outline nails of the Eulerian path, parts of at least 5 mm (spec US1)
 RASTER_PX = 100                 # side of the gray raster of a test scene, 1 px per mm (test_vector_run.cpp kSidePx)
-FRAME_UM = 100000               # side of the frame of the raster, centred on the origin (test_vector_run.cpp kSideMm)
+FRAME_UM = 100000               # side of the frame of the raster, centered on the origin (test_vector_run.cpp kSideMm)
 CORNER_ARM = 4                  # arm of the sharp corner test, in pixels (singular.hpp kCornerArm)
 CORNER_COS2_NUM = 3             # cos^2 of the 30 degree corner angle is 3 / 4 (singular.hpp kCornerCos2Num, Den)
 CORNER_COS2_DEN = 4
@@ -97,7 +97,7 @@ def square(x0, y0, side):
 # MIN_DISTANCE_UM from the edge is kept, so no reference nail is refused (48 mm).
 IMAGE_EDGE_UM = FRAME_UM // 2 - MIN_DISTANCE_UM
 
-# Reference images in micrometres. "outer" lists the outer cycles, "holes" the inner cycles.
+# Reference images in micrometers. "outer" lists the outer cycles, "holes" the inner cycles.
 IMAGES = {
     "square": {"outer": [square(0, 0, IMAGE_EDGE_UM)], "holes": []},
     # Triangulation grid at 4 mm: at 5 mm a column 3 mm from the outer side left a cocircular diagonal in the ring.
@@ -106,13 +106,13 @@ IMAGES = {
     "two_squares": {"outer": [square(0, 0, 20000), square(30000, 30000, IMAGE_EDGE_UM - 30000)], "holes": []},
 }
 
-# The unclipped support: the 100 mm frame centred on the origin (test_vector_run.cpp kFrameHalfMm). Its sides are
+# The unclipped support: the 100 mm frame centered on the origin (test_vector_run.cpp kFrameHalfMm). Its sides are
 # the support outline of the edge rule.
 SUPPORT_UM = square(-(FRAME_UM // 2), -(FRAME_UM // 2), FRAME_UM)
 
 
 def round_um(value):
-    """Round a number to the nearest micrometre, halves away from zero."""
+    """Round a number to the nearest micrometer, halves away from zero."""
     magnitude = int(math.floor(abs(value) + 0.5))
     return magnitude if value >= 0 else -magnitude
 
@@ -137,8 +137,8 @@ def bounding_box(points):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def bounding_centre(image):
-    """Centre of the bounding box of the outer outline (R-03, R-07)."""
+def bounding_center(image):
+    """Center of the bounding box of the outer outline (R-03, R-07)."""
     min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     return (min_x + max_x) / 2, (min_y + max_y) / 2
 
@@ -261,7 +261,7 @@ def outline_nails(image, spacing_um):
     """Nails of each outline cycle, in cycle order: every corner and the equal parts of each side.
 
     A side of length L is cut into max(1, floor(L / spacing_um)) equal parts, and each part starts at a nail, as the
-    backend cuts the outline of the triangulation (outline_points). Positions are rounded to whole micrometres.
+    backend cuts the outline of the triangulation (outline_points). Positions are rounded to whole micrometers.
     """
     cycles = []
     for cycle in image["outer"] + image["holes"]:
@@ -405,9 +405,9 @@ def triangulation_case(image):
     return nails, admissible_strings(pairs, image, nails)
 
 
-def hatching_intervals(image, centre, direction, normal, offset):
-    """Inside intervals of the line {p : (p - centre) . normal = offset}, as pairs of points in micrometres."""
-    cx, cy = centre
+def hatching_intervals(image, center, direction, normal, offset):
+    """Inside intervals of the line {p : (p - center) . normal = offset}, as pairs of points in micrometers."""
+    cx, cy = center
     crossings = []
     for a, b in image_sides(image):
         fa = (a[0] - cx) * normal[0] + (a[1] - cy) * normal[1] - offset
@@ -472,9 +472,9 @@ def gray_dark_pixels(image):
     """Dark pixels of the gray raster of the image, rows from the bottom: row[y][x] is True inside the shape.
 
     The raster is the test scene of the C++ run: RASTER_PX by RASTER_PX pixels laid over the frame, each pixel
-    sampled at its centre. The scene is black inside the shape and white outside, so the threshold of the run
-    keeps the inside pixels. The rings count by the even-odd rule. A centre never lies on a side of a reference
-    image (the sides lie on whole millimetres, the centres on half millimetres), so the sampling is exact.
+    sampled at its center. The scene is black inside the shape and white outside, so the threshold of the run
+    keeps the inside pixels. The rings count by the even-odd rule. A center never lies on a side of a reference
+    image (the sides lie on whole millimeters, the centers on half millimeters), so the sampling is exact.
     """
     rings = image["outer"] + image["holes"]
     pixel = FRAME_UM // RASTER_PX
@@ -483,8 +483,8 @@ def gray_dark_pixels(image):
     for y in range(RASTER_PX):
         row = []
         for x in range(RASTER_PX):
-            centre = (origin + x * pixel + pixel // 2, origin + y * pixel + pixel // 2)
-            row.append(sum(inside_cycle(centre, ring) for ring in rings) % 2 == 1)
+            center = (origin + x * pixel + pixel // 2, origin + y * pixel + pixel // 2)
+            row.append(sum(inside_cycle(center, ring) for ring in rings) % 2 == 1)
         rows.append(row)
     return rows
 
@@ -548,14 +548,14 @@ def pixel_loops(dark):
 
 
 def pixel_um(vertex):
-    """Micrometre position of a pixel corner. A pixel is 1000 um, so the position is exact."""
+    """Micrometer position of a pixel corner. A pixel is 1000 um, so the position is exact."""
     pixel = FRAME_UM // RASTER_PX
     origin = -(FRAME_UM // 2)
     return origin + vertex[0] * pixel, origin + vertex[1] * pixel
 
 
 def loop_ring(loop):
-    """The ring of a loop in micrometres: its corners where the direction changes, collinear points dropped."""
+    """The ring of a loop in micrometers: its corners where the direction changes, collinear points dropped."""
     count = len(loop)
     return [pixel_um(loop[k][0]) for k in range(count) if loop[k][1] != loop[k - 1][1]]
 
@@ -613,7 +613,7 @@ def traced_corners(image):
     """Sharp corners of the outlines of the image, traced as the vector run traces its solid shapes.
 
     Returns the corners of the outer rings in shape order, then the corners of the holes that lie in a shape, in tracer
-    order, each along its loop, as micrometre positions. A loop with fewer than 3 ring corners is no shape.
+    order, each along its loop, as micrometer positions. A loop with fewer than 3 ring corners is no shape.
     """
     outers = []
     holes = []
@@ -648,7 +648,7 @@ def too_near(a, b):
 
 
 def dist2_to_support(p):
-    """Squared distance in micrometres from p to the support outline, exact (clear_of_outer_contour)."""
+    """Squared distance in micrometers from p to the support outline, exact (clear_of_outer_contour)."""
     return min(dist2_point_segment(p, a, b) for a, b in cycle_sides(SUPPORT_UM))
 
 
@@ -658,7 +658,7 @@ def clear_of_support(points):
 
 
 def corner_nails(image, ends):
-    """Corner nails of the image in micrometres: its sharp corners that keep the minimum distance (run_motif).
+    """Corner nails of the image in micrometers: its sharp corners that keep the minimum distance (run_motif).
 
     `ends` are the kept motif nails. A corner is dropped when it is strictly nearer than MIN_DISTANCE_UM to the support
     outline, to an end or to an earlier kept corner (keep_corners). The outer corners come first, then the hole corners.
@@ -680,16 +680,16 @@ def hatching_case(image):
     theta = math.radians(HATCH_ANGLE_DEG)
     direction = (math.cos(theta), math.sin(theta))
     normal = (-math.sin(theta), math.cos(theta))
-    centre = bounding_centre(image)
+    center = bounding_center(image)
     min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     corners = [(min_x, min_y), (max_x, min_y), (max_x, max_y), (min_x, max_y)]
-    projections = [(x - centre[0]) * normal[0] + (y - centre[1]) * normal[1] for x, y in corners]
+    projections = [(x - center[0]) * normal[0] + (y - center[1]) * normal[1] for x, y in corners]
     width = max(projections) - min(projections)
     count = int(math.floor(width / HATCH_STEP_UM))
     pairs = []
     for k in range(count):
         offset = (k - (count - 1) / 2) * HATCH_STEP_UM
-        pairs.extend(hatching_intervals(image, centre, direction, normal, offset))
+        pairs.extend(hatching_intervals(image, center, direction, normal, offset))
     placed = clear_of_support(sorted({p for pair in pairs for p in pair}))
     clear = set(placed)
     pairs = [pair for pair in pairs if pair[0] in clear and pair[1] in clear]
@@ -698,9 +698,9 @@ def hatching_case(image):
     return nails, strings
 
 
-def lattice_nodes(shape, centre):
-    """Nodes of a polygonal lattice centred on the given point, in whole micrometres (honeycomb: hexagon corners)."""
-    cx, cy = centre
+def lattice_nodes(shape, center):
+    """Nodes of a polygonal lattice centered on the given point, in whole micrometers (honeycomb: hexagon corners)."""
+    cx, cy = center
     nodes = set()
     if shape == "honeycomb":
         s = LATTICE_CELL_UM
@@ -748,7 +748,7 @@ def lattice_case(image, shape):
     The motif nails are the ends of the admissible edges that lie clear of the support edge. The corner nails are
     added to them, then the edges are tested again with the layout nails as the blocking nails.
     """
-    nodes = lattice_nodes(shape, bounding_centre(image))
+    nodes = lattice_nodes(shape, bounding_center(image))
     inside = sorted(p for p in nodes if in_shape(p, image))
     blocking = clear_of_support(inside)
     ends = sorted({p for pair in admissible_strings(lattice_pairs(inside), image, blocking) for p in pair})
@@ -805,7 +805,7 @@ PATTERNS = [
 
 
 def image_document(image):
-    """The outline of an image in micrometres, with its bounding box."""
+    """The outline of an image in micrometers, with its bounding box."""
     min_x, min_y, max_x, max_y = bounding_box([p for cycle in image["outer"] for p in cycle])
     return {
         "outer": [[list(p) for p in cycle] for cycle in image["outer"]],
@@ -839,17 +839,17 @@ def build_document():
         "spec": "010-vector-path-cpu",
         "generator": "tools/gen_vector_vectors.py",
         "conventions": {
-            "units": "integer micrometres. The parameters are millimetres, as the project stores them",
-            "frame": "the image coordinates are the layout frame in micrometres",
+            "units": "integer micrometers. The parameters are millimeters, as the project stores them",
+            "frame": "the image coordinates are the layout frame in micrometers",
             "nails": "index is the position in the list, which is sorted by (x_um, y_um)",
             "strings": "unordered pairs of nail indices, each pair sorted, the list sorted",
-            "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, centre distance at "
+            "admissibility": "spec 010 FR-002 and FR-003 with spec 006 FR-002: distinct nails, center distance at "
                              "least min_distance_um, segment inside the shape or on its outline (tolerance_um), "
                              "no other nail within nail radius + string radius + blocking_margin_um of at least one "
                              "tangent segment of the end nails, one per pair of winding directions. "
                              "A motif nail strictly nearer than min_distance_um to the support outline (the unclipped "
                              "100 mm frame) is dropped first, with the strings that end on it",
-            "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer "
+            "hatching": "lines at angle_deg from the horizontal axis, offsets from the center of the outer "
                         "bounding box, N = floor(W / step), one string per inside interval of the even-odd rule. "
                         "The strings also hold the outline sides: one string per consecutive pair of the hatching "
                         "and corner nails along each outline cycle (outer first, then holes), the last with the "
@@ -863,7 +863,7 @@ def build_document():
                              "spacing_mm) equal parts (at least one), plus interior nails on a grid of the same "
                              "spacing, jittered by a fixed integer sequence, plus the corner nails. Strings are the "
                              "Delaunay edges that pass the admissibility rule",
-            "polygonal_patterns": "lattice centred on the centre of the outer bounding box. Strings are the "
+            "polygonal_patterns": "lattice centered on the center of the outer bounding box. Strings are the "
                                   "admissible pairs of nails one cell apart, to within 3 um. Nails are the ends of "
                                   "the kept edges and the corner nails, and the corner nails block the edges",
             "eulerian_path": "contour layout with outline nails, every corner included, each side cut into equal "

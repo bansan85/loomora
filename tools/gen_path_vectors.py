@@ -22,17 +22,17 @@ the vectors exactly. Rules implemented:
       over the mask of |T_target - T_reached| (100 times the mean, rounded to the nearest unit), updated by adding the
       new gap and removing the old one for each covered pixel. The threshold is converted once to Q32 percent.
   D2  Canvas: pixel pitch = string diameter e (resolution standard, k = 1); N = W / pitch per axis, the grid starts
-      at the minimum corner of the bounding box (the frame origin is the box centre, Y up, spec 002 FR-015).
+      at the minimum corner of the bounding box (the frame origin is the box center, Y up, spec 002 FR-015).
       Target: RGBA8 raster, row 0 at the top of the box. Luma L = (2126 R + 7152 G + 722 B + 5000) // 10000, the
       grayscale weights of the image operations (the same rule as canvas.cpp luma_of). Box filter:
       integer block mean (rounded half up) of an integer multiple of the canvas. Layer count of a pixel: the table of
       luma_layers_q8 at the box mean, with the solid rule off (as test_greedy_vectors.cpp reads it). The page contrast
-      is not applied to the target (ADR 0039, job.cpp). Mask: pixel centre inside the outline and outside every
-      exclusion; a centre on a polygon edge is refused (the vectors avoid it).
-  D3  Positions in integer micrometres (rounded half away from zero). Segment endpoints are the tangent points
-      rounded to micrometres. Tangent normals and lengths are computed in double; they are rounded before any
+      is not applied to the target (ADR 0039, job.cpp). Mask: pixel center inside the outline and outside every
+      exclusion; a center on a polygon edge is refused (the vectors avoid it).
+  D3  Positions in integer micrometers (rounded half away from zero). Segment endpoints are the tangent points
+      rounded to micrometers. Tangent normals and lengths are computed in double; they are rounded before any
       comparison. Coverage, nail blocking and the minimum step use integer arithmetic on doubled coordinates.
-  D4  The segment joins the tangent points. A pixel is covered when its centre lies within e/2 of the segment
+  D4  The segment joins the tangent points. A pixel is covered when its center lies within e/2 of the segment
       (exact integer test). Each covered mask pixel takes one layer (kLayer = 256 in Q8).
   D5  Greedy state (nail, rotation), rotation CW or CCW; CW is the clockwise direction seen with Y up (decreasing
       angle). For a pair of nails and a pair of rotations there is one tangent: same rotation external, different
@@ -40,10 +40,10 @@ the vectors exactly. Rules implemented:
       used by a candidate is the tangent length plus the arc around the current nail from the arrival point to the
       departure point in the current rotation. The start is the first nail (or request.start_nail) with rotation
       CW; the arc at the start nail is zero (no arrival point).
-  D6  Static admissibility of a directed candidate: centre distance at least the minimum step (integer test);
+  D6  Static admissibility of a directed candidate: center distance at least the minimum step (integer test);
       the tangent exists (external: distance > |r_i - r_j|; internal: distance > r_i + r_j); the tangent segment
       widened by e/2 + 1 um (butt ends) lies inside the outline and meets no exclusion; no other nail, of any kind,
-      lies within its widening (distance from its centre to the segment < nail radius + e/2 + 1 um). The region
+      lies within its widening (distance from its center to the segment < nail radius + e/2 + 1 um). The region
       test is evaluated at the widening +/- 0.75 um and must not change (the backend rounds the corners of the
       rectangle); the nail and coverage tests are exact integer tests on the rounded endpoints.
   D7  Exact argmax by full scan over the admissible candidates from the current state with dE > 0 that fit the
@@ -86,7 +86,7 @@ OUTPUT = ROOT / "core" / "tests" / "vectors-006.json"
 CW, CCW = -1, 1             # rotation as the sign of the angle change (Y up: CW decreases the angle)
 ROTATIONS = (CW, CCW)
 ROTATION_NAME = {CW: "CW", CCW: "CCW"}
-MARGIN_UM = 1               # widening margin of D3 and D6, micrometres
+MARGIN_UM = 1               # widening margin of D3 and D6, micrometers
 CANVAS_RANGE = (32, 128)    # pixels per side, for the vectors
 SUPPORT_LUMA_SPLIT = 128    # background luma below this value: dark support
 TWO_PI = 2.0 * math.pi
@@ -108,13 +108,13 @@ def div_round(num, den):
 
 
 def round_um(value):
-    """A double, in micrometres, rounded half away from zero to an integer."""
+    """A double, in micrometers, rounded half away from zero to an integer."""
     magnitude = int(math.floor(abs(value) + 0.5))
     return magnitude if value >= 0 else -magnitude
 
 
 def to_um(mm):
-    """A millimetre value of the case data (an exact decimal) as integer micrometres."""
+    """A millimeter value of the case data (an exact decimal) as integer micrometers."""
     scaled = Fraction(repr(mm)) * 1000
     return div_round(scaled.numerator, scaled.denominator)
 
@@ -245,7 +245,7 @@ def percent_to_q32(percent):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Polygons and segments (integer, doubled coordinates where the midpoint or the pixel centre is needed)
+# Polygons and segments (integer, doubled coordinates where the midpoint or the pixel center is needed)
 # ---------------------------------------------------------------------------------------------------------------
 
 def doubled(points):
@@ -323,7 +323,7 @@ def _meets_rectangle(p1, p2, corners):
 
 
 class Frame:
-    """The support: outline and exclusions in integer micrometres, and their doubled copies."""
+    """The support: outline and exclusions in integer micrometers, and their doubled copies."""
 
     def __init__(self, outline, exclusions):
         self.outline = outline
@@ -348,7 +348,7 @@ def widened_free(a, b, half, frame):
 
 def robust(decision_at, where):
     """Evaluates a decision at the threshold and at +/- 0.75 um; the rounding of the backend (Clipper2 corners,
-    integer micrometres) must not change it."""
+    integer micrometers) must not change it."""
     values = {decision_at(delta) for delta in (-0.75, 0.0, 0.75)}
     if len(values) > 1:
         raise VectorError("a region decision changes within 0.75 um of its threshold (%s): move the vector case"
@@ -367,7 +367,7 @@ def tangent(ci, ri, cj, rj, rho_i, rho_j):
     dx, dy = cj[0] - ci[0], cj[1] - ci[1]
     dist = math.hypot(dx, dy)
     ux, uy = dx / dist, dy / dist
-    vx, vy = -uy, ux                       # unit normal of the centre line
+    vx, vy = -uy, ux                       # unit normal of the center line
     external = rho_i == rho_j
     span = (ri - rj) if external else (ri + rj)
     a = span / dist
@@ -453,7 +453,7 @@ def compute_case(case):
     ys = [q[1] for q in outline]
     xmin, xmax, ymin, ymax = min(xs), max(xs), min(ys), max(ys)
     if xmin + xmax != 0 or ymin + ymax != 0:
-        raise VectorError("%s: the bounding box must be centred on the frame origin" % cid)
+        raise VectorError("%s: the bounding box must be centered on the frame origin" % cid)
     width, height = xmax - xmin, ymax - ymin
     if width % pitch or height % pitch:
         raise VectorError("%s: the bounding box must be an integer number of pixels" % cid)
@@ -467,17 +467,17 @@ def compute_case(case):
     # Nails: (x, y, diameter, kind), id = position in the layout.
     nails = []
     for k, (x, y, diameter, kind) in enumerate(case["nails"]):
-        centre = (to_um(x), to_um(y))
-        if not inside((2 * centre[0], 2 * centre[1]), frame.outline2) or \
-                any(inside((2 * centre[0], 2 * centre[1]), q) for q in frame.exclusions2):
+        center = (to_um(x), to_um(y))
+        if not inside((2 * center[0], 2 * center[1]), frame.outline2) or \
+                any(inside((2 * center[0], 2 * center[1]), q) for q in frame.exclusions2):
             raise VectorError("%s: nail %d is not on the support" % (cid, k))
-        nails.append({"x": centre[0], "y": centre[1], "d": to_um(diameter), "kind": kind})
+        nails.append({"x": center[0], "y": center[1], "d": to_um(diameter), "kind": kind})
     if len({(n["x"], n["y"]) for n in nails}) != len(nails) or len(nails) < 2:
         raise VectorError("%s: nails must be distinct and at least two" % cid)
     min_um = to_um(case["min_distance_mm"])
     count = len(nails)
 
-    # Mask (D2): pixel centres, doubled integers.
+    # Mask (D2): pixel centers, doubled integers.
     mask = [False] * (nx * ny)
     for iy in range(ny):
         cy2 = 2 * ymin + (2 * iy + 1) * pitch
@@ -686,7 +686,7 @@ def compute_case(case):
 
 
 def blocked_by_nail(a, b, nail, e):
-    """D6, nail blocking: the nail centre lies within its radius plus e/2 plus the margin of the segment ab.
+    """D6, nail blocking: the nail center lies within its radius plus e/2 plus the margin of the segment ab.
     Exact doubled integer test on the rounded endpoints (D3)."""
     point = (2 * nail["x"], 2 * nail["y"])
     a2, b2 = (2 * a[0], 2 * a[1]), (2 * b[0], 2 * b[1])
@@ -696,7 +696,7 @@ def blocked_by_nail(a, b, nail, e):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The vector cases (all lengths in millimetres, frames centred on the origin, Y up)
+# The vector cases (all lengths in millimeters, frames centered on the origin, Y up)
 # ---------------------------------------------------------------------------------------------------------------
 
 DISC_32 = [(32.0, 0.0), (29.56, 12.25), (22.63, 22.63), (12.25, 29.56), (0, 32.0), (-12.25, 29.56),
@@ -735,11 +735,11 @@ def ring(count, radius):
     return table[count]
 
 
-LAYOUT_OFFSET_MM = 0.25   # keeps tangent endpoints off the pixel-centre ties (e/2 exactly) of the grid
+LAYOUT_OFFSET_MM = 0.25   # keeps tangent endpoints off the pixel-center ties (e/2 exactly) of the grid
 
 
 def layout_nails(points, diameter=2, kind="boundary"):
-    """Nail tuples (x_mm, y_mm, diameter_mm, kind) for a list of centres, shifted by LAYOUT_OFFSET_MM."""
+    """Nail tuples (x_mm, y_mm, diameter_mm, kind) for a list of centers, shifted by LAYOUT_OFFSET_MM."""
     return [(round(x + LAYOUT_OFFSET_MM, 2), round(y + LAYOUT_OFFSET_MM, 2), diameter, kind) for x, y in points]
 
 
@@ -758,7 +758,7 @@ CASES = [
      "raster": 1, "pattern": {"kind": "ramp", "axis": "x"},
      "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
      "start_nail": 0},
-    {"id": "rect-12-dark-bars-colour", "purpose": "dark support, two-tone target with a coloured tone, box factor 2",
+    {"id": "rect-12-dark-bars-color", "purpose": "dark support, two-tone target with a colored tone, box factor 2",
      "outline_mm": RECT_96X64, "background": "#101010", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails([(42, 26), (42, -26), (-42, 26), (-42, -26), (0, 26), (0, -26), (42, 0), (-42, 0),
                      (21, 26), (21, -26), (-21, 26), (-21, -26)]),
@@ -797,7 +797,7 @@ CASES = [
      "outline_mm": SQUARE_64, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 30,
      "nails": layout_nails(ring(16, 26)), "raster": 1, "pattern": disc_pattern(32, 32, 16),
      "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
-    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), grey bars, low opacity",
+    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), gray bars, low opacity",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 0.8, "min_distance_mm": 5,
      "nails": layout_nails(ring(8, 27)), "raster": 1,
      "pattern": {"kind": "bars", "block": 10, "first": [60, 60, 60], "second": [200, 200, 200]},
@@ -811,7 +811,7 @@ CASES = [
 
 
 def case_inputs(case):
-    """The inputs of a case as the backend receives them (millimetres, the request members, the target)."""
+    """The inputs of a case as the backend receives them (millimeters, the request members, the target)."""
     return {
         "frame": {"background": case["background"], "outline_mm": case["outline_mm"],
                   "exclusions_mm": case.get("exclusions_mm", [])},
@@ -839,8 +839,8 @@ def build_document():
         "spec": "006-path-computation",
         "generator": "tools/gen_path_vectors.py",
         "conventions": {
-            "units": "micrometres inside the computation; the case data are millimetres",
-            "frame": "origin at the centre of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
+            "units": "micrometers inside the computation; the case data are millimeters",
+            "frame": "origin at the center of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
             "rotation": "CW is clockwise seen with Y up (the angle decreases); CCW the opposite",
             "fixed_point": "integer layer model (ADR 0039): Q8 string layers (256 = one layer); Q32 transparency "
                            "a = round(a 2^32) clamped to [0.001, 0.999], coefficient c = -ln(1 - a) in Q32, "
@@ -851,7 +851,7 @@ def build_document():
                       "solid rule off",
             "support": "dark when the background luma is below 128; informative only, the target is not inverted",
             "contrast": "not applied to the target (ADR 0039); the request member is kept as data",
-            "widening": "e/2 + 1 um, butt ends; nail blocking: centre distance < nail radius + e/2 + 1 um",
+            "widening": "e/2 + 1 um, butt ends; nail blocking: center distance < nail radius + e/2 + 1 um",
             "start_arc": "zero for the first candidate (no arrival point)",
             "steps": "first step is the start nail; each following step is a nail visit with its rotation",
             "error_percent": "Q32 percent: 100 times the mean over the mask of |T_target - T_placed| (Q32), "

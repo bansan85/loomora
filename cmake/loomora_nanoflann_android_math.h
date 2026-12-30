@@ -9,7 +9,7 @@
 // using-declaration of ::log2 is not possible: the function is defined here from frexp and log (C89, every API
 // level). Every other toolchain, the Android Modern UI (NDK r30, libc++) included, does not include this file.
 //
-// Adding a name to namespace std is undefined behaviour in ISO C++ ([namespace.std]); the same technique as the
+// Adding a name to namespace std is undefined behavior in ISO C++ ([namespace.std]); the same technique as the
 // Clipper2 shims of this folder, limited to the one missing function. Only the double overload is declared: an
 // integer or float operand converts to double, as it does for the overloads of a complete <cmath>.
 #ifndef LOOMORA_NANOFLANN_ANDROID_MATH_H

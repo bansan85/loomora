@@ -396,7 +396,7 @@ def check_weaving_gcode(data, project):
     if lines and lines[-1] == "":
         lines.pop()
     head = ["; Loomora weaving G-code: result %d, %d steps" % (project.result_id, len(project.steps)),
-            "G21 ; millimetres", "G90 ; absolute positions"]
+            "G21 ; millimeters", "G90 ; absolute positions"]
     compare_lines(head, lines[:3], problems)
     body = lines[3:]
     if len(body) != len(project.steps):
@@ -417,7 +417,7 @@ def check_weaving_gcode(data, project):
 
 
 def layout_extent(project):
-    """The extent of the centres of the nails (minx, maxx, miny, maxy); zeros for no nail."""
+    """The extent of the centers of the nails (minx, maxx, miny, maxy); zeros for no nail."""
     xs = [n.x for n in project.nails.values()]
     ys = [n.y for n in project.nails.values()]
     if not xs:
@@ -452,7 +452,7 @@ def check_structured_svg(data, project):
         add(problems, "viewBox is %r, expected 0 0 %g %g" % (root.get("viewBox"), width, height))
     children = list(root)
     desc = [c for c in children if c.tag == "{%s}desc" % SVG_NS]
-    expected_desc = "Loomora weaving path, result %d, %d steps; one unit is one millimetre; one layer per spool" % (
+    expected_desc = "Loomora weaving path, result %d, %d steps; one unit is one millimeter; one layer per spool" % (
         project.result_id, len(project.steps))
     if len(desc) != 1 or (desc[0].text or "") != expected_desc:
         add(problems, "the desc is %r, expected %r" % (desc[0].text if desc else None, expected_desc))
@@ -669,7 +669,7 @@ def outline_points(content):
 
 
 def drawn_circles(content):
-    """The circles of a content stream: `x y m`, four lines `... c`, `S`; returns (cx, cy, r) in millimetres."""
+    """The circles of a content stream: `x y m`, four lines `... c`, `S`; returns (cx, cy, r) in millimeters."""
     lines = content.split("\n")
     out = []
     i = 0
@@ -844,7 +844,7 @@ def selftest_files():
         "4,4,x--y%,2,CCW,end,0\r\n"
         "5,2,,1,CW,end,0\r\n").encode("utf-8")
     files["weaving-gcode"] = (
-        "; Loomora weaving G-code: result 1, 5 steps\nG21 ; millimetres\nG90 ; absolute positions\n"
+        "; Loomora weaving G-code: result 1, 5 steps\nG21 ; millimeters\nG90 ; absolute positions\n"
         "G1 X-50 Y-40 F1000 ; step=1 nail=1 label=A spool=1 dir=CW type=start level=0\n"
         "G1 X50 Y40 F1000 ; step=2 nail=3 label=B,\"q\" spool=1 dir=CW type=segment level=0\n"
         u"G1 X0 Y0 F1000 ; step=3 nail=7 label=café spool=2 dir=CCW type=start level=0\n"
@@ -853,7 +853,7 @@ def selftest_files():
     files["structured-svg"] = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="80mm" viewBox="0 0 100 80">\n'
-        "<desc>Loomora weaving path, result 1, 5 steps; one unit is one millimetre; one layer per spool</desc>\n"
+        "<desc>Loomora weaving path, result 1, 5 steps; one unit is one millimeter; one layer per spool</desc>\n"
         '<g id="steps">\n'
         "<!-- step=1 nail=1 label=A spool=1 dir=CW type=start level=0 -->\n"
         "<!-- step=2 nail=3 label=B,\"q\" spool=1 dir=CW type=segment level=0 -->\n"

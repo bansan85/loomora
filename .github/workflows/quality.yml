@@ -36,7 +36,7 @@
 # proves something new (ADR 0014): the artifacts expire after 14 days and are not evidence.
 #
 # Rules kept in every workflow of this repository (T129), see ci.yml: third-party actions pinned
-# by full commit SHA, a read-only token, `persist-credentials: false`, cancelled outdated runs, a
+# by full commit SHA, a read-only token, `persist-credentials: false`, canceled outdated runs, a
 # timeout on every job, a `changes` job, and a `gate (quality)` job as the one check to require.
 
 name: quality
@@ -187,7 +187,7 @@ jobs:
           retention-days: 14
 
   # The single check to require in the branch protection rule for this workflow: it passes when
-  # every job that had to run passed (a skipped job is fine, a failed or cancelled one is not).
+  # every job that had to run passed (a skipped job is fine, a failed or canceled one is not).
   gate:
     name: gate (quality)
     needs: [changes, quality]

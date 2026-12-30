@@ -13,7 +13,7 @@
      "points"           star: integer 4 to 50 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
      "petals"           clover: integer 3 to 20, the number of petals (default 3). The petals are circle arcs that pass
-                        the centre between two petals
+                        the center between two petals
      "petal_width_percent" clover: width of a petal at half its length, 1 to 100 % of the outer radius. Without it the
                         petals have the default width (100 tan(pi / (4 n)) %, for n petals)
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
@@ -27,17 +27,17 @@
                         default the "shape" token)
      "background"       loomora_shape_frame_json and loomora_shape_validate only: "#rrggbb" (optional, default "#ffffff")
      "exclusions"       loomora_shape_frame_json and loomora_shape_validate only: an array of shapes, each
-                        with the members above and "x_mm", "y_mm" (default 0): the centre of the exclusion
-                        from the centre of the outline, x to the right and y up
+                        with the members above and "x_mm", "y_mm" (default 0): the center of the exclusion
+                        from the center of the outline, x to the right and y up
 
-   The "form" member of a clover: "through_centre" or no "form" is a clover. Any other value is refused,
+   The "form" member of a clover: "through_center" or no "form" is a clover. Any other value is refused,
    "central_disk" included.
 
    A shape reads only its own members: the others are ignored. The outline is drawn in its own units and
    stretched to the bounding box (width_mm x height_mm), a regular shape (circle, square, regular_polygon,
    star, crescent) to a square whose side is the shorter of the two. The result is a closed polyline in mm
    (the last point joins the first and is not repeated, no two consecutive points are equal), x to the
-   right, y up, the origin at the centre of the bounding box, coordinates rounded to 1e-6 mm. */
+   right, y up, the origin at the center of the bounding box, coordinates rounded to 1e-6 mm. */
 #ifndef LOOMORA_SHAPE_H
 #define LOOMORA_SHAPE_H
 

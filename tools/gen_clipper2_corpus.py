@@ -12,7 +12,7 @@ docs/implementation/specs/006-path-computation/contracts/clipper2-port-acceptanc
 
   case <name>
   in <number of paths>
-  path <number of vertices> <closed 0|1>      (one block per input path, vertices in integer micrometres)
+  path <number of vertices> <closed 0|1>      (one block per input path, vertices in integer micrometers)
   <x> <y>
   op <operation>
 
@@ -1695,7 +1695,7 @@ def boundary_cases():
     out.append(("boundary.touching-one-vertex.clip-intersection",
                 [(1, sq(0, 0, 1000, 1000)), (1, sq(1000, 1000, 2000, 2000))],
                 clip_op("Intersection", "NonZero", 1, 0, False, True, False)))
-    big = 500000000  # a 1,000 m frame centred on the origin, in micrometres
+    big = 500000000  # a 1,000 m frame centered on the origin, in micrometers
     out.append(("boundary.frame-1000m.clip-difference",
                 [(1, sq(-big, -big, big, big)), (1, sq(-big, -big, 0, 0))],
                 clip_op("Difference", "NonZero", 1, 0, False, True, False)))
@@ -1715,13 +1715,13 @@ def boundary_cases():
 
 
 def mm_to_um(v):
-    """A millimetre value of vectors-006.json as an integer number of micrometres (exact, or refused)."""
+    """A millimeter value of vectors-006.json as an integer number of micrometers (exact, or refused)."""
     if isinstance(v, bool) or not is_num(v):
         raise Stop("a coordinate is not a number")
     scaled = float(v) * 1000.0
     rounded = round(scaled)
     if abs(scaled - rounded) > 1e-6:
-        raise Stop("a coordinate is not a whole number of micrometres")
+        raise Stop("a coordinate is not a whole number of micrometers")
     return int(rounded)
 
 
@@ -1730,7 +1730,7 @@ def reference_cases(vectors_path, notes):
 
     - the outline minus exclusions of the reference project (T045): not generated, the project is not built;
     - the region of each case of core/tests/vectors-006.json (T014): outline minus exclusions, as a difference
-      of the frame outline (subject) and of its exclusions (clips), in micrometres. The file holds no
+      of the frame outline (subject) and of its exclusions (clips), in micrometers. The file holds no
       rectangles: the widened tangent segments of the steps are not in it and are not generated here.
     """
     out = []
@@ -1747,7 +1747,7 @@ def reference_cases(vectors_path, notes):
         data = json.load(fh)
     cases = data.get("cases") if isinstance(data, dict) else None
     if not isinstance(cases, list):
-        notes.append("reference.vectors-006: skipped: layout not recognised (no top-level list 'cases')")
+        notes.append("reference.vectors-006: skipped: layout not recognized (no top-level list 'cases')")
         return out
     notes.append("reference.vectors-006: the file holds no rectangle; widened tangent segments are not generated")
     for index, case in enumerate(cases):

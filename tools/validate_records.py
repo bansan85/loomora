@@ -339,7 +339,7 @@ NOT_A_FALLBACK = OrderedDict([
     ("LOOMORA_PATH_TEST_PROJECT", "the file name of the test project written in the build directory, a path with no platform choice"),
     ("LOOMORA_GPU_SHADER_OUT", "the generated shader source file written by the build step of cmake/loomora_gpu_shaders.cmake, a path"),
     ("LOOMORA_EMSCRIPTEN_ROOT", "the directory of Emscripten, a path"),
-    ("LOOMORA_UI_TEST_DOUBLE", "build option of the UI test double (T101): it selects the lossy double of the Windows UI for the automated test runs, it does not change any platform behaviour"),
+    ("LOOMORA_UI_TEST_DOUBLE", "build option of the UI test double (T101): it selects the lossy double of the Windows UI for the automated test runs, it does not change any platform behavior"),
     ("LOOMORA_BUILD_TESTS", "build option: which targets exist"),
     ("LOOMORA_BUILD_CATCH2_TESTS", "build option: which targets exist"),
     ("LOOMORA_BUILD_LINUX_MODERN", "build option: which targets exist"),
@@ -354,7 +354,7 @@ NOT_A_FALLBACK = OrderedDict([
     ("LOOMORA_TARGET_ANDROID", "toolchain marker: adds the Android UI target"),
     ("LOOMORA_TARGET_WEB", "toolchain marker: adds the web module target"),
     ("LOOMORA_WIN32_MSVC_ABI", "host build (clang with the MSVC ABI) versus MinGW: which "
-                               "compiler flags and resource compiler options, same behaviour"),
+                               "compiler flags and resource compiler options, same behavior"),
     ("LOOMORA_RC_MANIFEST", "where the manifest is embedded (resource file or linker), same result"),
     ("LOOMORA_HAVE_X11", "result of the X11 link test: the Linux Legacy UI is skipped or an error"),
     ("LOOMORA_XFT_FOUND", "result of the Xft link test; its outcome is the fallback "
@@ -1158,7 +1158,7 @@ def main(argv=None):
     if args.self_test:
         return self_test()
     if not args.root and not args.validation_dir and not common.docs_present():
-        # Exit status 2: the docs submodule is not initialised, there is nothing to validate.
+        # Exit status 2: the docs submodule is not initialized, there is nothing to validate.
         print("validate_records: " + common.docs_missing_message("nothing was validated"), file=sys.stderr)
         return EXIT_NO_DOCS
     root = Path(args.root) if args.root else common.DOCS

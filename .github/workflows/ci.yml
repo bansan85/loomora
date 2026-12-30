@@ -13,7 +13,7 @@
 #   - third-party actions are pinned by full commit SHA, the tag being in a comment;
 #   - the default token is read-only (`permissions: contents: read`);
 #   - `persist-credentials: false` on every checkout;
-#   - outdated runs of the same ref are cancelled;
+#   - outdated runs of the same ref are canceled;
 #   - every job has a timeout;
 #   - a change that only touches documentation skips the heavy jobs (see the `changes` job; the
 #     `gate` job is the one check that branch protection should require, because a workflow
@@ -303,7 +303,7 @@ jobs:
           retention-days: 14
 
   # The single check to require in the branch protection rule: it passes when every job that had to
-  # run passed (a skipped job is fine, a failed or cancelled one is not).
+  # run passed (a skipped job is fine, a failed or canceled one is not).
   gate:
     name: gate
     needs: [changes, linux, docs, variants, fuzz]

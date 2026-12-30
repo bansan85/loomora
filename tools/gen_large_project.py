@@ -68,7 +68,7 @@ class Fail(Exception):
 
 
 def grid_nails(count):
-    """`count` nails on a square grid of PITCH_MM, centred on the origin: [(id, x, y)]."""
+    """`count` nails on a square grid of PITCH_MM, centered on the origin: [(id, x, y)]."""
     side = int(math.ceil(math.sqrt(count)))
     half = (side - 1) * PITCH_MM / 2
     if half + NAIL_DIAMETER_MM > 240:
@@ -117,7 +117,7 @@ def image(index, side, channels):
 
 
 def image_entry(ident, index):
-    """One image of the project: a colour source, a grey target and a thumbnail, as the field matrix writes them."""
+    """One image of the project: a color source, a gray target and a thumbnail, as the field matrix writes them."""
     width, height = IMAGE_SIDE
     source, target = image(index, IMAGE_SIDE, 3), image(index, IMAGE_SIDE, 1)
     thumb = image(index, THUMB_SIDE, 1)
@@ -133,7 +133,7 @@ def image_entry(ident, index):
 
 def string_record(name):
     """The String of compute.json (contracts/compute-json.md, section 1.1): the frame, the fixed nail set, the first image
-    and the spool of the project, the image placed whole at the centre."""
+    and the spool of the project, the image placed whole at the center."""
     return OrderedDict([("name", name), ("frame", FRAME_ID), ("layout", LAYOUT_ID), ("image", IMAGE_ID),
                         ("placement", OrderedDict([("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
                                                    ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),

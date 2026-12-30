@@ -33,7 +33,7 @@ CW, CCW = 0, 1
 SEGMENT, START, END = 0, 1, 2
 
 # Nails (id, x mm, y mm), 2 mm diameter. Nail 1 sits 0.5 mm above the axis between nails 0 and 2:
-# a clockwise string from nail 0 to nail 2 passes 0.65 mm from its centre (the string radius is
+# a clockwise string from nail 0 to nail 2 passes 0.65 mm from its center (the string radius is
 # 0.15 mm, so the nail radius plus half the string is 1.15 mm): a broken step. Nail 3 is far above.
 NAILS = [(0, -100.0, 0.0), (1, 0.0, 0.5), (2, 100.0, 0.0), (3, 0.0, 150.0)]
 
