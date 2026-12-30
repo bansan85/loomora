@@ -75,6 +75,7 @@ internal static class StringPageSelfTest
         CheckFixedAreaMovedByOffset(failures);
         CheckImageRectangle(failures);
         CheckAnchoredRunKey(failures);
+        CheckPlacedCount(failures);
         CheckListCancelsAnchoredRun(failures);
         CheckRunTimersStopOnUnload(failures);
     }
@@ -160,6 +161,24 @@ internal static class StringPageSelfTest
         Expect(failures, !StringStage.SameAnchoredRun(key, null),
             "a String without a key must run again, so that its reason is shown");
         Expect(failures, !StringStage.SameAnchoredRun(null, key), "nothing on the stage must not be the same run as a key");
+    }
+
+    // The count under the stage is the number of nails drawn by the anchored run of the inputs now shown: none when those inputs have no run.
+    private static void CheckPlacedCount(List<string> failures)
+    {
+        var frame = new FrameInfo(5, "Support", false, 40, 20, Array.Empty<double>(), "#ffffff", "{}");
+        AnchoredRunKey key = AnchoredKeyOf(frame);
+        var nails = new List<LayoutNailMm> { new LayoutNailMm(3, 1.5, -2, 4), new LayoutNailMm(4, 0, 7.25, 4) };
+        (AnchoredRunKey Key, List<LayoutNailMm> Nails)? shown = (key, nails);
+        Expect(failures, StringStage.PlacedCountOf(shown, AnchoredKeyOf(frame)) == 2,
+            "the count must be the number of nails drawn by the run of the same inputs");
+        Expect(failures, StringStage.PlacedCountOf(shown, key with { Placement = key.Placement with { ZoomPercent = 120 } }) == 0,
+            "the count must be 0 once the inputs change, since the nails drawn are not those of the inputs now shown");
+        Expect(failures, StringStage.PlacedCountOf(null, key) == 0, "the count must be 0 when no run has placed nails");
+        // The project is read again while the run is in progress: the same support is a new object, and the nails stay counted.
+        Expect(failures, StringStage.PlacedCountOf(shown, key with { Frame = new FrameInfo(5, "Support", false, 40, 20,
+                   Array.Empty<double>(), "#ffffff", "{}") }) == 2,
+            "the count must hold when the project is read again, for the same support");
     }
 
     // Leaving the editor cancels the anchored run in progress, so the session is free once that run ends.

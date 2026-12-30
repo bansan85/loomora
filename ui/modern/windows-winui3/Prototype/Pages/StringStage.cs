@@ -289,6 +289,10 @@ internal static class StringStage
         wanted != null && shown != null && shown.Source == wanted.Source && shown.Geometry == wanted.Geometry
         && shown.Adjustments == wanted.Adjustments && shown.Placement == wanted.Placement && SameSupport(shown.Frame, wanted.Frame);
 
+    // The nails the anchored run of `shown` drew, when that run holds for `wanted`, else 0. The count under the stage reads it.
+    internal static int PlacedCountOf((AnchoredRunKey Key, List<LayoutNailMm> Nails)? shown, AnchoredRunKey? wanted) =>
+        shown is { } run && SameAnchoredRun(run.Key, wanted) ? run.Nails.Count : 0;
+
     // True when the solid rings of `shown` hold for `wanted`: the same image, geometry, adjustments, anchored set and support. The
     // placement is not compared, since the rings are read again for each placement. A null key never holds.
     internal static bool SameBandSource(AnchoredRunKey? shown, AnchoredRunKey? wanted) =>

@@ -467,8 +467,8 @@ public sealed partial class StringPage
         ScheduleValidation();
     }
 
-    // The anchored count of an anchored String: the nails placed over the maximum, once the placement ends (spec FR-025).
-    // Empty for a String that takes a fixed nail set.
+    // The anchored count of an anchored String: the nails drawn by its anchored run over the maximum (spec FR-025). Empty for a String
+    // that takes a fixed nail set.
     private void UpdateAnchoredCount()
     {
         AnchoredCountBox.Visibility = VisibleIf(_anchoredSetId != null);
@@ -477,7 +477,7 @@ public sealed partial class StringPage
             AnchoredCountBox.Text = string.Empty;
             return;
         }
-        int placed = (int)(PathComputationSession.Shared.NailCount() ?? 0);
+        int placed = StringStage.PlacedCountOf(_anchoredShown, CurrentAnchoredKey());
         AnchoredCountBox.Text = AnchoredCountText(placed, rules.Fill.Count);
     }
 

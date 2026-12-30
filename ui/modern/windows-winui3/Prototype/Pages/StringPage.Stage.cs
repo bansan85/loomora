@@ -117,6 +117,7 @@ public sealed partial class StringPage
     private void RefreshAnchoredNails()
     {
         ShowNoNailZone();
+        UpdateAnchoredCount();
         AnchoredRunKey? wanted = CurrentAnchoredKey();
         if (StringStage.SameAnchoredRun(_anchoredKey, wanted))
             return;
@@ -231,6 +232,7 @@ public sealed partial class StringPage
             using NailSet nails = outcome.Nails!;
             List<LayoutNailMm> layout = StringStage.LayoutNailsOf(FixedNailsSession.CopyOf(nails));
             _anchoredShown = (key, layout);
+            UpdateAnchoredCount();
             StringStage.DrawAnchoredNails(Stage, frame, NailsShown(layout));
             ShowAnchoredRefusal(null);
         }
