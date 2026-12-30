@@ -3,7 +3,7 @@
 // the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
 // fit of the box on the stage), the nail colour, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
-// shown, the hint under the Width (cm) field, and the anchored nail sets of an image (their default names, their owner, the
+// shown, the hint under the Width (cm) field, the row of the Width (cm) label, its field and the height, the nails shown only on their own frame, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
 // the state of the set dropdown, the label of the set, the four motif patterns with their parameters, their motif objects and their readback, the minimum of the motif step and of the grid spacing, the order of the anchored groups
@@ -47,6 +47,8 @@ internal static class ImagesPageSelfTest
         CheckWidth(failures);
         CheckImageJsonWidth(failures);
         CheckAnchoredPreview(failures);
+        CheckAnchoredNailsOneFrame(failures);
+        CheckNailsOnOwnFrameChanges(failures);
         CheckNailColour(failures);
         CheckImportBlockReason(failures);
         CheckStageImageOnList(failures);
@@ -59,6 +61,7 @@ internal static class ImagesPageSelfTest
         CheckAddSetButtonAccent(failures);
         CheckFillPlaceholder(failures);
         CheckWidthUnderStage(failures);
+        CheckWidthRow(failures);
         CheckSetBoxEnabled(failures);
         CheckSetLabel(failures);
         CheckStepMinimums(failures);
@@ -250,6 +253,55 @@ internal static class ImagesPageSelfTest
         PlacementGray capped = ImagesPage.PlacementGrayOf(new RgbaImage(row, 4, 1), 2);
         Expect(failures, capped.Width == 2 && capped.Height == 1 && capped.Luma.SequenceEqual(new byte[] { 0, 255 }),
                "an image of 4 by 1 px capped to 2 px must keep the pixels 0 and 2 of its row");
+    }
+
+    // The nails shown on the stage belong to the frame they were placed for. A frame of another size shows none of them, so no nail of
+    // one size is drawn at another size. A refused state keeps the nails of its own frame, and no state shows nails without a run.
+    private static void CheckAnchoredNailsOneFrame(List<string> failures)
+    {
+        var nail = new Native.LoomoraNail { X = 10, Y = 5, Diameter = 1 };
+        var tenCm = new AnchoredPreviewShown(new[] { nail }, (100, 50), "1 of 1 nails created.", Refused: false);
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (100, 50)).Count == 1,
+               "the nails placed for a frame must show on that frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (200, 100)).Count == 0,
+               "the nails placed for a 10 cm frame must not show on a 20 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, (0, 0)).Count == 0,
+               "the nails must not show without a frame");
+        AnchoredPreviewShown refused = tenCm with { Message = "The minimum distance is too large.", Refused = true };
+        Expect(failures, ImagesPage.NailsOnFrame(refused, (100, 50)).Count == 1,
+               "a refused state on the same frame must keep the nails of that frame, under its reason");
+        Expect(failures, ImagesPage.NailsOnFrame(null, (100, 50)).Count == 0,
+               "with no state shown, no nail must show");
+    }
+
+    // Through quick successive width changes and a rotation, the nails shown on the stage are drawn only on the frame they were placed
+    // for. A frame set by a change without a run has no nails of an earlier frame.
+    private static void CheckNailsOnOwnFrameChanges(List<string> failures)
+    {
+        var nail = new Native.LoomoraNail { X = 10, Y = 5, Diameter = 1 };
+        var tenCm = new AnchoredPreviewShown(new[] { nail }, ImagesPage.StageFrameOf(10, (400, 200)), "1 of 1 nails created.", Refused: false);
+        Expect(failures, ImagesPage.StageFrameOf(20, (400, 200)) == (200, 100),
+               "a 20 cm image of 400 by 200 px must frame a box of 200 by 100 mm");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(20, (400, 200))).Count == 0,
+               "after a change to 20 cm, the nails placed for 10 cm must not show on the 20 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(25, (400, 200))).Count == 0,
+               "after a second change to 25 cm before the run ends, the nails placed for 10 cm must not show on the 25 cm frame");
+        var twentyFiveCm = new AnchoredPreviewShown(new[] { nail }, ImagesPage.StageFrameOf(25, (400, 200)), "1 of 1 nails created.",
+                                                    Refused: false);
+        Expect(failures, ImagesPage.NailsOnFrame(twentyFiveCm, ImagesPage.StageFrameOf(25, (400, 200))).Count == 1,
+               "the nails placed for 25 cm must show on the 25 cm frame");
+        Expect(failures, ImagesPage.NailsOnFrame(twentyFiveCm, ImagesPage.StageFrameOf(20, (400, 200))).Count == 0,
+               "the nails placed for 25 cm must not show on the 20 cm frame");
+
+        Expect(failures, ImagesPage.StageFrameOf(10, (200, 400)) == (100, 200),
+               "a 10 cm image turned a quarter turn, 200 by 400 px, must frame a box of 100 by 200 mm");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(10, (200, 400))).Count == 0,
+               "after a rotation, the nails placed for the unturned frame must not show on the turned frame");
+
+        Expect(failures, ImagesPage.StageFrameOf(10, null) == (0, 0),
+               "with no image on the stage, the frame must be none");
+        Expect(failures, ImagesPage.NailsOnFrame(tenCm, ImagesPage.StageFrameOf(10, null)).Count == 0,
+               "with no frame, no nail must show");
     }
 
     // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour
@@ -714,6 +766,34 @@ internal static class ImagesPageSelfTest
         int widthIndex = widthChild == null ? -1 : children.IndexOf(widthChild);
         Expect(failures, stageIndex >= 0 && widthIndex > stageIndex,
                "the width block must sit under the stage, after it in the left column");
+    }
+
+    // The label Width (cm), its field and the height share one row. The label is a text beside the field, so the field has no header
+    // above it. The field and the height keep their automation names and ids.
+    private static void CheckWidthRow(List<string> failures)
+    {
+        var page = new ImagesPage();
+        if (page.FindName("WidthRow") is not Microsoft.UI.Xaml.Controls.StackPanel row
+            || page.FindName("WidthLabelText") is not Microsoft.UI.Xaml.Controls.TextBlock label
+            || page.FindName("WidthCmBox") is not Microsoft.UI.Xaml.Controls.NumberBox widthBox
+            || page.FindName("HeightCmText") is not Microsoft.UI.Xaml.Controls.TextBlock height)
+        {
+            failures.Add("images page, the width row, its Width (cm) label, its field and the height text must exist on the page");
+            return;
+        }
+        Expect(failures, row.Orientation == Microsoft.UI.Xaml.Controls.Orientation.Horizontal,
+               "the Width (cm) label, its field and the height must sit on one row");
+        List<Microsoft.UI.Xaml.UIElement> children = row.Children.ToList();
+        Expect(failures, label.Text == "Width (cm)" && children.IndexOf(label) == 0
+                         && children.IndexOf(widthBox) == 1 && children.IndexOf(height) == 2,
+               "the row must hold the Width (cm) label, then its field, then the height, in this order");
+        Expect(failures, widthBox.Header == null,
+               "the Width (cm) field must have no header above it, since its label sits on its row");
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(widthBox) == "Width of the image in centimetres"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(widthBox) == "images.anchored-width-number"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(height) == "Height of the image in centimetres"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(height) == "images.anchored-height-text",
+               "the Width (cm) field and the height text must keep their automation names and ids");
     }
 
     // The anchored set dropdown is enabled only with a set in the image and no reason to keep the editor off.
