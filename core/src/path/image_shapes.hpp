@@ -1,6 +1,6 @@
 // The solid shapes of an image (spec 010, research R-04), shared by the vector run and the motif
 // fills (path/job.cpp, the motif method of Compute nails in c_api_placement.cpp): the dark pixels
-// of an adjusted luma raster traced as outer rings and holes in integer micrometres. One tracer, so
+// of an adjusted luma raster traced as outer rings and holes in integer micrometers. One tracer, so
 // that the run and the placement see the same shapes. Internal header, never installed.
 #ifndef LOOMORA_PATH_IMAGE_SHAPES_HPP
 #define LOOMORA_PATH_IMAGE_SHAPES_HPP
@@ -16,7 +16,7 @@ namespace loomora {
 namespace path {
 
 // One solid component of the image: an outer ring, counter-clockwise, and its holes, clockwise.
-// Every point is in integer micrometres in the frame (origin at the centre, X right, Y up).
+// Every point is in integer micrometers in the frame (origin at the center, X right, Y up).
 struct VectorShape {
     Polygon outer;
     std::vector<Polygon> holes;
@@ -33,7 +33,7 @@ bool inside_ring(const Polygon &ring, double x, double y);
 // points are dropped. A hole belongs to the smallest outer ring that holds it. The order of the
 // shapes is the order of the lowest, then leftmost, vertex of their rings, so the result is
 // deterministic. The box is width_um by height_um and its lower left corner is (origin_x,
-// origin_y), in micrometres. Returns no shape when w or h is 0 or luma does not hold w * h values.
+// origin_y), in micrometers. Returns no shape when w or h is 0 or luma does not hold w * h values.
 std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std::uint32_t w,
                                       std::uint32_t h, std::int64_t width_um,
                                       std::int64_t height_um, std::int64_t origin_x,
@@ -44,7 +44,7 @@ std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std
 // of placement/singular.hpp, found on the pixel loops of the same walk before the collinear
 // vertices are dropped, so a staircase gives no corner. `outer_corners` holds the corners of the
 // outer rings and `hole_corners` those of the holes that belong to a shape, each in the order of
-// the rings and along each ring. The points are in micrometres of the frame.
+// the rings and along each ring. The points are in micrometers of the frame.
 struct TracedImage {
     std::vector<VectorShape> shapes;
     std::vector<Point> outer_corners;
@@ -70,7 +70,7 @@ std::vector<placement::CornerPoint> corner_points_of(const TracedImage &image);
 // when no shape holds it.
 std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y);
 
-// The solid shapes of an image as one image in millimetres, as placement::place_motif reads it:
+// The solid shapes of an image as one image in millimeters, as placement::place_motif reads it:
 // every outer ring in `outers` and every hole in `holes`, the rings divided by 1000. The image is
 // placed as a whole (research R-03, R-07), not shape by shape.
 placement::SolidShape solid_image_of(const std::vector<VectorShape> &shapes);

@@ -83,7 +83,7 @@ void write_view(JsonWriter &w, const model::View &v) {
 
 // Writes the `motif` member of a layout: the pattern token and the one parameter object of that
 // pattern, every parameter written out (contracts/motif-layout.md section 1). The lengths are
-// integer micrometres in memory and millimetres in the file.
+// integer micrometers in memory and millimeters in the file.
 void write_motif(JsonWriter &w, const ::loomora::placement::Motif &m) {
     using ::loomora::placement::MotifPattern;
     using ::loomora::placement::PolygonShape;

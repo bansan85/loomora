@@ -24,13 +24,13 @@ namespace placement {
 
 namespace {
 
-// Rounds a position given in half micrometres (twice its value in micrometres) to the nearest micrometre,
+// Rounds a position given in half micrometers (twice its value in micrometers) to the nearest micrometer,
 // ties away from zero, as round_to_um does. Integer arithmetic, so a tie is decided exactly.
 std::int64_t round_half_um(std::int64_t twice_um) {
     return twice_um >= 0 ? (twice_um + 1) / 2 : -((-twice_um + 1) / 2);
 }
 
-// The distance, in millimetres, under which a node of the mesh lies on a contour (layout_kind,
+// The distance, in millimeters, under which a node of the mesh lies on a contour (layout_kind,
 // research R5). A support has no raster, so its reference pixel is half the grid spacing of the
 // mesh. Never less than kOnContourMm.
 double mesh_band_mm(std::int64_t spacing_um) {
@@ -49,7 +49,7 @@ Raster blank_if_empty(const Raster &raster) {
 }
 
 // The solid shape of the contour mode (ADR 0036), at the frame of the support: the loops of the
-// shape in micrometres (the fill outlines of the image, each one closed or an open chain) and the
+// shape in micrometers (the fill outlines of the image, each one closed or an open chain) and the
 // shape mask of the image (1 for a pixel of the shape), with its columns and rows. Empty when the
 // image is not valid.
 struct ShapeDomain {
@@ -113,8 +113,8 @@ bool in_shape(const ShapeDomain &shape, const Geometry &support, const PointUm &
     return shape.mask[static_cast<std::size_t>(row) * shape.columns + static_cast<std::size_t>(column)] != 0;
 }
 
-// True when a pixel of the shape has its centre in the layout (layout_kind, at the frame of the support): the contour mode
-// needs a shape in the layout (ADR 0036). Pixel centres decide, so a shape thinner than a pixel is not seen.
+// True when a pixel of the shape has its center in the layout (layout_kind, at the frame of the support): the contour mode
+// needs a shape in the layout (ADR 0036). Pixel centers decide, so a shape thinner than a pixel is not seen.
 bool shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
     if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
         return false;
@@ -143,14 +143,14 @@ void check_shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
         throw std::invalid_argument("mesh.contours: no solid shape of the image lies in the layout");
 }
 
-// The nearest micrometre of a position given in micrometres, ties away from zero.
+// The nearest micrometer of a position given in micrometers, ties away from zero.
 std::int64_t round_um_of(double um) {
     return um < 0.0 ? -static_cast<std::int64_t>(-um + 0.5) : static_cast<std::int64_t>(um + 0.5);
 }
 
 // The nodes of a closed loop of the shape for the adaptive grid (ADR 0036): the loop is walked
 // from its first vertex, and a node is placed every spacing_um of its length, so the nodes lie on
-// the outline of the shape. Positions in micrometres.
+// the outline of the shape. Positions in micrometers.
 std::vector<PointUm> closed_loop_samples(const std::vector<PointUm> &loop,
                                          std::int64_t spacing_um) {
     std::vector<PointUm> samples;
@@ -183,26 +183,26 @@ std::vector<PointUm> closed_loop_samples(const std::vector<PointUm> &loop,
 
 // The nodes of an open chain of the shape for the adaptive grid (ADR 0036): n = max(1, round(L /
 // spacing_um)) nodes, where L is the length of the chain, placed as place_on_open_arc places them.
-// Positions in micrometres.
+// Positions in micrometers.
 std::vector<PointUm> open_chain_samples(const std::vector<PointUm> &chain,
                                         std::int64_t spacing_um) {
     if (chain.size() < 2 || spacing_um < 1)
         return std::vector<PointUm>();
-    std::vector<Point> millimetres(chain.size());
+    std::vector<Point> millimeters(chain.size());
     for (std::size_t i = 0; i < chain.size(); ++i) {
-        millimetres[i].x = static_cast<double>(chain[i].x) / 1000.0;
-        millimetres[i].y = static_cast<double>(chain[i].y) / 1000.0;
+        millimeters[i].x = static_cast<double>(chain[i].x) / 1000.0;
+        millimeters[i].y = static_cast<double>(chain[i].y) / 1000.0;
     }
-    const double length_um = open_arc_length(millimetres) * 1000.0;
+    const double length_um = open_arc_length(millimeters) * 1000.0;
     // The count is rounded half up, then kept between 1 and the largest 32-bit value, so the cast
     // is defined.
     const double rounded = std::floor(length_um / static_cast<double>(spacing_um) + 0.5);
     const double largest = static_cast<double>(std::numeric_limits<std::uint32_t>::max());
     const double count = std::min(std::max(1.0, rounded), largest);
-    return place_on_open_arc(millimetres, static_cast<std::uint32_t>(count));
+    return place_on_open_arc(millimeters, static_cast<std::uint32_t>(count));
 }
 
-// The outer contour of the support in integer micrometres: the loop that loop_samples walks for the
+// The outer contour of the support in integer micrometers: the loop that loop_samples walks for the
 // outline member.
 std::vector<PointUm> outer_contour_um(const Geometry &support) {
     std::vector<PointUm> loop;
@@ -224,7 +224,7 @@ struct LoopRules {
 
 // Appends to `nails` the samples of `loops` (loop_samples) that lie in the layout, clear the
 // support edge and keep the minimum distance of `kept`, which takes them. The other samples of the
-// layout are counted in `refused`. Returns false when the run is cancelled.
+// layout are counted in `refused`. Returns false when the run is canceled.
 bool add_loop_nails(const std::vector<ShapeLoop> &loops, const LoopRules &rules, DistanceGrid &kept,
                     std::vector<PlacedNail> &nails, std::uint64_t &refused) {
     for (std::size_t k = 0; k < loops.size(); ++k) {
@@ -263,7 +263,7 @@ struct Walk {
     DistanceGrid grid; // the minimum distance among the nodes kept by this run
     MeshRun run;
 
-    // The left and top edges of the box, which its centre sets.
+    // The left and top edges of the box, which its center sets.
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
         : geometry(g), hooks(h), spacing_um(s),
           left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
@@ -323,7 +323,7 @@ void check_grid_cap(const Geometry &geometry, std::int64_t spacing_um) {
 MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
                       std::int64_t min_distance_um, const MeshHooks &hooks) {
     if (spacing_um < 2)
-        throw std::invalid_argument("adaptive_grid: the spacing must be at least 2 micrometres");
+        throw std::invalid_argument("adaptive_grid: the spacing must be at least 2 micrometers");
     if (edges.width == 0 || edges.height == 0 ||
         edges.values.size() != static_cast<std::size_t>(edges.width) * edges.height)
         throw std::invalid_argument("adaptive_grid: the edge map does not match the image");
@@ -342,9 +342,9 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
     const std::int64_t pw = edges.width;
     const std::int64_t ph = edges.height;
 
-    // The cell of each pixel: its centre lies at (2 c + 1) / (2 pw) of the width (row 0 at the top for the
+    // The cell of each pixel: its center lies at (2 c + 1) / (2 pw) of the width (row 0 at the top for the
     // rows), and the cell is the integer part of that position in units of the spacing. The cell index is
-    // below nx (ny) because the centre lies inside the box.
+    // below nx (ny) because the center lies inside the box.
     std::vector<std::int64_t> column_of(static_cast<std::size_t>(pw));
     for (std::int64_t c = 0; c < pw; ++c)
         column_of[static_cast<std::size_t>(c)] = (2 * c + 1) * width_um / (2 * pw * spacing_um);
@@ -391,7 +391,7 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
             if (node && !walk.visit(p, 2 * j))
                 return walk.run;
         }
-        // The lattice row 2 j + 1 is the middle of coarse row j. An odd column is the centre of a cell, a node
+        // The lattice row 2 j + 1 is the middle of coarse row j. An odd column is the center of a cell, a node
         // when the cell is refined; an even column is the middle of a vertical edge, a node when one of the
         // two cells sharing it is refined.
         if (j < ny) {
@@ -451,8 +451,8 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
         input.shape_loops = shape->loops;
         input.shape_inside = [shape, &geometry](const PointUm &p) { return in_shape(*shape, geometry, p); };
     }
-    // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
-    // micrometre that holds it.
+    // The argument is a position in micrometers (a double, from the triangle centroid); the field is read at the
+    // micrometer that holds it.
     input.target_squared_um2 = [&field, &frame, spacing_um](double x_um, double y_um) -> double {
         const PointUm p = PointUm{round_to_um(x_um / 1000.0), round_to_um(y_um / 1000.0)};
         const double h = target_size_um(density_at(field, frame, p), spacing_um);

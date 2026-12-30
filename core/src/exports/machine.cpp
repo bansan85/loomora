@@ -70,7 +70,7 @@ class Nails {
     // The label of the nail at `index`, or null.
     const std::string *label(std::size_t index) const { return table_.label_at(index); }
 
-    // The extent of the nail centres (0 for an empty layout).
+    // The extent of the nail centers (0 for an empty layout).
     double min_x() const { return min_x_; }
     double max_x() const { return max_x_; }
     double min_y() const { return min_y_; }

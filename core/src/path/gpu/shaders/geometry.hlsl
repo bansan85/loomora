@@ -5,10 +5,10 @@
 //
 // Register table (layout.hlsli):
 //   b0  constant words (GpuArgs)
-//   t2  nails: int4 per nail, centre x, centre y, radius, padding (micrometres)
+//   t2  nails: int4 per nail, center x, center y, radius, padding (micrometers)
 //   t3  admissible bits: uint32 words, bit ((i * 2 + ri) * N + j) * 2 + rj is bit (index & 31) of word (index >> 5)
-//   u1  cand_geo: int4 per candidate, leave x, leave y, arrive x, arrive y (micrometres)
-//   u2  cand_info: uint4 per candidate, step length (micrometres), flags, arrival angle (float bits), 0
+//   u1  cand_geo: int4 per candidate, leave x, leave y, arrive x, arrive y (micrometers)
+//   u2  cand_info: uint4 per candidate, step length (micrometers), flags, arrival angle (float bits), 0
 //   u5  state: uint32[32]
 // Entry point: main, [numthreads(64, 1, 1)], dispatch ceil(2 N / 64) groups.
 #include "layout.hlsli"
@@ -31,7 +31,7 @@ static const float kTwoPi = 6.2831855f;
 // steps there.
 static const float kSweepTolerance = 0.000001f;
 
-// A nail as the tangent sees it: centre, and the doubled effective radius 2 R + e (micrometres, doubled).
+// A nail as the tangent sees it: center, and the doubled effective radius 2 R + e (micrometers, doubled).
 struct Circle
 {
     int cx;
@@ -39,8 +39,8 @@ struct Circle
     uint doubled_radius;
 };
 
-// The tangent between two circles: leave and arrive points (rounded to whole micrometres), the tangent length in
-// micrometres, and the angles of the normals at the departure and at the arrival.
+// The tangent between two circles: leave and arrive points (rounded to whole micrometers), the tangent length in
+// micrometers, and the angles of the normals at the departure and at the arrival.
 struct Tangent
 {
     int2 leave;
@@ -90,7 +90,7 @@ bool tangent_between(Circle a, uint ra, Circle b, uint rb, out Tangent t)
     const uint2 len2 = sub64(d2, mul_s32_s64(span2, span2));
     const bool has_tangent = lt_s64(uint2(0u, 0u), len2);
 
-    // The divisions are safe without a tangent: dist is then the distance of the centres, which may be zero.
+    // The divisions are safe without a tangent: dist is then the distance of the centers, which may be zero.
     const float dist = has_tangent ? sqrt(u64_to_float(d2)) : 1.0f;
     const float a_n = (float)span2 / dist;
     const float ux = (float)dx2 / dist;
@@ -111,7 +111,7 @@ bool tangent_between(Circle a, uint ra, Circle b, uint rb, out Tangent t)
     return has_tangent;
 }
 
-// Step length in whole micrometres from the current state (research D5, sweep rule of greedy.cpp): the arc around the
+// Step length in whole micrometers from the current state (research D5, sweep rule of greedy.cpp): the arc around the
 // current nail from the arrival normal to the departure normal, in the current rotation, then the tangent.
 int step_length_um(Motion m, Tangent t)
 {

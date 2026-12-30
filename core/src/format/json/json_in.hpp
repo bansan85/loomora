@@ -186,7 +186,7 @@ class DepthGuard {
 };
 
 // Throws FormatError for a failed RapidJSON parse (called by parse_sax; `text` is the whole
-// input when it is in memory, to recognise NaN and Infinity, else null).
+// input when it is in memory, to recognize NaN and Infinity, else null).
 [[noreturn]] void throw_parse_error(const rapidjson::ParseResult &result, const char *text,
                                     std::size_t len, const std::string &entry);
 

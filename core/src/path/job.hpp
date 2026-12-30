@@ -62,7 +62,7 @@ struct JobProgress {
 };
 
 // A nail that a vector run added to a contour layout (spec 010, FR-019 b): its index in the nails of the run and its
-// centre in millimetres, the frame centre being the origin, X to the right and Y up.
+// center in millimeters, the frame center being the origin, X to the right and Y up.
 struct JobAddedNail {
     std::size_t index;
     double x_mm;
@@ -70,7 +70,7 @@ struct JobAddedNail {
 };
 
 // A nail that the anchored fill of a String placed (spec 014, research R1): its identifier (its index among the
-// placed nails), its centre in millimetres (the frame centre is the origin), its diameter and its kind.
+// placed nails), its center in millimeters (the frame center is the origin), its diameter and its kind.
 struct JobNail {
     std::uint32_t id;
     double x_mm;
@@ -197,19 +197,19 @@ public:
     static std::uint64_t fixed_bytes(std::uint64_t nx, std::uint64_t ny);
 
     // The resolution level a job runs at (research D9): the highest level, not above `requested`, whose canvas of a
-    // frame of width_um by height_um micrometres and a string of e_um micrometres has fixed_bytes within `available`
+    // frame of width_um by height_um micrometers and a string of e_um micrometers has fixed_bytes within `available`
     // bytes. Returns false when no level fits. Otherwise fills *level (the Resolution value) and *size (its canvas).
     // create and the GPU check of the C API use it, so both size the request alike.
     static bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
                              std::uint64_t available, std::uint32_t *level, CanvasSize *size);
 
     // The nails of an anchored String that the job is sized for (the GPU size): the smaller of max_nails and
-    // the most nails that the frame box of width_um by height_um micrometres holds at
-    // min_distance_mm between centres. The bound is Oler's inequality for a convex region: points
+    // the most nails that the frame box of width_um by height_um micrometers holds at
+    // min_distance_mm between centers. The bound is Oler's inequality for a convex region: points
     // at least d apart in a convex region of area A and perimeter P number at most 2A / (sqrt(3)
     // d^2) + P / (2d) + 1. The first term is one hexagonal cell per nail, the second counts the
     // nails along the edge of the box. The box is convex and holds every nail of the placement.
-    // Rounded up. The distance is rounded as the placement rounds it, and is at least 1 micrometre.
+    // Rounded up. The distance is rounded as the placement rounds it, and is at least 1 micrometer.
     static std::uint64_t placeable_nails(std::uint64_t max_nails, std::int64_t width_um,
                                          std::int64_t height_um, double min_distance_mm);
 

@@ -50,10 +50,10 @@ std::vector<std::uint8_t> sobel_detector_edges(const std::vector<std::uint8_t> &
 
 // Non-maximum suppression of the Canny detector (research R6): 255 where the pixel is kept, 0 elsewhere. A
 // pixel is a candidate when m > 0. Its sector is horizontal when 2|gy| < |gx|, vertical when 2|gx| < |gy|,
-// and otherwise diagonal, down-right when gx * gy > 0 and up-right when gx * gy < 0. The neighbour on the
+// and otherwise diagonal, down-right when gx * gy > 0 and up-right when gx * gy < 0. The neighbor on the
 // plus side is at +d, d being (1, 0), (0, 1), (1, 1) or (1, -1) for these sectors (x to the right, y down),
-// and the other one at -d. The pixel is kept when m >= the neighbour at -d and m > the neighbour at +d. A
-// neighbour outside the image counts as 0.
+// and the other one at -d. The pixel is kept when m >= the neighbor at -d and m > the neighbor at +d. A
+// neighbor outside the image counts as 0.
 std::vector<std::uint8_t> non_maximum_suppression(const Gradients &gradients,
                                                   const std::vector<std::uint8_t> &strength);
 

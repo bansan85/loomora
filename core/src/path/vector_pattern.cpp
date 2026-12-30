@@ -27,7 +27,7 @@ typedef std::pair<std::size_t, std::size_t> IndexPair;
 
 // ---- lengths ----
 
-// Distance between two points, rounded to whole micrometres.
+// Distance between two points, rounded to whole micrometers.
 std::int64_t rounded_length_um(std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t by) {
     const double dx = static_cast<double>(bx - ax);
     const double dy = static_cast<double>(by - ay);

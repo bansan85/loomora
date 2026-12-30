@@ -7,10 +7,10 @@ namespace composition {
 
 namespace {
 
-// Whether the nail centred at (x, y) fits: the centre is inside the outline, or at most `tolerance`
-// beyond its edge. This is the centre test of the nails-within-frame rule of the format; the disc of
+// Whether the nail centered at (x, y) fits: the center is inside the outline, or at most `tolerance`
+// beyond its edge. This is the center test of the nails-within-frame rule of the format; the disc of
 // the nail may cross the edge. The outline is a Polygon of the format validator: contains() is the
-// even-odd test, near_boundary() the distance from the centre to the closest edge.
+// even-odd test, near_boundary() the distance from the center to the closest edge.
 bool nail_fits(const format::Polygon &outline, double x, double y, double tolerance) {
     return outline.contains(x, y) || outline.near_boundary(x, y, tolerance);
 }

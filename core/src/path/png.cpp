@@ -64,7 +64,7 @@ std::vector<std::uint8_t> encode_png_rgba(const PreviewImage &image) {
     put_be32(header, image.width);
     put_be32(header, image.height);
     header.push_back(8);  // bit depth
-    header.push_back(6);  // colour type: RGBA
+    header.push_back(6);  // color type: RGBA
     header.push_back(0);  // compression: deflate
     header.push_back(0);  // filter method: adaptive
     header.push_back(0);  // interlace: none

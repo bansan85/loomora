@@ -36,7 +36,7 @@ std::string num(std::uint64_t v) {
 }
 
 std::string real(double v) {
-    // Short and locale free: millimetres with up to three decimals.
+    // Short and locale free: millimeters with up to three decimals.
     const bool neg = v < 0;
     double a = neg ? -v : v;
     if (!(a < 1e15))

@@ -103,32 +103,32 @@ std::uint32_t clamp_cell(double c, std::uint32_t n) {
     return static_cast<std::uint32_t>(c);
 }
 
-// The working grid laid over the frame, as cell_centre (raster.hpp) shifted by the centre of the frame: cell
+// The working grid laid over the frame, as cell_centre (raster.hpp) shifted by the center of the frame: cell
 // (column, row) spans the box in equal parts, x grows with the column from the left edge, and y falls with the row
-// from the top edge. With a centre at the origin this is cell_centre exactly.
+// from the top edge. With a center at the origin this is cell_centre exactly.
 class Lattice {
   public:
     Lattice(const DensityField &field, const FrameBox &frame)
         : columns_(field.width), rows_(field.height), width_mm_(frame.width_mm),
-          height_mm_(frame.height_mm), centre_x_mm_(frame.centre_x_mm), centre_y_mm_(frame.centre_y_mm),
+          height_mm_(frame.height_mm), center_x_mm_(frame.centre_x_mm), center_y_mm_(frame.centre_y_mm),
           left_um_(round_to_um(frame.centre_x_mm - frame.width_mm / 2.0)),
           right_um_(round_to_um(frame.centre_x_mm + frame.width_mm / 2.0)),
           bottom_um_(round_to_um(frame.centre_y_mm - frame.height_mm / 2.0)),
           top_um_(round_to_um(frame.centre_y_mm + frame.height_mm / 2.0)) {}
 
-    // Micrometre position of a point given in cell units (column and row may be fractional).
+    // Micrometer position of a point given in cell units (column and row may be fractional).
     PointUm point_at(double column, double row) const {
         PointUm p;
-        p.x = round_to_um(centre_x_mm_ - width_mm_ / 2.0 + column * (width_mm_ / static_cast<double>(columns_)));
-        p.y = round_to_um(centre_y_mm_ + height_mm_ / 2.0 - row * (height_mm_ / static_cast<double>(rows_)));
+        p.x = round_to_um(center_x_mm_ - width_mm_ / 2.0 + column * (width_mm_ / static_cast<double>(columns_)));
+        p.y = round_to_um(center_y_mm_ + height_mm_ / 2.0 - row * (height_mm_ / static_cast<double>(rows_)));
         return p;
     }
 
-    // Row-major index of the cell holding a micrometre position, clamped to the grid.
+    // Row-major index of the cell holding a micrometer position, clamped to the grid.
     std::size_t cell_index(const PointUm &p) const {
-        const double column = (static_cast<double>(p.x) / 1000.0 - centre_x_mm_ + width_mm_ / 2.0) *
+        const double column = (static_cast<double>(p.x) / 1000.0 - center_x_mm_ + width_mm_ / 2.0) *
                               static_cast<double>(columns_) / width_mm_;
-        const double row = (centre_y_mm_ + height_mm_ / 2.0 - static_cast<double>(p.y) / 1000.0) *
+        const double row = (center_y_mm_ + height_mm_ / 2.0 - static_cast<double>(p.y) / 1000.0) *
                            static_cast<double>(rows_) / height_mm_;
         return static_cast<std::size_t>(clamp_cell(row, rows_)) * columns_ +
                clamp_cell(column, columns_);
@@ -144,8 +144,8 @@ class Lattice {
     std::uint32_t rows_;
     double width_mm_;
     double height_mm_;
-    double centre_x_mm_;
-    double centre_y_mm_;
+    double center_x_mm_;
+    double center_y_mm_;
     std::int64_t left_um_;
     std::int64_t right_um_;
     std::int64_t bottom_um_;
@@ -201,7 +201,7 @@ CellPoint draw_cell_point(std::uint32_t columns, const std::vector<double> &cum,
 }
 
 // Accepted nails of one method run on a uniform grid of square cells of side cell_um, in integer
-// micrometres (the grid of research R9, with a cell size chosen by the query). The d_min test is the
+// micrometers (the grid of research R9, with a cell size chosen by the query). The d_min test is the
 // caller's accepts(); this index answers the nearest-nail query of best-candidate and the radius
 // conflict of the Poisson disk.
 class NailIndex {
@@ -329,7 +329,7 @@ class NailIndex {
     std::unordered_map<CellKey, std::vector<Entry>, CellKeyHash> cells_;
 };
 
-// Radius of a Poisson candidate at p, in micrometres (research R7): d_min * clamp(sqrt(rho_max / rho),
+// Radius of a Poisson candidate at p, in micrometers (research R7): d_min * clamp(sqrt(rho_max / rho),
 // 1, 4) with rho floored at kDensityFloor for the variable rule, d_min for the constant one. False when
 // the cell of p has rho 0: nothing is sampled there.
 bool poisson_radius(const DensityField &field, const Lattice &lattice, const PointUm &p,
@@ -351,9 +351,9 @@ bool poisson_radius(const DensityField &field, const Lattice &lattice, const Poi
     return true;
 }
 
-// A point of the annulus of radii [r, 2r] around (px, py), in millimetres, rounded to the micrometre.
+// A point of the annulus of radii [r, 2r] around (px, py), in millimeters, rounded to the micrometer.
 // The area is uniform: the radius is r * sqrt(1 + 3u). The direction is a point of the square [-1, 1]^2
-// drawn until it lies in the unit disc (two draws per try), normalised with sqrt: no trigonometric
+// drawn until it lies in the unit disc (two draws per try), normalized with sqrt: no trigonometric
 // function is needed (ADR 0034).
 PointUm annulus_point(double px, double py, double r_mm, Prng &prng) {
     double a = 0.0;
@@ -453,7 +453,7 @@ class SiteBuckets {
     std::vector<std::vector<std::size_t> > buckets_;
 };
 
-// One Lloyd iteration (research R7). Each cell of rho > 0 (its centre in cell units) is assigned to
+// One Lloyd iteration (research R7). Each cell of rho > 0 (its center in cell units) is assigned to
 // its nearest site; each site moves to the rho-weighted centroid of its cells. A site without cells
 // keeps its place, and so does a site whose centroid falls on a cell of rho 0. hooks.attempt() is
 // called once per cell visited (research R10: each call is one candidate, so the progress callback,
@@ -750,7 +750,7 @@ DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &fram
 namespace {
 
 // Contour sampling (research R6 method; the nail diameter is not an input of the density methods, so the step
-// is d_min / 10): at least 1 micrometre, raised to ceil(length / 1,000,000) when the contour would have more
+// is d_min / 10): at least 1 micrometer, raised to ceil(length / 1,000,000) when the contour would have more
 // than 1,000,000 samples.
 const std::int64_t kContourDivisor = 10;
 const std::int64_t kMaxContourSamples = 1000000;
@@ -764,7 +764,7 @@ std::int64_t contour_step_um(std::int64_t length_um, std::int64_t d_um) {
     return step;
 }
 
-// A closed polygon in millimetres: its vertices, and the length of each segment, segment i joining vertex
+// A closed polygon in millimeters: its vertices, and the length of each segment, segment i joining vertex
 // i to vertex i + 1 (the last segment closes the polygon).
 struct ContourPath {
     std::vector<Point> vertex;
@@ -790,7 +790,7 @@ class ContourWalk {
   public:
     explicit ContourWalk(const ContourPath &path) : path_(path), seg_(0), seg_start_(0.0) {}
 
-    // The point at arc length s (millimetres) from the first vertex; past the perimeter, the end of the last
+    // The point at arc length s (millimeters) from the first vertex; past the perimeter, the end of the last
     // segment.
     Point at(double s) {
         const std::size_t m = path_.vertex.size();
@@ -819,17 +819,17 @@ class ContourWalk {
 };
 
 // The samples of a contour (research R7): sample j sits at arc length j * step, its rho is that of the cell
-// holding its point (the field itself, not floored), and its mass is rho times its length in micrometres. The
+// holding its point (the field itself, not floored), and its mass is rho times its length in micrometers. The
 // last sample ends at the perimeter.
 struct ContourSamples {
-    std::int64_t length_um = 0;       // perimeter, rounded to the micrometre
+    std::int64_t length_um = 0;       // perimeter, rounded to the micrometer
     std::int64_t step_um = 1;         // sampling step
     std::vector<double> rho;          // rho of each sample
-    // Mass before each sample, in rho times micrometres; one entry more than rho, cumulative[0] = 0.
+    // Mass before each sample, in rho times micrometers; one entry more than rho, cumulative[0] = 0.
     std::vector<double> cumulative{0.0};
 };
 
-// Length of sample j in micrometres: the step, or what is left of the perimeter for the last sample.
+// Length of sample j in micrometers: the step, or what is left of the perimeter for the last sample.
 std::int64_t contour_sample_um(const ContourSamples &samples, std::size_t j) {
     const std::int64_t rest = samples.length_um - static_cast<std::int64_t>(j) * samples.step_um;
     return rest < samples.step_um ? rest : samples.step_um;
@@ -849,7 +849,7 @@ ContourSamples sample_contour(const std::vector<Point> &polygon, const DensityFi
     samples.cumulative.assign(1, 0.0);
     samples.cumulative.reserve(static_cast<std::size_t>(count) + 1);
     for (std::int64_t j = 0; j < count; ++j) {
-        // The walk is in millimetres: the sample starts at j * step micrometres.
+        // The walk is in millimeters: the sample starts at j * step micrometers.
         const Point at = walk.at(static_cast<double>(j * samples.step_um) / 1000.0);
         PointUm cell_point;
         cell_point.x = round_to_um(at.x);
@@ -902,7 +902,7 @@ std::vector<std::uint32_t> allocate_by_weight(std::uint32_t count, const std::ve
 // Places the n nails of one contour at its equal-mass quantiles (research R6 method, with rho as the mass):
 // nail k sits at the mass (2k + 1) / (2n) of the total. The sample holding that mass is the last one whose
 // starting mass is at most the target, and the nail sits inside it after (target - cumulative) / rho
-// micrometres. Each nail is kept when hooks.accepts takes it, in order. Needs n >= 1 and a positive total.
+// micrometers. Each nail is kept when hooks.accepts takes it, in order. Needs n >= 1 and a positive total.
 void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples &samples,
                          std::uint32_t n, const DensityHooks &hooks,
                          ContourNailingAreaResult &nailing_area) {
@@ -984,7 +984,7 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
             if (length <= 0)
                 continue;
             // E = mean_rho * L / d_min. The mean is the mass over the length, and L / d_min is a ratio of two
-            // lengths in micrometres (the number of spacings, unit free).
+            // lengths in micrometers (the number of spacings, unit free).
             const double mean = samples[i].cumulative.back() / static_cast<double>(length);
             weights[i] = positive_or_zero(mean * static_cast<double>(length) / static_cast<double>(d));
             caps[i] = length / d;

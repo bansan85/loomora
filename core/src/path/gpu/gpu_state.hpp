@@ -25,12 +25,12 @@ enum StateWord {
     kWordCurrentRotation = 4,
     kWordArrived = 5,      // 0 or 1
     kWordArrivalAngle = 6, // float bits
-    kWordLengthLow = 7,    // string length drawn in micrometres, a u64 with the low word first
+    kWordLengthLow = 7,    // string length drawn in micrometers, a u64 with the low word first
     kWordLengthHigh = 8,
     kWordErrorLow = 9, // error sum in Q32 units, a u64 with the low word first
     kWordErrorHigh = 10,
     kWordChosenCandidate = 11,
-    kWordChosenLength = 12 // step length of the chosen candidate, micrometres
+    kWordChosenLength = 12 // step length of the chosen candidate, micrometers
 };
 
 // Value of the phase word: run, paused at the batch limit, or done with a stop reason.

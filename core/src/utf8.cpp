@@ -76,7 +76,7 @@ std::u32string decode_utf8_lossy(const std::string &bytes) {
             code_points.push_back(cp);
         } else {
             code_points.push_back(kReplacementCharacter);
-            ++pos; // skip the offending byte and resynchronise on the next one
+            ++pos; // skip the offending byte and resynchronize on the next one
         }
     }
     return code_points;

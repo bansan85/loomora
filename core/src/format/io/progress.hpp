@@ -39,7 +39,7 @@ class Progress {
     void report() {
         reported_ = done_;
         if (callback_(user_, done_, total_) != 0)
-            throw FormatError(LOOMORA_ERR_CANCELLED, "operation cancelled by the caller");
+            throw FormatError(LOOMORA_ERR_CANCELLED, "operation canceled by the caller");
     }
 
     loomora_progress_fn callback_;

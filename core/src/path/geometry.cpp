@@ -1,7 +1,7 @@
 // Path computation, geometry (spec 006): see geometry.hpp.
 //
-// Positions and radii are integer micrometres; the tangent points and the tangent lengths are computed in double
-// and rounded to whole micrometres (research D3). Only <cmath> is used.
+// Positions and radii are integer micrometers; the tangent points and the tangent lengths are computed in double
+// and rounded to whole micrometers (research D3). Only <cmath> is used.
 #include "path/geometry.hpp"
 
 #include <cmath>
@@ -43,7 +43,7 @@ bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotat
     // Unit normal m of the tangent line at the departure point: m . u = s / D with s = r1 - r2 (external) or
     // r1 + r2 (internal), and the sine of the tangent angle h = +L / D for a clockwise departure, -L / D for a
     // counter-clockwise one, where L is the tangent length. A tangent exists only when L^2 = D^2 - s^2 is positive:
-    // an internal tangent needs the centres farther apart than the sum of the radii (research D5).
+    // an internal tangent needs the centers farther apart than the sum of the radii (research D5).
     const double s = external ? r1 - r2 : r1 + r2;
     const double length2 = d2 - s * s;
     if (!(length2 > 0.0))

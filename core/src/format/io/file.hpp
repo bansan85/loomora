@@ -27,7 +27,7 @@ std::unique_ptr<Source> open_file_source(const std::string &utf8_path);
 // target. commit() flushes it to stable storage (fsync, F_FULLFSYNC on macOS, FlushFileBuffers)
 // and replaces the target atomically (rename, MoveFileExW); abort() (or destruction before commit)
 // removes the temporary file. The target is created or replaced only by a successful commit().
-// Honours the hooks of testing.hpp. Throws FormatError(LOOMORA_ERR_IO) when the temporary file
+// Honors the hooks of testing.hpp. Throws FormatError(LOOMORA_ERR_IO) when the temporary file
 // cannot be created.
 std::unique_ptr<Sink> create_file_sink(const std::string &utf8_target_path);
 

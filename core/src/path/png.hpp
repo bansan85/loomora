@@ -11,7 +11,7 @@
 namespace loomora {
 namespace path {
 
-// The PNG of an opaque RGBA8 image (8 bits per channel, colour type 6), its scanlines filtered with filter 0 and
+// The PNG of an opaque RGBA8 image (8 bits per channel, color type 6), its scanlines filtered with filter 0 and
 // deflated with zlib.
 std::vector<std::uint8_t> encode_png_rgba(const PreviewImage &image);
 

@@ -53,7 +53,7 @@ private:
     std::string step_;
 };
 
-// Canvas of one computation (research D2, D3): pixel size and position of pixel (0, 0) in micrometres, the initial
+// Canvas of one computation (research D2, D3): pixel size and position of pixel (0, 0) in micrometers, the initial
 // residual (the target string layers of each pixel, Q8: 1 layer = 256 units) and the mask (1 inside the outline and
 // outside every exclusion). Both arrays are row by row, width * height entries. A segment takes one layer, 256 units,
 // from each masked pixel it crosses; its gain counts every covered pixel, so a pixel whose residual is 0 or below
@@ -66,12 +66,12 @@ struct GreedyCanvas {
     std::int64_t origin_y;
     std::vector<std::int64_t> residual;
     std::vector<std::uint8_t> mask;
-    // Colour model only (GreedyInput::inks): the target absorbance of each pixel in each channel, Q32, row by row. The
+    // Color model only (GreedyInput::inks): the target absorbance of each pixel in each channel, Q32, row by row. The
     // residual of each channel starts from it. Empty for the luma model, where residual holds the layers.
     std::vector<std::int64_t> target_absorbance[3];
 };
 
-// The ink of one spool in the colour model (colour separation): its absorbance per layer in each channel, Q32
+// The ink of one spool in the color model (color separation): its absorbance per layer in each channel, Q32
 // (ink_absorbance_q32, canvas.hpp). A segment of the ink takes it from each masked pixel it crosses, in each channel.
 struct Ink {
     std::uint64_t absorbance[3];
@@ -83,14 +83,14 @@ struct GreedyInput {
     GreedyCanvas canvas;
     const AdmissibilityTable *admissibility;
     std::vector<NailGeometry> nails;
-    std::int64_t string_diameter;    // e, micrometres
+    std::int64_t string_diameter;    // e, micrometers
     double transparency;             // a of one layer: clamped to [0.001, 0.999] and converted once to Q32 by the search
     std::size_t start_nail;
-    std::int64_t max_length;         // string budget, micrometres
+    std::int64_t max_length;         // string budget, micrometers
     double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
-    // String budget of each spool, micrometres, in weaving order (one spool each). Empty: one spool with max_length.
+    // String budget of each spool, micrometers, in weaving order (one spool each). Empty: one spool with max_length.
     std::vector<std::int64_t> spool_max_length;
-    // Colour model: the ink of each spool, in weaving order, one per spool. Empty: the luma layer model.
+    // Color model: the ink of each spool, in weaving order, one per spool. Empty: the luma layer model.
     // shortcut: the GPU engine takes the luma model only, the job runs several spools on the CPU, upgrade when the GPU
     // weaves spools.
     std::vector<Ink> inks;
@@ -104,7 +104,7 @@ struct GreedyResult {
     std::vector<GreedyStep> steps;  // a start for each spool drawn, then one record per line
     StopReason stop;
     std::size_t lines;
-    double length_um;               // string used, micrometres
+    double length_um;               // string used, micrometers
     double error_percent;           // transmittance error: 100 times the mean over the mask of |T_target - T_reached|
 };
 
@@ -120,7 +120,7 @@ public:
     // `budget` is charged with the tables of the search and with the candidate heap of each state the run builds. Null
     // means no limit. A charge that does not fit throws MemoryBudgetExceeded from the constructor or from run, and the
     // search must not run again after that. `weaving` orders the spools of input.spool_max_length. Pre: the budget
-    // outlives the search. With input.inks, the colour model runs: one ink per spool, and the target planes of the
+    // outlives the search. With input.inks, the color model runs: one ink per spool, and the target planes of the
     // canvas hold width * height entries each. The constructor charges the 32 bytes per pixel that the three residual
     // and three target planes add to the 16 bytes per pixel of the job, and throws std::invalid_argument when the inks
     // or the planes do not match the spools or the canvas, and throws MemoryBudgetExceeded for a canvas of more than

@@ -1,7 +1,7 @@
 // Writers of the nail table formats (spec 004, FR-020). The numbers do not depend on the process locale:
 // snprintf prints them with the locale's decimal point, which is replaced by '.', and each one is the
 // shortest of 15 to 17 significant digits that parse_number (the importer's reader, exact) reads back as the
-// same double; G-code millimetres have 3 decimals. No stream: the Legacy floors build without <iostream>.
+// same double; G-code millimeters have 3 decimals. No stream: the Legacy floors build without <iostream>.
 #include "nails_io/nails_export.hpp"
 
 #include <clocale>
@@ -19,7 +19,7 @@ namespace {
 const double kMinFeedMmPerMin = 0.001;
 
 // The text of a number through snprintf, with the decimal point of the process locale replaced by '.'.
-void normalise_point(std::string &text) {
+void normalize_point(std::string &text) {
     const std::lconv *lc = std::localeconv();
     const char point = lc != nullptr && lc->decimal_point != nullptr && lc->decimal_point[0] != '\0'
                            ? lc->decimal_point[0]
@@ -36,7 +36,7 @@ std::string fixed_text(double value, int decimals) {
     char buf[400];
     ::snprintf(buf, sizeof buf, "%.*f", decimals, value);
     std::string text(buf);
-    normalise_point(text);
+    normalize_point(text);
     return text;
 }
 
@@ -44,7 +44,7 @@ std::string general_text(double value, int digits) {
     char buf[64];
     ::snprintf(buf, sizeof buf, "%.*g", digits, value);
     std::string text(buf);
-    normalise_point(text);
+    normalize_point(text);
     return text;
 }
 
@@ -61,7 +61,7 @@ std::string number_text(double value) {
     return general_text(value, 17);
 }
 
-// Millimetres and feed of G-code: 3 decimals, and "-0.000" is written "0.000".
+// Millimeters and feed of G-code: 3 decimals, and "-0.000" is written "0.000".
 std::string gcode_number(double value) {
     std::string text = fixed_text(value, 3);
     if (text == "-0.000")
@@ -120,7 +120,7 @@ void append_json_string(std::string &out, const std::string &text) {
 }
 
 // The value of an XML attribute: the markup characters, and the tab and the line breaks as references (so
-// that the reader keeps them: attribute value normalisation would turn them into spaces).
+// that the reader keeps them: attribute value normalization would turn them into spaces).
 void append_xml_attribute(std::string &out, const std::string &text) {
     for (std::size_t i = 0; i < text.size(); ++i) {
         switch (text[i]) {
@@ -203,7 +203,7 @@ void write_json(std::string &out, const std::vector<Nail> &nails) {
     out += "]\n";
 }
 
-// One circle per nail (r = half the diameter), in millimetres; the viewBox is the box around the circles.
+// One circle per nail (r = half the diameter), in millimeters; the viewBox is the box around the circles.
 void write_svg(std::string &out, const std::vector<Nail> &nails) {
     double min_x = 0, min_y = 0, max_x = 0, max_y = 0;
     for (std::size_t i = 0; i < nails.size(); ++i) {
@@ -240,7 +240,7 @@ void write_svg(std::string &out, const std::vector<Nail> &nails) {
     out += "</svg>\n";
 }
 
-// ASCII DXF (CRLF): a HEADER with $INSUNITS 4 (millimetres), then one POINT per nail on layer NAILS, with the
+// ASCII DXF (CRLF): a HEADER with $INSUNITS 4 (millimeters), then one POINT per nail on layer NAILS, with the
 // application data LOOMORA (id, label). The label is group 1000, written only when there is one.
 void write_dxf(std::string &out, const std::vector<Nail> &nails) {
     out += "0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$INSUNITS\r\n70\r\n4\r\n0\r\nENDSEC\r\n";
@@ -263,7 +263,7 @@ void write_dxf(std::string &out, const std::vector<Nail> &nails) {
     out += "0\r\nENDSEC\r\n0\r\nEOF\r\n";
 }
 
-// Drilling G-code: one G1 move per nail at the feed (millimetres per minute), the id as the comment. The labels
+// Drilling G-code: one G1 move per nail at the feed (millimeters per minute), the id as the comment. The labels
 // are not written (no importer reads G-code; the id identifies the nail on the machine).
 void write_gcode(std::string &out, const std::vector<Nail> &nails, double feed_mm_min) {
     const std::string feed = gcode_number(feed_mm_min);

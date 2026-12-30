@@ -49,8 +49,8 @@ struct ResultSpool {
 // layout. It is stored with the result only, the layout is never written. JSON key order: index, x_um, y_um.
 struct AddedNail {
     std::uint32_t index = 0;         // continues after the last index of the layout, distinct within the result
-    std::int64_t x_um = 0;           // integer micrometres, in the frame coordinates
-    std::int64_t y_um = 0;           // integer micrometres, in the frame coordinates
+    std::int64_t x_um = 0;           // integer micrometers, in the frame coordinates
+    std::int64_t y_um = 0;           // integer micrometers, in the frame coordinates
 };
 
 // One element of `bookmarks` (the workshop bookmarks of a result): a step the user kept. JSON key

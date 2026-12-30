@@ -30,7 +30,7 @@ std::size_t index_of(std::int64_t x, std::int64_t y, std::uint32_t width) {
     return static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x);
 }
 
-// Edge strength of the pixel (x, y), 0 outside the image (research R6: a neighbour outside counts as 0).
+// Edge strength of the pixel (x, y), 0 outside the image (research R6: a neighbor outside counts as 0).
 std::uint32_t strength_at(const std::vector<std::uint8_t> &strength, std::uint32_t width,
                           std::uint32_t height, std::int64_t x, std::int64_t y) {
     if (x < 0 || y < 0 || x >= static_cast<std::int64_t>(width) || y >= static_cast<std::int64_t>(height))
@@ -96,20 +96,20 @@ Gradients sobel_gradients(const std::vector<std::uint8_t> &blur, std::uint32_t w
             const std::size_t right = clamp_index(cx + 1, width);
             const std::size_t top = clamp_index(cy - 1, height);
             const std::size_t bottom = clamp_index(cy + 1, height);
-            const std::size_t centre_x = static_cast<std::size_t>(x);
-            const std::size_t centre_y = static_cast<std::size_t>(y);
+            const std::size_t center_x = static_cast<std::size_t>(x);
+            const std::size_t center_y = static_cast<std::size_t>(y);
             const int tl = blur[top * width + left];
-            const int tc = blur[top * width + centre_x];
+            const int tc = blur[top * width + center_x];
             const int tr = blur[top * width + right];
-            const int ml = blur[centre_y * width + left];
-            const int mr = blur[centre_y * width + right];
+            const int ml = blur[center_y * width + left];
+            const int mr = blur[center_y * width + right];
             const int bl = blur[bottom * width + left];
-            const int bc = blur[bottom * width + centre_x];
+            const int bc = blur[bottom * width + center_x];
             const int br = blur[bottom * width + right];
             // gx = (1 2 1) right column - (1 2 1) left column; gy = (1 2 1) bottom row - (1 2 1) top row.
             const int gx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
             const int gy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
-            const std::size_t i = centre_y * width + centre_x;
+            const std::size_t i = center_y * width + center_x;
             gradients.gx[i] = static_cast<std::int16_t>(gx);
             gradients.gy[i] = static_cast<std::int16_t>(gy);
         }
@@ -150,15 +150,15 @@ std::vector<std::uint8_t> non_maximum_suppression(const Gradients &gradients,
             const int gy = gradients.gy[i];
             const int ax = magnitude_of(gradients.gx[i]);
             const int ay = magnitude_of(gradients.gy[i]);
-            // The direction d of the neighbours: the plus side is at +d, the minus side at -d.
+            // The direction d of the neighbors: the plus side is at +d, the minus side at -d.
             std::int64_t dx = 1;
             std::int64_t dy = -1;
             if (2 * ay < ax) {
                 dx = 1;
-                dy = 0; // horizontal sector: the neighbours are left and right
+                dy = 0; // horizontal sector: the neighbors are left and right
             } else if (2 * ax < ay) {
                 dx = 0;
-                dy = 1; // vertical sector: the neighbours are above and below
+                dy = 1; // vertical sector: the neighbors are above and below
             } else if (gx * gy > 0) {
                 dx = 1;
                 dy = 1; // diagonal, down-right and up-left
