@@ -564,8 +564,11 @@ TEST_CASE("model: result spool selection", "[model]") {
     r = result2d();
     r.spools.push_back(r.spools[0]); // the same spool twice
     CHECK(check(r) == "schema.value");
+    // A spool that draws nothing is listed with length 0.
     r = result2d();
     r.spools[0].length_mm = 0;
+    CHECK(check(r) == "");
+    r.spools[0].length_mm = -1;
     CHECK(check(r) == "schema.value");
     r.spools[0].length_mm = kInf;
     CHECK(check(r) == "num.not_finite");
