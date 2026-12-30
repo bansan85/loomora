@@ -33,6 +33,7 @@ internal static class StringPageSelfTest
         CheckReadyTextOfRun(failures);
         CheckRunButton(failures);
         CheckAutoSaveDecision(failures);
+        CheckStartNeedsPrompt(failures);
         CheckUnsavedText(failures);
         CheckRunPanelLayout(failures);
         CheckLowerResolutionUsed(failures);
@@ -597,23 +598,40 @@ internal static class StringPageSelfTest
             "the String page must have no Stop button: the run button stops the run");
     }
 
-    // A completed run is saved as a result. A stopped run, a failed run, a run that is not over and a save in progress are not.
+    // A completed run is saved as a result. A stopped run, a failed run, a run that is not over, a save in progress and a run
+    // already saved are not.
     private static void CheckAutoSaveDecision(List<string> failures)
     {
         uint finished = PathComputationSession.PhaseFinished;
         uint stopped = PathComputationSession.PhaseStopped;
-        Expect(failures, StringPage.SavesRun(done: true, phase: finished, failed: false, saving: false),
+        Expect(failures, StringPage.SavesRun(done: true, phase: finished, failed: false, saving: false, saved: false),
             "a completed run must be saved as a result");
-        Expect(failures, !StringPage.SavesRun(done: true, phase: stopped, failed: false, saving: false),
+        Expect(failures, !StringPage.SavesRun(done: true, phase: stopped, failed: false, saving: false, saved: false),
             "a stopped run must not be saved");
-        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: true, saving: false),
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: true, saving: false, saved: false),
             "a failed run must not be saved");
-        Expect(failures, !StringPage.SavesRun(done: false, phase: finished, failed: false, saving: false),
+        Expect(failures, !StringPage.SavesRun(done: false, phase: finished, failed: false, saving: false, saved: false),
             "a run that is not over must not be saved");
-        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: false, saving: true),
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: false, saving: true, saved: false),
             "a save in progress must not be started again");
+        Expect(failures, !StringPage.SavesRun(done: true, phase: finished, failed: false, saving: false, saved: true),
+            "a completed run that is already saved must not be saved again");
         Expect(failures, new StringPage().FindName("SaveResultButton") == null,
             "the String page must have no Save computation button: a completed run is saved on its own");
+    }
+
+    // The discard prompt of a start: an unsaved finished computation asks first. A saved one, a run in progress and no computation
+    // do not.
+    private static void CheckStartNeedsPrompt(List<string> failures)
+    {
+        Expect(failures, StringPage.StartNeedsDiscardPrompt(hasJob: true, running: false, saved: false),
+            "starting over an unsaved finished computation must ask first");
+        Expect(failures, !StringPage.StartNeedsDiscardPrompt(hasJob: true, running: false, saved: true),
+            "starting over a saved computation must not ask");
+        Expect(failures, !StringPage.StartNeedsDiscardPrompt(hasJob: true, running: true, saved: false),
+            "starting while a run goes on must not ask to discard it");
+        Expect(failures, !StringPage.StartNeedsDiscardPrompt(hasJob: false, running: false, saved: false),
+            "starting with no computation must not ask");
     }
 
     // The note under the run button says that a stopped run is not saved, and gives the refusal of a save of a finished run. A saved

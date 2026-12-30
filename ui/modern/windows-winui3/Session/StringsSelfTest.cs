@@ -1,7 +1,7 @@
 // The checks of the String data layer that need no UI: the request of a String, its round trip through compute.json, and, on
 // a project built in memory (a spool, a support and an image with one anchored set), the save and read of a String, the items
-// and the rules of the anchored sets, their nail sources, and the reset of the fills when the image type changes. Called by
-// Settings.SelfTest. Each failing check is added to the list as a sentence.
+// and the rules of the anchored sets, their nail sources, the reset of the fills when the image type changes, and the end of a
+// run that is closed or saved. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -164,6 +164,7 @@ internal static class StringsSelfTest
             await CheckAnchoredRulesRemoved(failures, fixture);
             await CheckStringDefaults(failures, fixture);
             await CheckImageTypeReset(failures, fixture);
+            await CheckSavedRunKeptAsync(failures, fixture);
             await CheckRunEndsWithCloseAsync(failures, fixture);
         }
         finally
@@ -268,26 +269,69 @@ internal static class StringsSelfTest
         Expect(failures, noReset.Count == 0, "a change that keeps the fills must report no reset");
     }
 
+    // A finished run saved as a result keeps its job, marked as saved, so its strings stay drawn. A second save of that job is
+    // refused, and a discard drops the job with its mark.
+    private static async Task CheckSavedRunKeptAsync(List<string> failures, Fixture f)
+    {
+        PathComputationSession? run = await StartEdgeRunAsync(failures, f);
+        if (run == null)
+            return;
+        await WaitForRunAsync(run);
+        if (run.Phase != PathComputationSession.PhaseFinished || run.Lines == 0)
+        {
+            failures.Add("a run must finish with lines for the save check");
+            run.Discard();
+            return;
+        }
+        Expect(failures, !run.IsSaved, "a finished run must not be marked as saved before its save");
+        SessionResult first = await run.SaveAsync(f.Session, "Saved run");
+        Expect(failures, first.Succeeded && run.IsSaved && run.HasJob,
+            "a finished run must save and keep its job, marked as saved: " + first.Reason);
+        SessionResult second = await run.SaveAsync(f.Session, "Saved run");
+        Expect(failures, !second.Succeeded && second.Reason == "The computation is already saved.",
+            "a second save of a saved run must be refused");
+        Expect(failures, run.IsSaved && run.HasJob, "a refused second save must keep the saved run");
+        run.Discard();
+        Expect(failures, !run.HasJob && !run.IsSaved, "discarding a saved run must drop its job and clear its mark");
+    }
+
     // A run still going when its session closes is stopped and waited for: CloseAsync returns with the run over and its job
-    // dropped. The String takes the anchored set of the fixture with edge rules, as CheckStringDefaults does.
+    // dropped.
     private static async Task CheckRunEndsWithCloseAsync(List<string> failures, Fixture f)
+    {
+        PathComputationSession? run = await StartEdgeRunAsync(failures, f);
+        if (run == null)
+            return;
+        await run.CloseAsync();
+        Expect(failures, !run.IsRunning && !run.HasJob, "a run closed with its session must end and drop its job");
+    }
+
+    // Starts a run of the fixture's String on the anchored set with edge rules, as CheckStringDefaults does. Null, with the reason
+    // added to the failures, when the rules or the run are refused.
+    private static async Task<PathComputationSession?> StartEdgeRunAsync(List<string> failures, Fixture f)
     {
         (SessionResult set, string? problem) = await JobsEntry.SetAnchoredRulesAsync(f.Session, f.Set, Rules("edge", 300));
         if (!set.Succeeded)
         {
             failures.Add("anchored rules must be saved for the run: " + (problem ?? set.Reason));
-            return;
+            return null;
         }
         StringParams s = SampleString(5, null) with { Frame = f.Frame, Image = f.Image, Spools = new[] { f.Spool }, Anchored = f.Set.Id };
         var run = new PathComputationSession();
         string? refusal = await run.StartAsync(f.Session, s);
         if (refusal != null)
         {
-            failures.Add("a run must start for the close check: " + refusal);
-            return;
+            failures.Add("a run must start: " + refusal);
+            return null;
         }
-        await run.CloseAsync();
-        Expect(failures, !run.IsRunning && !run.HasJob, "a run closed with its session must end and drop its job");
+        return run;
+    }
+
+    // Waits until the run is over. Its worker clears IsRunning once the run has ended, with the phase it ends in.
+    private static async Task WaitForRunAsync(PathComputationSession run)
+    {
+        while (run.IsRunning)
+            await Task.Delay(10);
     }
 
     // A session closed before a run starts starts no run: the refusal names the window as closing.
