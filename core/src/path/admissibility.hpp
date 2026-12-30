@@ -17,7 +17,7 @@ namespace path {
 // no hatching part, but it stays an obstacle of the admissibility and a node of the outline. Point and Rotation come
 // from geometry.hpp. Every writer sets `corner`: the struct has no default member initializer (C++11 aggregate).
 struct NailGeometry {
-    Point centre;
+    Point center;
     std::int64_t radius;
     bool corner;
 };

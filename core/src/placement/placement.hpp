@@ -50,15 +50,15 @@ struct PlacedNail {
 };
 
 // The frame the placement works on, in millimeters, in the frame of the nails of the layout: the
-// bounding box (width_mm by height_mm, centered on (centre_x_mm, centre_y_mm), the center of the
+// bounding box (width_mm by height_mm, centered on (center_x_mm, center_y_mm), the center of the
 // support, which is minus the layout offset), the outline, the exclusion polygons, and the adjusted
 // luminance raster (width 0 when the placement uses no image). The outline and the exclusions are
 // in that same frame.
 struct Geometry {
     double width_mm = 0.0;
     double height_mm = 0.0;
-    double centre_x_mm = 0.0;
-    double centre_y_mm = 0.0;
+    double center_x_mm = 0.0;
+    double center_y_mm = 0.0;
     std::vector<Point> outline;
     std::vector<std::vector<Point> > exclusions;
     Raster raster;
@@ -83,7 +83,7 @@ class Progress {
     // Ends the run. Returns false when the run was canceled.
     bool finish();
 
-    bool cancelled() const { return cancelled_; }
+    bool canceled() const { return canceled_; }
 
   private:
     // Calls the callback now. Returns false when it asks to stop.
@@ -97,7 +97,7 @@ class Progress {
     std::uint64_t last_attempts_; // attempts and accepted nails at the last call
     std::uint64_t last_accepted_;
     bool called_;
-    bool cancelled_;
+    bool canceled_;
 };
 
 // The state a method works with: the parameters, the geometry, the progress, the distance grid shared
@@ -179,7 +179,7 @@ struct Report {
 
 // The outcome of a run. A canceled run has no nails, and its report is not meaningful.
 struct Result {
-    bool cancelled;
+    bool canceled;
     std::vector<PlacedNail> nails;
     Report report;
 };

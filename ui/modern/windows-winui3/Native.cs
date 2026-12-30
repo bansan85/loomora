@@ -124,7 +124,7 @@ internal static unsafe partial class Native
     // convention: the length needed (or a negative LOOMORA_ERR_*), bytes written when cap suffices.
 
     internal const int ErrNotFound = -18;        // LOOMORA_ERR_NOT_FOUND
-    internal const int ErrCanceled = -19;       // LOOMORA_ERR_CANCELLED
+    internal const int ErrCanceled = -19;       // LOOMORA_ERR_CANCELED
     internal const int ErrHasDependents = -20;   // LOOMORA_ERR_HAS_DEPENDENTS
     internal const int ErrInvalidItem = -21;     // LOOMORA_ERR_INVALID_ITEM
     internal const int ErrReadOnlyProject = -17; // LOOMORA_ERR_READ_ONLY_PROJECT

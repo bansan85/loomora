@@ -50,7 +50,7 @@ typedef std::function<bool(std::uint64_t done, std::uint64_t total)> TemplatePro
 // Writes the whole PDF 1.4 document through `sink`, with the box of the options as the outline and
 // no nailing area name. Throws format::FormatError: LOOMORA_ERR_INVALID for options out of range or
 // a template of more than 10,000 pages, LOOMORA_ERR_INVALID_ITEM for a nail whose values are not
-// finite or whose diameter is negative, LOOMORA_ERR_CANCELLED when the sink or the progress
+// finite or whose diameter is negative, LOOMORA_ERR_CANCELED when the sink or the progress
 // callback stops the export. The bytes already handed to the sink are not taken back.
 void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
                         const TemplateProgress &progress);

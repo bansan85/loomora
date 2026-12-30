@@ -87,9 +87,9 @@ double interior_mean_rho(const DensityField &field, const Geometry &support) {
     std::uint64_t cells = 0;
     for (std::uint32_t row = 0; row < field.height; ++row) {
         for (std::uint32_t column = 0; column < field.width; ++column) {
-            Point c = cell_centre(column, row, field.width, field.height, support.width_mm, support.height_mm);
-            c.x += support.centre_x_mm;
-            c.y += support.centre_y_mm;
+            Point c = cell_center(column, row, field.width, field.height, support.width_mm, support.height_mm);
+            c.x += support.center_x_mm;
+            c.y += support.center_y_mm;
             if (!in_interior(support, c.x, c.y))
                 continue;
             sum += field.rho[static_cast<std::size_t>(row) * field.width + column];
@@ -127,7 +127,7 @@ Reason place_density(Context &ctx) {
         return kNoNailingArea;
 
     const DensityField field = density_field(geometry.raster, params.density_percent);
-    const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
+    const FrameBox frame = {support.width_mm, support.height_mm, support.center_x_mm, support.center_y_mm};
     std::int64_t d_min_um = round_to_um(params.min_distance_mm);
     if (d_min_um < 1)
         d_min_um = 1;
@@ -159,7 +159,7 @@ Reason place_density(Context &ctx) {
     const ContourPlacement contour = contour_density_placement(field, frame, d_min_um, params.count, contours,
                                                                area, mean, hooks);
     for (std::size_t i = 0; i < contour.contours.size(); ++i) {
-        if (contour.contours[i].end == DensityEnd::kCancelled)
+        if (contour.contours[i].end == DensityEnd::kCanceled)
             return kNone; // canceled: the run leaves no result, so no reason is kept
     }
 
@@ -180,7 +180,7 @@ Reason place_density(Context &ctx) {
                                            PoissonRadius::kVariable, prng, hooks);
             break;
         }
-        if (result.end == DensityEnd::kCancelled)
+        if (result.end == DensityEnd::kCanceled)
             return kNone; // canceled: no reason is kept
         interior_end = result.end;
     }
@@ -214,7 +214,7 @@ Reason place_mesh(Context &ctx) {
     const std::function<bool()> attempt = [&ctx]() { return ctx.attempt(); };
     const std::int64_t requested_um = ctx.spacing_um();
     const MeshPlacement mesh = mesh_placement(params, ctx.geometry(), requested_um, min_um, attempt);
-    if (mesh.cancelled)
+    if (mesh.canceled)
         return kNone; // canceled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
     ctx.set_dropped_constraint_sides(mesh.dropped_constraint_sides);
@@ -290,7 +290,7 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
                                     const std::vector<Point> &polygon, bool open,
                                     std::uint32_t wanted, std::int64_t min_um,
                                     bool &dropped_outside, bool &refused_distance,
-                                    bool &cancelled) {
+                                    bool &canceled) {
     std::vector<PointUm> positions;
     const std::size_t m = polygon.size();
     if (m < (open ? 2u : 3u) || wanted == 0)
@@ -310,7 +310,7 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
     bool near_nail_or_edge = false;
     for (std::size_t k = 0; k < count; ++k) {
         if (!ctx.attempt()) {
-            cancelled = true;
+            canceled = true;
             return positions;
         }
         const PointUm p =
@@ -475,8 +475,8 @@ Reason place_singular(Context &ctx) {
     RasterFrame frame = RasterFrame();
     frame.columns = geometry.raster.width;
     frame.rows = geometry.raster.height;
-    frame.centre_x_mm = support.centre_x_mm;
-    frame.centre_y_mm = support.centre_y_mm;
+    frame.center_x_mm = support.center_x_mm;
+    frame.center_y_mm = support.center_y_mm;
     frame.width_mm = support.width_mm;
     frame.height_mm = support.height_mm;
     const double pixel_mm = std::max(geometry.width_mm / geometry.raster.width,
@@ -564,11 +564,11 @@ Reason place_singular(Context &ctx) {
         for (std::size_t i = 0; i < contours.size(); ++i) {
             if (shares[i] == 0)
                 continue;
-            bool cancelled = false;
+            bool canceled = false;
             const std::vector<PointUm> positions =
                 fill_positions(ctx, support, half_pixel_mm, contours[i], is_open[i], shares[i],
-                               min_um, dropped_outside, refused_spacing, cancelled);
-            if (cancelled)
+                               min_um, dropped_outside, refused_spacing, canceled);
+            if (canceled)
                 return kNone;
             for (std::size_t k = 0; k < positions.size(); ++k) {
                 if (!ctx.attempt())
@@ -652,8 +652,8 @@ Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params
     Geometry clipped = Geometry();
     clipped.width_mm = geometry.width_mm;
     clipped.height_mm = geometry.height_mm;
-    clipped.centre_x_mm = geometry.centre_x_mm;
-    clipped.centre_y_mm = geometry.centre_y_mm;
+    clipped.center_x_mm = geometry.center_x_mm;
+    clipped.center_y_mm = geometry.center_y_mm;
     clipped.outline = geometry.outline;
     // The nails stay in the nailing area of the layout, as the layout's nailing area is kept in the
     // nails' own coordinates.
@@ -665,10 +665,10 @@ Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params
 
 Progress::Progress(loomora_progress_fn fn, void *user, std::uint64_t total)
     : fn_(fn), user_(user), total_(total), attempts_(0), accepted_(0), last_attempts_(0),
-      last_accepted_(0), called_(false), cancelled_(false) {}
+      last_accepted_(0), called_(false), canceled_(false) {}
 
 bool Progress::attempt() {
-    if (cancelled_)
+    if (canceled_)
         return false;
     ++attempts_;
     if (attempts_ - last_attempts_ >= kProgressInterval ||
@@ -680,7 +680,7 @@ bool Progress::attempt() {
 void Progress::accepted() { ++accepted_; }
 
 bool Progress::finish() {
-    if (cancelled_)
+    if (canceled_)
         return false;
     if (called_ && attempts_ == last_attempts_ && accepted_ == last_accepted_)
         return true;
@@ -692,8 +692,8 @@ bool Progress::call() {
     last_accepted_ = accepted_;
     called_ = true;
     if (fn_ != NULL && fn_(user_, accepted_, total_) != 0)
-        cancelled_ = true;
-    return !cancelled_;
+        canceled_ = true;
+    return !canceled_;
 }
 
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
@@ -742,8 +742,8 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
     const Reason reason = method != NULL ? method(ctx) : kNoNailingArea;
 
     Result result = Result();
-    result.cancelled = !tracker.finish();
-    if (result.cancelled)
+    result.canceled = !tracker.finish();
+    if (result.canceled)
         return result; // no nails and no report: a canceled run leaves no result
 
     result.nails = ctx.nails();

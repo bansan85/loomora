@@ -43,16 +43,16 @@ DensityField density_field(const Raster &image, double density_percent);
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
 
-// The bounding box of the frame, in millimeters, centered on (centre_x_mm, centre_y_mm), which is
+// The bounding box of the frame, in millimeters, centered on (center_x_mm, center_y_mm), which is
 // the origin. The working grid of the field covers it: cell (column, row) spans the box in
-// equal parts, row 0 at the top (cell_centre, raster.hpp, shifted by the center).
+// equal parts, row 0 at the top (cell_center, raster.hpp, shifted by the center).
 struct FrameBox {
     FrameBox(double width = 0.0, double height = 0.0, double center_x = 0.0, double center_y = 0.0)
-        : width_mm(width), height_mm(height), centre_x_mm(center_x), centre_y_mm(center_y) {}
+        : width_mm(width), height_mm(height), center_x_mm(center_x), center_y_mm(center_y) {}
     double width_mm;
     double height_mm;
-    double centre_x_mm;
-    double centre_y_mm;
+    double center_x_mm;
+    double center_y_mm;
 };
 
 // The rho of the working-grid cell that holds a micrometer position (the cell of the density placement, so the
@@ -78,8 +78,8 @@ struct DensityHooks {
 
 // How a method ended: all requested nails placed (kCount); the 50 consecutive failed iterations of a
 // rejection method (kNoRoom); a conflicting site dropped by the Voronoi halftoning (kMinDistance,
-// research R7); the attempt callback asked to stop (kCancelled).
-enum class DensityEnd { kCount, kNoRoom, kMinDistance, kCancelled };
+// research R7); the attempt callback asked to stop (kCanceled).
+enum class DensityEnd { kCount, kNoRoom, kMinDistance, kCanceled };
 
 struct DensityResult {
     std::uint32_t placed;
@@ -138,7 +138,7 @@ struct ContourNailingAreaResult {
     std::vector<PointUm> nails; // the kept nails in generation order (each one also given to hooks.add)
     // kCount: every nail left after the cap was placed (the cap itself shows as placed below share);
     // kMinDistance: a nail left after the cap was refused by hooks.accepts; kNoRoom: the contour has no
-    // mass (rho 0 along all of it) but nails were asked; kCancelled: hooks.attempt returned false.
+    // mass (rho 0 along all of it) but nails were asked; kCanceled: hooks.attempt returned false.
     DensityEnd end;
 };
 

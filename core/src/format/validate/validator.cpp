@@ -202,7 +202,7 @@ void Validator::frame_origin(const FrameRecord &fr) {
         const double c = (lo[a] + hi[a]) / 2;
         if (std::fabs(c) > tol) {
             warning(report, "warn.origin_offset", fr.entry, kItemFrame, f.id,
-                    std::string("the bounding box of the frame is centred at ") + "xyz"[a] + " = " + real(c) +
+                    std::string("the bounding box of the frame is centered at ") + "xyz"[a] + " = " + real(c) +
                         " mm, not at the origin (tolerance " + real(tol) + " mm)");
             return;
         }

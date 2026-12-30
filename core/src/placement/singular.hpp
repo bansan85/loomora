@@ -95,8 +95,8 @@ std::vector<PixelPoint> sharp_corners(const Outline &outline);
 struct RasterFrame {
     std::uint32_t columns;
     std::uint32_t rows;
-    double centre_x_mm;
-    double centre_y_mm;
+    double center_x_mm;
+    double center_y_mm;
     double width_mm;
     double height_mm;
 };

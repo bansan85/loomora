@@ -47,13 +47,13 @@ struct MeshHooks {
 
 // How the adaptive grid ended.
 struct MeshRun {
-    bool cancelled;                     // attempt() asked to stop
+    bool canceled;                     // attempt() asked to stop
     std::uint64_t placed;               // nodes given to add()
     std::uint64_t dropped_min_distance; // nodes closer than d_min to a node of this grid already kept
 };
 
 // The adaptive grid of the frame: the outline of the geometry is the support, its exclusion polygons are the
-// zones, and width_mm by height_mm, centered on (centre_x_mm, centre_y_mm), is the bounding box the lattice covers
+// zones, and width_mm by height_mm, centered on (center_x_mm, center_y_mm), is the bounding box the lattice covers
 // (its top-left corner is the first node of the lattice). spacing_um is the spacing s and min_distance_um the
 // minimum distance d_min, both in micrometers.
 // A node is kept when it is inside the support, outside the zones, at least d_min away from the nodes kept
@@ -91,7 +91,7 @@ std::int64_t grown_spacing_um(std::int64_t spacing_um);
 // requested count. The Delaunay mode sizes its triangles, and the radii of its initial points, by
 // the density field at 100 % (research R8, rule R7).
 struct MeshPlacement {
-    bool cancelled;                 // attempt() asked to stop; no node is returned
+    bool canceled;                 // attempt() asked to stop; no node is returned
     std::int64_t spacing_um;        // the effective spacing, in micrometers
     std::vector<PlacedNail> nails;  // the nodes kept, in generation order, each of its contour kind
     // The nodes dropped for being closer than the minimum distance to the outer contour of the

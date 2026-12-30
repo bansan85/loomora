@@ -348,9 +348,9 @@ void target_absorbance_planes(const std::vector<std::uint8_t> &adjusted, std::ui
 
 // The ink of a spool for the color model (greedy.hpp): the absorbance of one layer of its color at the transparency
 // of the job. The color is "#rrggbb", read as background_rgb_of reads it (canvas.hpp).
-Ink ink_of_spool(const std::string &colour, double transparency) {
+Ink ink_of_spool(const std::string &color, double transparency) {
     std::uint8_t rgb[3];
-    background_rgb_of(colour, rgb);
+    background_rgb_of(color, rgb);
     Ink ink = Ink();
     ink_absorbance_q32(rgb, transparency, ink.absorbance);
     return ink;
@@ -604,19 +604,19 @@ struct Forward {
     void *user;
     std::uint64_t reported;
     std::uint64_t total;
-    bool cancelled;
+    bool canceled;
 };
 
 int forward_line(void *p, std::size_t lines, std::size_t) {
     Forward *f = static_cast<Forward *>(p);
-    if (f->cancelled)
+    if (f->canceled)
         return 1;
     if (static_cast<std::uint64_t>(lines) > f->reported) {
         f->reported = lines;
         if (f->cb != nullptr && f->cb(f->user, lines, f->total) != 0)
-            f->cancelled = true;
+            f->canceled = true;
     }
-    return f->cancelled ? 1 : 0;
+    return f->canceled ? 1 : 0;
 }
 
 // The capability report of a job without a GPU runtime: the GPU is not available to it.
@@ -817,7 +817,7 @@ std::vector<placement::Nail> nails_of(const std::vector<NailGeometry> &geometry)
     std::vector<placement::Nail> nails;
     nails.reserve(geometry.size());
     for (std::size_t k = 0; k < geometry.size(); ++k) {
-        const placement::Nail nail = {k, geometry[k].centre.x, geometry[k].centre.y};
+        const placement::Nail nail = {k, geometry[k].center.x, geometry[k].center.y};
         nails.push_back(nail);
     }
     return nails;
@@ -869,8 +869,8 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
     for (std::size_t k = 0; k < by_x.size(); ++k)
         by_x[k] = k;
     std::sort(by_x.begin(), by_x.end(), [&layout](std::size_t a, std::size_t b) {
-        if (layout[a].centre.x != layout[b].centre.x)
-            return layout[a].centre.x < layout[b].centre.x;
+        if (layout[a].center.x != layout[b].center.x)
+            return layout[a].center.x < layout[b].center.x;
         return a < b;
     });
     std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> added_at;
@@ -898,21 +898,21 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
         std::size_t lo = 0, hi = by_x.size();
         while (lo < hi) {
             const std::size_t mid = lo + (hi - lo) / 2;
-            if (layout[by_x[mid]].centre.x < cx - min_distance_um)
+            if (layout[by_x[mid]].center.x < cx - min_distance_um)
                 lo = mid + 1;
             else
                 hi = mid;
         }
         std::size_t same = kNoNail;
         bool too_close = false;
-        for (std::size_t k = lo; k < by_x.size() && layout[by_x[k]].centre.x <= cx + min_distance_um; ++k) {
+        for (std::size_t k = lo; k < by_x.size() && layout[by_x[k]].center.x <= cx + min_distance_um; ++k) {
             const std::size_t i = by_x[k];
-            if (layout[i].centre.x == cx && layout[i].centre.y == cy) {
+            if (layout[i].center.x == cx && layout[i].center.y == cy) {
                 if (same == kNoNail || i < same)
                     same = i;
                 continue;
             }
-            const placement::Nail other = {i, layout[i].centre.x, layout[i].centre.y};
+            const placement::Nail other = {i, layout[i].center.x, layout[i].center.y};
             if (distance_um(candidate, other) < min_distance_um)
                 too_close = true;
         }
@@ -1537,9 +1537,9 @@ struct Job::Impl {
     ContourCandidates v_contour;            // its candidates and the nails it added, empty unless v_contour_run
 
     // Sets the admissibility table and the run input from the nails of the run (research D6, D7).
-    // `centres` are the layout nails, for the canvas mask. `nails` also holds the nails a contour
+    // `centers` are the layout nails, for the canvas mask. `nails` also holds the nails a contour
     // run adds.
-    void set_run_nails(const std::vector<NailGeometry> &nails, const std::vector<Point> &centres,
+    void set_run_nails(const std::vector<NailGeometry> &nails, const std::vector<Point> &centers,
                        std::size_t start);
 
     // The anchored fill of a String (spec 014, research R1). Set at creation. The placement step,
@@ -1563,7 +1563,7 @@ struct Job::Impl {
 
     // The placement step of an anchored String (research R1, R2): places the nails with the cap
     // max_nails and reports (placed, max_nails) to cb, then sets the nails and the table of the
-    // run. It returns 0. It returns LOOMORA_ERR_CANCELLED when cb stops it (phase 3, no nail), and
+    // run. It returns 0. It returns LOOMORA_ERR_CANCELED when cb stops it (phase 3, no nail), and
     // LOOMORA_ERR_INVALID_ITEM with `failure` when fewer than 2 nails are placed (phase 3).
     std::int32_t place_anchored(JobCallback cb, void *user);
 
@@ -1591,12 +1591,12 @@ struct Job::Impl {
 };
 
 void Job::Impl::set_run_nails(const std::vector<NailGeometry> &nails,
-                              const std::vector<Point> &centres, std::size_t start) {
+                              const std::vector<Point> &centers, std::size_t start) {
     // The frame mask of the canvas. A vector run reads v_mask instead.
     if (!vector_mode) {
         const std::vector<bool> inside =
             region_mask(allowed_region(region.outline, region.exclusions), grid);
-        const std::vector<bool> outline = outline_mask(centres, input.string_diameter, grid);
+        const std::vector<bool> outline = outline_mask(centers, input.string_diameter, grid);
         input.canvas.mask.resize(inside.size());
         for (std::size_t p = 0; p < inside.size(); ++p)
             input.canvas.mask[p] = (inside[p] && outline[p]) ? 1 : 0;
@@ -1632,15 +1632,15 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
         if (cb != nullptr && cb(user, found_nails.size(), motif_request.max_nails) != 0) {
             phase = kJobStopped;
             stop_reason = 5;
-            return LOOMORA_ERR_CANCELLED;
+            return LOOMORA_ERR_CANCELED;
         }
     } else {
         const placement::Result result =
             placement::place(placement_params, placement_geometry, cb, user);
-        if (result.cancelled) {
+        if (result.canceled) {
             phase = kJobStopped;
             stop_reason = 5;
-            return LOOMORA_ERR_CANCELLED;
+            return LOOMORA_ERR_CANCELED;
         }
         for (std::size_t i = 0; i < result.nails.size(); ++i) {
             const AnchoredNail nail = {result.nails[i], false};
@@ -1657,9 +1657,9 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
 
     const std::int64_t radius_um = mm_to_um(nail_diameter_mm / 2.0);
     std::vector<NailGeometry> nails;
-    std::vector<Point> centres;
+    std::vector<Point> centers;
     nails.reserve(found_nails.size());
-    centres.reserve(found_nails.size());
+    centers.reserve(found_nails.size());
     for (std::size_t i = 0; i < found_nails.size(); ++i) {
         const placement::PlacedNail &found = found_nails[i].placed;
         JobNail nail;
@@ -1672,15 +1672,15 @@ std::int32_t Job::Impl::place_anchored(JobCallback cb, void *user) {
         placed_nails.push_back(nail);
 
         NailGeometry n;
-        n.centre.x = found.x_um;
-        n.centre.y = found.y_um;
+        n.center.x = found.x_um;
+        n.center.y = found.y_um;
         n.radius = radius_um;
         n.corner = found_nails[i].corner;
         nails.push_back(n);
-        centres.push_back(n.centre);
+        centers.push_back(n.center);
         nail_ids.push_back(nail.id);
     }
-    set_run_nails(nails, centres, 0);
+    set_run_nails(nails, centers, 0);
     placed = true;
     return 0;
 }
@@ -1899,18 +1899,18 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             s.layout_nail_count = nails_table.size();
             // The nails of the layout in micrometers (research D6, D7).
             std::vector<NailGeometry> nails;
-            std::vector<Point> centres;
+            std::vector<Point> centers;
             nails.reserve(nails_table.size());
-            centres.reserve(nails_table.size());
+            centers.reserve(nails_table.size());
             s.nail_ids.reserve(nails_table.size());
             for (std::size_t i = 0; i < nails_table.size(); ++i) {
                 NailGeometry n;
-                n.centre.x = mm_to_um(nails_table.x[i]);
-                n.centre.y = mm_to_um(nails_table.y[i]);
+                n.center.x = mm_to_um(nails_table.x[i]);
+                n.center.y = mm_to_um(nails_table.y[i]);
                 n.radius = mm_to_um(nails_table.diameter[i] / 2.0);
                 n.corner = nails_table.corner[i] != 0;
                 nails.push_back(n);
-                centres.push_back(n.centre);
+                centers.push_back(n.center);
                 s.nail_ids.push_back(nails_table.id[i]);
             }
             // `no_nail_in_shape`: no nail of the job lies in a shape of the image (data-model.md
@@ -1920,8 +1920,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 bool any_in_shape = false;
                 for (std::size_t i = 0; i < nails.size() && !any_in_shape; ++i)
                     any_in_shape =
-                        shape_holding(s.v_shapes, static_cast<double>(nails[i].centre.x),
-                                      static_cast<double>(nails[i].centre.y)) < s.v_shapes.size();
+                        shape_holding(s.v_shapes, static_cast<double>(nails[i].center.x),
+                                      static_cast<double>(nails[i].center.y)) < s.v_shapes.size();
                 if (!any_in_shape)
                     return refuse_vector(placement::RefusalCode::kNoNailInShape,
                                          placement::kNoNailInShapeReason, msg, cap);
@@ -1961,14 +1961,14 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                     largest_mm = std::max(largest_mm, nails_table.diameter[i]);
                 for (std::size_t k = 0; k < s.v_contour.added.size(); ++k) {
                     NailGeometry n;
-                    n.centre.x = s.v_contour.added[k].x_um;
-                    n.centre.y = s.v_contour.added[k].y_um;
+                    n.center.x = s.v_contour.added[k].x_um;
+                    n.center.y = s.v_contour.added[k].y_um;
                     n.radius = mm_to_um(largest_mm / 2.0);
                     n.corner = false;
                     nails.push_back(n);
                 }
             }
-            s.set_run_nails(nails, centres, start);
+            s.set_run_nails(nails, centers, start);
         }
 
         s.level = level;
@@ -2030,7 +2030,7 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
             if (cb != nullptr && cb(user, 0, s.line_count) != 0) {
                 s.phase = kJobStopped;
                 s.stop_reason = 5;
-                return LOOMORA_ERR_CANCELLED;
+                return LOOMORA_ERR_CANCELED;
             }
             if (!s.table->complete()) {
                 s.phase = kJobPrepare;
@@ -2050,7 +2050,7 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         forward.user = user;
         forward.reported = s.lines;
         forward.total = s.line_count;
-        forward.cancelled = false;
+        forward.canceled = false;
         const StopReason stop = s.search->run(static_cast<std::size_t>(target), &forward_line, &forward);
 #if LOOMORA_HAS_GPU_ENGINE
         if (s.gpu_search != nullptr)
@@ -2080,10 +2080,10 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         // One spool: its length is the length of the run, since the GPU search gives no step lengths.
         if (s.spool_length_um.size() == 1)
             s.spool_length_um[0] = static_cast<std::int64_t>(s.length_um);
-        if (forward.cancelled || stop == kStopUser) {
+        if (forward.canceled || stop == kStopUser) {
             s.phase = kJobStopped;
             s.stop_reason = 5;
-            return LOOMORA_ERR_CANCELLED;
+            return LOOMORA_ERR_CANCELED;
         }
         if (stop == kStopLineLimit && target < s.line_count) {
             s.phase = kJobRun; // the budget of this call is used up, the computation goes on
@@ -2147,7 +2147,7 @@ std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user
         plan_vector();
 
     std::uint32_t stop = kStopNone;
-    bool cancelled = false;
+    bool canceled = false;
     if (s.v_route.empty())
         stop = kStopPatternComplete; // no string at all: the pattern is complete before the first one
     std::uint32_t drawn = 0;
@@ -2155,8 +2155,8 @@ std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user
         // One string: its winding, its layers taken from the canvas, its step (data-model.md E-6).
         const RouteString &rs = s.v_route[s.v_next++];
         const Winding w = winding_of(*s.table, rs.from, rs.to, s.v_rotation);
-        Point from = s.input.nails[rs.from].centre;
-        Point to = s.input.nails[rs.to].centre;
+        Point from = s.input.nails[rs.from].center;
+        Point to = s.input.nails[rs.to].center;
         detail::Candidate geometry;
         if (w.admitted && detail::candidate_geometry(s.input, rs.from, w.leave, rs.to, w.arrive, geometry)) {
             from = geometry.leave;
@@ -2188,7 +2188,7 @@ std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user
         // The checks after each string, in the order of research R-12. 1: user stop (5), the callback that reports the
         // strings drawn and the line limit, as in the photographic run.
         if (cb != nullptr && cb(user, s.lines, s.line_count) != 0) {
-            cancelled = true;
+            canceled = true;
             break;
         }
         // 2: pattern complete (6), no pattern string and no joining string is left.
@@ -2216,10 +2216,10 @@ std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user
     }
     s.error_percent = vector_residual_percent(s.v_target, s.v_residual, s.v_mask, s.input.transparency);
 
-    if (cancelled) {
+    if (canceled) {
         s.phase = kJobStopped;
         s.stop_reason = kStopUser;
-        return LOOMORA_ERR_CANCELLED;
+        return LOOMORA_ERR_CANCELED;
     }
     if (stop != kStopNone) {
         s.phase = kJobFinished;

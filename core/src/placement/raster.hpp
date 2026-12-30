@@ -47,7 +47,7 @@ double darkness(std::uint8_t luma);
 // Center of the cell (column, row) of a grid of columns by rows cells laid over the frame bounding
 // box of width_mm by height_mm centered on the origin. X to the right, Y up, row 0 at the top, so the
 // top row lies at +height_mm / 2 (research R3). Millimeters, frame convention of spec 002 FR-015.
-Point cell_centre(std::uint32_t column, std::uint32_t row, std::uint32_t columns,
+Point cell_center(std::uint32_t column, std::uint32_t row, std::uint32_t columns,
                   std::uint32_t rows, double width_mm, double height_mm);
 
 } // namespace placement

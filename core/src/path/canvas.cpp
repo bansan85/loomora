@@ -460,8 +460,8 @@ std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t str
                 const std::size_t idx = static_cast<std::size_t>(y) * grid.nx + static_cast<std::size_t>(x);
                 if (mask[idx])
                     continue;
-                const Point centre = {2 * grid.left_um + (2 * x + 1) * p, 2 * grid.top_um + (2 * y + 1) * p};
-                if (within_segment(centre, a2, b2, string_diameter_um))
+                const Point center = {2 * grid.left_um + (2 * x + 1) * p, 2 * grid.top_um + (2 * y + 1) * p};
+                if (within_segment(center, a2, b2, string_diameter_um))
                     mask[idx] = true;
             }
         }

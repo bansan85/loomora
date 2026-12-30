@@ -103,18 +103,18 @@ std::uint32_t clamp_cell(double c, std::uint32_t n) {
     return static_cast<std::uint32_t>(c);
 }
 
-// The working grid laid over the frame, as cell_centre (raster.hpp) shifted by the center of the frame: cell
+// The working grid laid over the frame, as cell_center (raster.hpp) shifted by the center of the frame: cell
 // (column, row) spans the box in equal parts, x grows with the column from the left edge, and y falls with the row
-// from the top edge. With a center at the origin this is cell_centre exactly.
+// from the top edge. With a center at the origin this is cell_center exactly.
 class Lattice {
   public:
     Lattice(const DensityField &field, const FrameBox &frame)
         : columns_(field.width), rows_(field.height), width_mm_(frame.width_mm),
-          height_mm_(frame.height_mm), center_x_mm_(frame.centre_x_mm), center_y_mm_(frame.centre_y_mm),
-          left_um_(round_to_um(frame.centre_x_mm - frame.width_mm / 2.0)),
-          right_um_(round_to_um(frame.centre_x_mm + frame.width_mm / 2.0)),
-          bottom_um_(round_to_um(frame.centre_y_mm - frame.height_mm / 2.0)),
-          top_um_(round_to_um(frame.centre_y_mm + frame.height_mm / 2.0)) {}
+          height_mm_(frame.height_mm), center_x_mm_(frame.center_x_mm), center_y_mm_(frame.center_y_mm),
+          left_um_(round_to_um(frame.center_x_mm - frame.width_mm / 2.0)),
+          right_um_(round_to_um(frame.center_x_mm + frame.width_mm / 2.0)),
+          bottom_um_(round_to_um(frame.center_y_mm - frame.height_mm / 2.0)),
+          top_um_(round_to_um(frame.center_y_mm + frame.height_mm / 2.0)) {}
 
     // Micrometer position of a point given in cell units (column and row may be fractional).
     PointUm point_at(double column, double row) const {
@@ -521,7 +521,7 @@ DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::
     std::uint32_t failures = 0;
     while (result.placed < count) {
         if (!hooks.attempt()) {
-            result.end = DensityEnd::kCancelled;
+            result.end = DensityEnd::kCanceled;
             return result;
         }
         bool have = false;
@@ -593,7 +593,7 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
     std::uint32_t failures = 0;
     while (result.placed < count) {
         if (!hooks.attempt()) {
-            result.end = DensityEnd::kCancelled;
+            result.end = DensityEnd::kCanceled;
             return result;
         }
         bool ok = false;
@@ -680,7 +680,7 @@ DensityResult poisson_dart_throwing(const DensityField &field, const FrameBox &f
     std::uint32_t failures = 0;
     while (result.placed < count) {
         if (!hooks.attempt()) {
-            result.end = DensityEnd::kCancelled;
+            result.end = DensityEnd::kCanceled;
             return result;
         }
         const CellPoint c = draw_cell_point(field.width, cum, prng);
@@ -723,17 +723,17 @@ DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &fram
 
     for (int it = 0; it < kLloydIterations; ++it) {
         if (!hooks.attempt()) {
-            result.end = DensityEnd::kCancelled;
+            result.end = DensityEnd::kCanceled;
             return result;
         }
         if (!lloyd_step(field, sx, sy, hooks)) {
-            result.end = DensityEnd::kCancelled;
+            result.end = DensityEnd::kCanceled;
             return result;
         }
     }
 
     if (!hooks.attempt()) {
-        result.end = DensityEnd::kCancelled;
+        result.end = DensityEnd::kCanceled;
         return result;
     }
     for (std::uint32_t j = 0; j < count; ++j) {
@@ -912,7 +912,7 @@ void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples
     bool dropped = false;
     for (std::uint32_t k = 0; k < n; ++k) {
         if (!hooks.attempt()) {
-            nailing_area.end = DensityEnd::kCancelled;
+            nailing_area.end = DensityEnd::kCanceled;
             return;
         }
         const double target =
@@ -998,14 +998,14 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
     ContourPlacement placement;
     placement.contours.resize(nailing_areas);
     placement.interior_share = shares[nailing_areas];
-    bool cancelled = false;
+    bool canceled = false;
     for (std::size_t i = 0; i < nailing_areas; ++i) {
         ContourNailingAreaResult &nailing_area = placement.contours[i];
         nailing_area.share = shares[i];
         nailing_area.placed = 0;
         nailing_area.end = DensityEnd::kCount;
-        if (cancelled) {
-            nailing_area.end = DensityEnd::kCancelled;
+        if (canceled) {
+            nailing_area.end = DensityEnd::kCanceled;
             continue;
         }
         if (hooks.begin_nailing_area)
@@ -1021,7 +1021,7 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
             else
                 nailing_area.end = DensityEnd::kNoRoom;
         }
-        cancelled = nailing_area.end == DensityEnd::kCancelled;
+        canceled = nailing_area.end == DensityEnd::kCanceled;
         nailing_area.placed = static_cast<std::uint32_t>(nailing_area.nails.size());
     }
     return placement;

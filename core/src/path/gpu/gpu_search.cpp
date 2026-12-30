@@ -254,11 +254,11 @@ HostData prepare(const GreedyInput &input) {
     host.nail_records.reserve(4 * input.nails.size());
     for (std::size_t n = 0; n < input.nails.size(); ++n) {
         const NailGeometry &nail = input.nails[n];
-        require(within_coordinate(nail.centre.x) && within_coordinate(nail.centre.y),
+        require(within_coordinate(nail.center.x) && within_coordinate(nail.center.y),
                 "nail center");
         require(nail.radius >= 0 && within_coordinate(nail.radius), "nail radius");
-        host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.x));
-        host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.y));
+        host.nail_records.push_back(static_cast<std::int32_t>(nail.center.x));
+        host.nail_records.push_back(static_cast<std::int32_t>(nail.center.y));
         host.nail_records.push_back(static_cast<std::int32_t>(nail.radius));
         host.nail_records.push_back(0);
     }
@@ -550,13 +550,13 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
             broken = true;
             throw;
         }
-        const bool cancelled =
+        const bool canceled =
             outcome.drawn > 0 && callback != nullptr && callback(user, lines, max_lines) != 0;
         if (outcome.done) {
             stop = outcome.reason;
             return stop;
         }
-        if (cancelled && lines < max_lines) {
+        if (canceled && lines < max_lines) {
             stop = kStopUser;
             return stop;
         }

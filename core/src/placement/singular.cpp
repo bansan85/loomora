@@ -291,9 +291,9 @@ bool ranks_before(const SingularPoint &a, const SingularPoint &b) {
 
 Point corner_mm(const RasterFrame &frame, const PixelPoint &corner) {
     Point p;
-    p.x = frame.centre_x_mm - frame.width_mm / 2.0 +
+    p.x = frame.center_x_mm - frame.width_mm / 2.0 +
           static_cast<double>(corner.x) * (frame.width_mm / static_cast<double>(frame.columns));
-    p.y = frame.centre_y_mm + frame.height_mm / 2.0 -
+    p.y = frame.center_y_mm + frame.height_mm / 2.0 -
           static_cast<double>(corner.y) * (frame.height_mm / static_cast<double>(frame.rows));
     return p;
 }
@@ -435,9 +435,9 @@ namespace {
 // The center of a pixel of the frame, in millimeters (frame convention, as corner_mm).
 Point pixel_center_mm(const RasterFrame &frame, std::uint32_t x, std::uint32_t y) {
     Point p;
-    p.x = frame.centre_x_mm - frame.width_mm / 2.0 +
+    p.x = frame.center_x_mm - frame.width_mm / 2.0 +
           (static_cast<double>(x) + 0.5) * (frame.width_mm / static_cast<double>(frame.columns));
-    p.y = frame.centre_y_mm + frame.height_mm / 2.0 -
+    p.y = frame.center_y_mm + frame.height_mm / 2.0 -
           (static_cast<double>(y) + 0.5) * (frame.height_mm / static_cast<double>(frame.rows));
     return p;
 }

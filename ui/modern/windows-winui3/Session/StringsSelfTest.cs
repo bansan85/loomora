@@ -363,7 +363,7 @@ internal static class StringsSelfTest
             StringParams s = SampleString(3, 5);
             s = s with { Compute = s.Compute with { Algorithm = algorithm, LeastSquares = leastSquares, Metaheuristic = metaheuristic } };
             JsonObject? request = JsonNode.Parse(JobsEntry.RequestText(null, s)) as JsonObject;
-            Expect(failures, request?["least_squares"]?["regularisation_lambda"]?.GetValue<double>() == 0.7
+            Expect(failures, request?["least_squares"]?["regularization_lambda"]?.GetValue<double>() == 0.7
                 && request?["least_squares"]?["non_negative"]?.GetValue<bool>() == true,
                 "the least squares object must hold the typed values whichever algorithm is chosen: " + algorithm);
             Expect(failures, request?["metaheuristic"]?["variant"]?.GetValue<string>() == "simulated_annealing"

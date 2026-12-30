@@ -173,7 +173,7 @@ void write_list(const ProjectReader &reader, const format::ResultRecord &record,
             out.add(line);
         }
         if (progress && !progress(blocks.done(), total))
-            fail(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+            fail(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
     }
 }
 
@@ -453,7 +453,7 @@ void write_document(const std::vector<Content> &pages, ByteSink &sink,
         writer.object(page, body);
         kids.push_back(page);
         if (progress && !progress(i + 1, pages.size()))
-            fail(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+            fail(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
     }
 
     std::string kids_text = "<< /Type /Pages /Kids [";

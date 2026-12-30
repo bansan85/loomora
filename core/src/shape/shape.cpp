@@ -114,7 +114,7 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
-// The "form" member of a clover: "through_centre" or no member is the clover. Any other value is refused,
+// The "form" member of a clover: "through_center" or no member is the clover. Any other value is refused,
 // "central_disk" included.
 void check_form(const Value &obj, const std::string &prefix) {
     const Value *v = find(obj, "form");
@@ -123,8 +123,8 @@ void check_form(const Value &obj, const std::string &prefix) {
     if (!v->IsString())
         refuse("shape.type", join(prefix, "form"), "must be a string, found " + type_name(*v));
     const std::string token(v->GetString(), v->GetStringLength());
-    if (token != "through_centre")
-        refuse("shape.token", join(prefix, "form"), "must be through_centre");
+    if (token != "through_center")
+        refuse("shape.token", join(prefix, "form"), "must be through_center");
 }
 
 // The members of a clover: the petals, and the petal width when the member is given.

@@ -350,7 +350,7 @@ void PdfWriter::begin_object(std::uint32_t num) {
 
 void PdfWriter::put(const std::string &text) {
     if (!sink_.write(text.data(), text.size()))
-        throw FormatError(LOOMORA_ERR_CANCELLED, "the output sink stopped the write");
+        throw FormatError(LOOMORA_ERR_CANCELED, "the output sink stopped the write");
     pos_ += text.size();
 }
 

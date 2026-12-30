@@ -172,7 +172,7 @@ void walk(const ProjectReader &reader, std::uint32_t result, std::uint64_t count
         for (std::size_t i = 0; i < block.size(); ++i)
             each(first + i + 1, block[i]);
         if (progress && !progress(base + blocks.done(), all))
-            fail(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+            fail(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
     }
 }
 
@@ -187,7 +187,7 @@ void write_gcode(const ProjectReader &reader, const ResultRecord &record, std::u
     append_integer(head, result);
     head += ", ";
     append_integer(head, total);
-    head += " steps\nG21 ; millimetres\nG90 ; absolute positions\n";
+    head += " steps\nG21 ; millimeters\nG90 ; absolute positions\n";
     out.add(head);
     walk(reader, result, total, 0, total, progress, [&](std::uint64_t number, const SequenceStep &s) {
         const std::size_t i = nails.find(s.nail_id);
@@ -232,7 +232,7 @@ void write_svg(const ProjectReader &reader, const ResultRecord &record, std::uin
     append_integer(head, result);
     head += ", ";
     append_integer(head, total);
-    head += " steps; one unit is one millimetre; one layer per spool</desc>\n<g id=\"steps\">\n";
+    head += " steps; one unit is one millimeter; one layer per spool</desc>\n<g id=\"steps\">\n";
     out.add(head);
     walk(reader, result, total, 0, all, progress, [&](std::uint64_t number, const SequenceStep &s) {
         const std::size_t i = nails.find(s.nail_id);

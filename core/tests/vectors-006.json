@@ -883,7 +883,7 @@
    }
   },
   {
-   "id": "rect-12-dark-bars-colour",
+   "id": "rect-12-dark-bars-color",
    "purpose": "dark support, two-tone target with a colored tone, box factor 2",
    "input": {
     "frame": {
@@ -1031,7 +1031,7 @@
     }
    },
    "expected": {
-    "id": "rect-12-dark-bars-colour",
+    "id": "rect-12-dark-bars-color",
     "purpose": "dark support, two-tone target with a colored tone, box factor 2",
     "support": "dark",
     "background_luma": 16,

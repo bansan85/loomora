@@ -17,7 +17,7 @@
 //
 // A misuse (bad name, duplicate name, no mimetype first, wrong size declared) throws
 // FormatError(LOOMORA_ERR_INTERNAL); write failures of the sink propagate (LOOMORA_ERR_IO,
-// LOOMORA_ERR_NO_MEMORY), cancellation through the Progress is LOOMORA_ERR_CANCELLED. After an
+// LOOMORA_ERR_NO_MEMORY), cancellation through the Progress is LOOMORA_ERR_CANCELED. After an
 // exception the writer is unusable: abort the sink. The writer never commits the sink.
 #ifndef LOOMORA_FORMAT_ZIP_ZIP_WRITER_HPP
 #define LOOMORA_FORMAT_ZIP_ZIP_WRITER_HPP

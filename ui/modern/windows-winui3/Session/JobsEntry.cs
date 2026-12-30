@@ -352,7 +352,7 @@ internal static class JobsEntry
             Token(compute, "resolution") ?? defaults.Resolution, Token(compute, "engine") ?? defaults.Engine,
             Token(compute, "strategy") ?? defaults.Strategy,
             new LeastSquaresParams(
-                Number(leastSquares, "regularisation_lambda") ?? defaults.LeastSquares.RegularizationLambda,
+                Number(leastSquares, "regularization_lambda") ?? defaults.LeastSquares.RegularizationLambda,
                 Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
             new MetaheuristicParams(Token(metaheuristic, "variant") ?? defaults.Metaheuristic.Variant,
                                     (int?)Number(metaheuristic, "iterations") ?? defaults.Metaheuristic.Iterations),
@@ -410,7 +410,7 @@ internal static class JobsEntry
             });
         compute[LeastSquares] = new JsonObject
         {
-            ["regularisation_lambda"] = p.LeastSquares.RegularizationLambda,
+            ["regularization_lambda"] = p.LeastSquares.RegularizationLambda,
             ["non_negative"] = p.LeastSquares.NonNegative,
         };
         compute[Metaheuristic] = new JsonObject

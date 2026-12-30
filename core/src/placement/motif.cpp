@@ -823,7 +823,7 @@ bool place_hatching(const Image &image, const HatchingParams &params,
         high = std::max(high, value);
     }
     const double step = static_cast<double>(params.step_um);
-    const double centre = (low + high) / 2.0;
+    const double center = (low + high) / 2.0;
     const double count = std::floor((high - low) / step);
     if (!within_nail_bound(2.0 * count, refusal))
         return false;
@@ -838,7 +838,7 @@ bool place_hatching(const Image &image, const HatchingParams &params,
             const Point &a = cycle[i];
             const Point &b = cycle[(i + 1) % cycle.size()];
             add_side_crossings(nx * a.x + ny * a.y, nx * b.x + ny * b.y, dx * a.x + dy * a.y,
-                               dx * b.x + dy * b.y, centre, step, lines, crossings);
+                               dx * b.x + dy * b.y, center, step, lines, crossings);
         }
     }
 
@@ -849,7 +849,7 @@ bool place_hatching(const Image &image, const HatchingParams &params,
     for (std::size_t k = 0; k < lines; ++k) {
         std::vector<double> &along = crossings[k];
         std::sort(along.begin(), along.end());
-        const double s = line_offset(centre, step, lines, k);
+        const double s = line_offset(center, step, lines, k);
         for (std::size_t i = 0; i + 1 < along.size(); i += 2) {
             const std::int64_t ax = round_um_value(nx * s + dx * along[i]);
             const std::int64_t ay = round_um_value(ny * s + dy * along[i]);

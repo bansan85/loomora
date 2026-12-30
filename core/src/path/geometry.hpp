@@ -20,7 +20,7 @@ enum Rotation { kClockwise, kCounterClockwise };
 
 // An effective circle: the nail center and its winding radius R_nail + e / 2, in micrometers (research D5).
 struct Circle {
-    Point centre;
+    Point center;
     std::int64_t radius;
 };
 
@@ -45,9 +45,9 @@ std::int64_t mm_to_um(double mm);
 // the two radii.
 bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotation to_rotation, Tangent &out);
 
-// The angle, in radians in [0, 2 pi), swept around `centre` in `rotation` from the arrival point to the departure
+// The angle, in radians in [0, 2 pi), swept around `center` in `rotation` from the arrival point to the departure
 // point of the string on that nail (research D5).
-double arc_angle(const Point &centre, const Point &arrival, const Point &departure, Rotation rotation);
+double arc_angle(const Point &center, const Point &arrival, const Point &departure, Rotation rotation);
 
 // The safety margin of the geometric predicates, in micrometers (research D3, D6).
 const std::int64_t kMarginUm = 1;

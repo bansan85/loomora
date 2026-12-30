@@ -72,8 +72,8 @@ struct Plan {
     double window_height_mm;
     double step_x_mm;        // distance between the origins of two tiles, on the drawing
     double step_y_mm;
-    double centre_x_mm;      // the center of the box of the outline, in the frame of the nails: the origin
-    double centre_y_mm;
+    double center_x_mm;      // the center of the box of the outline, in the frame of the nails: the origin
+    double center_y_mm;
     double extent_width_mm;  // the box of the outline at the scale. The origin is at its middle
     double extent_height_mm;
     double scale;            // scale_percent / 100
@@ -154,8 +154,8 @@ Plan make_plan(const TemplateOptions &options, const Bounds &box) {
     plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
     plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
     plan.scale = options.scale_percent / 100.0;
-    plan.centre_x_mm = (box.min_x + box.max_x) / 2;
-    plan.centre_y_mm = (box.min_y + box.max_y) / 2;
+    plan.center_x_mm = (box.min_x + box.max_x) / 2;
+    plan.center_y_mm = (box.min_y + box.max_y) / 2;
     plan.extent_width_mm = (box.max_x - box.min_x) * plan.scale;
     plan.extent_height_mm = (box.max_y - box.min_y) * plan.scale;
 
@@ -182,8 +182,8 @@ double to_points(double mm) { return mm * kPointsPerMm; }
 
 // The drawing point of a point of the frame: the center of the box goes to the middle of the drawing.
 MmPoint to_drawing(const Plan &plan, double x, double y) {
-    return MmPoint((x - plan.centre_x_mm) * plan.scale + plan.extent_width_mm / 2,
-                   (y - plan.centre_y_mm) * plan.scale + plan.extent_height_mm / 2);
+    return MmPoint((x - plan.center_x_mm) * plan.scale + plan.extent_width_mm / 2,
+                   (y - plan.center_y_mm) * plan.scale + plan.extent_height_mm / 2);
 }
 
 // One overlap band: the dashed outline of the rectangle (x, y, width, height), in millimeters of the page.
@@ -274,10 +274,10 @@ DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &na
         message += ": x and y must be finite and the diameter a number of 0 or more";
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
     }
-    const MmPoint centre = to_drawing(plan, nail.x, nail.y);
+    const MmPoint center = to_drawing(plan, nail.x, nail.y);
     DrawnNail d;
-    d.x = centre.first;
-    d.y = centre.second;
+    d.x = center.first;
+    d.y = center.second;
     d.radius = nail.diameter * plan.scale / 2;
     d.number = nail.number;
     d.number_mm = literal_bytes(nail.number) * kNumberSizePt * kGlyphEm / kPointsPerMm;
@@ -530,7 +530,7 @@ void write_nail_template(const TemplateOptions &options, const std::vector<Templ
             writer.object(page_num, body);
             kids.push_back(page_num);
             if (progress && !progress(index + 1, total))
-                throw FormatError(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+                throw FormatError(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
         }
     }
 

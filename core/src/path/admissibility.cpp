@@ -67,7 +67,7 @@ std::vector<NailGeometry> doubled_nails(const std::vector<NailGeometry> &nails) 
     std::vector<NailGeometry> out;
     for (std::size_t k = 0; k < nails.size(); ++k) {
         NailGeometry n;
-        n.centre = doubled(nails[k].centre);
+        n.center = doubled(nails[k].center);
         n.radius = 2 * nails[k].radius;
         n.corner = nails[k].corner;
         out.push_back(n);
@@ -247,7 +247,7 @@ struct AdmissibilityTable::Impl {
 
 bool AdmissibilityTable::Impl::blocks(std::size_t k, const Tangent &t) const {
     const double limit = static_cast<double>(nails[k].radius) + e_half + margin;
-    return point_segment_distance(nails[k].centre, t.leave, t.arrive) <= limit;
+    return point_segment_distance(nails[k].center, t.leave, t.arrive) <= limit;
 }
 
 bool AdmissibilityTable::Impl::blocked(std::size_t i, std::size_t j, const Tangent &t) const {
@@ -307,8 +307,8 @@ bool AdmissibilityTable::Impl::tangent_admitted(std::size_t i, std::size_t j, co
 }
 
 bool AdmissibilityTable::Impl::canonical(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const {
-    const Point &ci = nails[i].centre;
-    const Point &cj = nails[j].centre;
+    const Point &ci = nails[i].center;
+    const Point &cj = nails[j].center;
     const double dx = static_cast<double>(cj.x - ci.x);
     const double dy = static_cast<double>(cj.y - ci.y);
     const double step = static_cast<double>(min_step);
@@ -335,7 +335,7 @@ AdmissibilityTable::~AdmissibilityTable() {}
 bool AdmissibilityTable::build_step(std::size_t max_nails) {
     Impl &s = *impl_;
     for (std::size_t added = 0; s.loaded < s.nails.size() && added < max_nails; ++added) {
-        s.cells[s.cell_of(s.nails[s.loaded].centre)].push_back(s.loaded);
+        s.cells[s.cell_of(s.nails[s.loaded].center)].push_back(s.loaded);
         ++s.loaded;
     }
     return s.complete();

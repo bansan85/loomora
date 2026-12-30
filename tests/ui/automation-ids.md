@@ -42,7 +42,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItemHeader | `shell.nav-header-computation` | Text | Computation |
 | NavigationViewItem "Network" | `shell.nav-network` | ListItem | Network |
 | NavigationViewItem "String" | `shell.nav-string` | ListItem | String |
-| NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realization |
+| NavigationViewItemHeader | `shell.nav-header-realization` | Text | Realization |
 | NavigationViewItem "Workshop" | `shell.nav-workshop` | ListItem | Workshop |
 | NavigationViewItem "Nail positioning" | `shell.nav-positioning` | ListItem | Nail positioning |
 | NavigationViewItem "Path export" | `shell.nav-path-export` | ListItem | Path export |
@@ -129,7 +129,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import b
 | ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | SelectorBar | `images.subtabs` | SelectorBar | Source, Customization, Anchored nails (the sub-tabs of the editor) |
 | SelectorBarItem "Source" | `images.tab-source` | SelectorBarItem | Source: the controls of the editor below, unchanged |
-| SelectorBarItem "Customization" | `images.tab-customisation` | SelectorBarItem | Customization (see its section below) |
+| SelectorBarItem "Customization" | `images.tab-customization` | SelectorBarItem | Customization (see its section below) |
 | SelectorBarItem "Anchored nails" | `images.tab-anchored` | SelectorBarItem | Anchored nails (see its section below) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
 | Button of a row (warning icon) | `images.image<N>-warning-button` | Button | Warning for <name of the image>: its issues, as the tooltip and the help text. Shown only while the image has one. A click, Enter or Space opens a flyout with each issue in full |
@@ -150,7 +150,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 The editor has no Cancel button. Its title (`shell.page-title-button`) returns to the list.
 
-### Customization sub-tab (`images.tab-customisation`)
+### Customization sub-tab (`images.tab-customization`)
 
 Three groups, collapsed by default. Each control updates the preview while it is dragged. Reset all edits restores rotation, mirrors, tones and filters only.
 
@@ -166,7 +166,7 @@ Three groups, collapsed by default. Each control updates the preview while it is
 | Slider | `images.blur-slider`, `images.threshold-slider` | Slider | Blur, Threshold |
 | CheckBox | `images.threshold-check` | CheckBox | Threshold |
 | CheckBox | `images.grayscale-check`, `images.invert-check` | CheckBox | Grayscale, Invert |
-| Image | `images.customisation-preview` | Image | The image as customized, in its frame at the width in centimeters (the box of the stage), on a copy of at most 512 pixels |
+| Image | `images.customization-preview` | Image | The image as customized, in its frame at the width in centimeters (the box of the stage), on a copy of at most 512 pixels |
 | Button `ZoomOutButton` (in the stage) | `images.zoom-out-button` | Button | Zoom out, on every sub-tab (divides the zoom by 1.25, around the middle of the stage) |
 | Button `ZoomInButton` (in the stage) | `images.zoom-in-button` | Button | Zoom in, on every sub-tab (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (in the stage) | `images.reset-view-button` | Button | Reset view (default zoom, no pan), on every sub-tab |
@@ -258,8 +258,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button tile "Crescent moon" | `supports.shape-crescent-moon` | Button | Crescent moon (opens the editor of a new support on this shape) |
 | Button tile "CSV coordinates" | `supports.shape-csv-coordinates` | Button | CSV coordinates (disabled: its help text is the reason of `support.csv`, not available in this version) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
-| Button `ColourButton` | `supports.colour-button` | Button | Color (opens the color picker; the support takes the color confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the color |
-| TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The color of the support, `#rrggbb` (lower case) |
+| Button `ColorButton` | `supports.color-button` | Button | Color (opens the color picker; the support takes the color confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the color |
+| TextBlock `ColorHex` | `supports.color-hex-text` | Text | The color of the support, `#rrggbb` (lower case) |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
@@ -323,8 +323,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`. The opacity 
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "+" (tooltip "Add spool") | `spools.add-spool-button` | Button | Add spool |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
-| Button `ColourButton` | `spools.colour-button` | Button | Color |
-| TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
+| Button `ColorButton` | `spools.color-button` | Button | Color |
+| TextBlock `ColorHex` | `spools.color-hex-text` | Text | text shown |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm), its spin buttons step by 0.1 mm |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
@@ -417,7 +417,7 @@ Every parameter of the former Compute path page, with the same members, ranges a
 | ComboBox `AlgorithmBox` | `string.algorithm-combo` | ComboBox | Algorithm |
 | Expander `AlgorithmParamsPanel` | `string.algorithm-parameters-section` | Group | Algorithm parameters |
 | TextBlock `GreedyParamsHint` | `string.greedy-params-hint-text` | Text | Greedy has no extra parameter. |
-| NumberBox "Regularization lambda" | `string.regularisation-lambda-number` | Spinner/Edit | Regularization lambda |
+| NumberBox "Regularization lambda" | `string.regularization-lambda-number` | Spinner/Edit | Regularization lambda |
 | CheckBox "Non-negative least squares" | `string.non-negative-least-squares-check` | CheckBox | Non-negative least squares |
 | RadioButtons "Metaheuristic variant" | `string.metaheuristic-variant-group` | Group | Metaheuristic variant |
 | RadioButton "Genetic algorithm" | `string.genetic-algorithm-radio` | RadioButton | Genetic algorithm (added) |
@@ -532,7 +532,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | RadioButton "Local printer" | `positioning.local-printer-radio` | RadioButton | Local printer |
 | ComboBox `PrinterBox` | `positioning.printer-combo` | ComboBox | Printer |
 | ComboBox "Tiling paper size" | `positioning.tiling-paper-size-combo` | ComboBox | Tiling paper size |
-| TextBox "Overlap in millimeters" | `positioning.overlap-in-millimetres-box` | Edit | Overlap in millimeters |
+| TextBox "Overlap in millimeters" | `positioning.overlap-in-millimeters-box` | Edit | Overlap in millimeters |
 | NumberBox `MarginBox` | `positioning.margin-box` | Spinner/Edit | Print margin in millimeters |
 | CheckBox "Registration marks" | `positioning.registration-marks-check` | CheckBox | Registration marks |
 | Button `TemplateButton` | `positioning.template-export-button` | Button | Export PDF… |
@@ -551,9 +551,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | TextBlock (live region, Polite, Assertive for a refusal or a failure) | `positioning.export-plan-status-text` | Text | Outcome of the last export: progress, success, a refusal or a failure. Refusals and failures give their reason, what stayed unchanged and the next step |
 | Button "Back to Nail positioning" | `positioning.ar-back-button` | Button | Back to Nail positioning |
 | InfoBar "Planned notice" | `positioning.planned-notice` | Group | Planned notice |
-| TextBox "Marker side, millimeters" | `positioning.marker-side-millimetres-box` | Edit | Marker side, millimeters |
-| TextBox "Marker sheet margin, millimeters" | `positioning.marker-sheet-margin-millimetres-box` | Edit | Marker sheet margin, millimeters |
-| TextBox "Placement tolerance, millimeters" | `positioning.placement-tolerance-millimetres-box` | Edit | Placement tolerance, millimeters |
+| TextBox "Marker side, millimeters" | `positioning.marker-side-millimeters-box` | Edit | Marker side, millimeters |
+| TextBox "Marker sheet margin, millimeters" | `positioning.marker-sheet-margin-millimeters-box` | Edit | Marker sheet margin, millimeters |
+| TextBox "Placement tolerance, millimeters" | `positioning.placement-tolerance-millimeters-box` | Edit | Placement tolerance, millimeters |
 | Button "Export marker sheet" | `positioning.export-marker-sheet-button` | Button | Export marker sheet |
 | Button "Start placement session" | `positioning.start-placement-session-button` | Button | Start placement session |
 

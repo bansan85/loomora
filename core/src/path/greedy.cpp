@@ -104,8 +104,8 @@ bool tangent_pair(const NailGeometry &from, Rotation rf, const NailGeometry &to,
                   TangentPair &out) {
     const double ri = static_cast<double>(from.radius) + half_e;
     const double rj = static_cast<double>(to.radius) + half_e;
-    const double dx = static_cast<double>(to.centre.x - from.centre.x);
-    const double dy = static_cast<double>(to.centre.y - from.centre.y);
+    const double dx = static_cast<double>(to.center.x - from.center.x);
+    const double dy = static_cast<double>(to.center.y - from.center.y);
     const double dist2 = dx * dx + dy * dy;
     const double dist = std::sqrt(dist2);
     const bool external = rf == rt;
@@ -293,7 +293,7 @@ private:
     // the run can go on).
     std::vector<GreedyStep> steps_;
     std::size_t lines_;
-    bool cancelled_;
+    bool canceled_;
     StopReason stop_;
 };
 
@@ -318,7 +318,7 @@ Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
       budget_hit_(false),
       steps_(),
       lines_(0),
-      cancelled_(false),
+      canceled_(false),
       stop_(kStopNone) {
     if (color_model()) {
         start_color();
@@ -637,14 +637,14 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
             stop_ = (budget_hit_ || positive) ? kStopLengthLimit : kStopNoImprovement;
             return stop_;
         }
-        if (cancelled_) {
+        if (canceled_) {
             stop_ = kStopUser;
             return stop_;
         }
 
         draw(pick);
         if (callback != nullptr && callback(user, lines_, max_lines) != 0)
-            cancelled_ = true;
+            canceled_ = true;
     }
 }
 
@@ -683,10 +683,10 @@ bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, st
     const double sign = ri == rj ? 1.0 : -1.0;
     const double r_i = static_cast<double>(input.nails[i].radius) + he;
     const double r_j = static_cast<double>(input.nails[j].radius) + he;
-    const double cix = static_cast<double>(input.nails[i].centre.x);
-    const double ciy = static_cast<double>(input.nails[i].centre.y);
-    const double cjx = static_cast<double>(input.nails[j].centre.x);
-    const double cjy = static_cast<double>(input.nails[j].centre.y);
+    const double cix = static_cast<double>(input.nails[i].center.x);
+    const double ciy = static_cast<double>(input.nails[i].center.y);
+    const double cjx = static_cast<double>(input.nails[j].center.x);
+    const double cjy = static_cast<double>(input.nails[j].center.y);
     out.nail = j;
     out.rotation = rj;
     out.leave.x = round_by_floor(cix + r_i * tp.mx);

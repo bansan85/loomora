@@ -35,8 +35,8 @@ std::size_t bytes_of(std::int32_t w, std::int32_t h) {
 // The sum of the kSolidColors largest counts, in one pass that keeps the largest seen so far.
 std::uint64_t largest_counts_total(const std::vector<std::uint32_t> &counts) {
     std::uint32_t best[kSolidColors] = {};
-    for (std::size_t colour = 0; colour < counts.size(); ++colour) {
-        const std::uint32_t n = counts[colour];
+    for (std::size_t color = 0; color < counts.size(); ++color) {
+        const std::uint32_t n = counts[color];
         if (n == 0)
             continue;
         std::size_t least = 0;

@@ -108,7 +108,7 @@ TEST_CASE("the progress callback is called every 1,000 attempts and at the end",
         REQUIRE(rec.calls[i].done == 0u);    // no nail accepted
         REQUIRE(rec.calls[i].total == 5000u); // the requested count
     }
-    REQUIRE_FALSE(progress.cancelled());
+    REQUIRE_FALSE(progress.canceled());
 }
 
 TEST_CASE("the end of a run at a multiple of 1,000 gives no repeated call", "[placement][cancel]") {
@@ -145,7 +145,7 @@ TEST_CASE("a non-zero return cancels at the check and no attempt goes on", "[pla
     Progress progress(record, &rec, 10000);
 
     REQUIRE(source(progress, 10000, 0, counter) == 2000u); // stopped at the second check
-    REQUIRE(progress.cancelled());
+    REQUIRE(progress.canceled());
     REQUIRE(rec.calls.size() == 2u);
 
     REQUIRE_FALSE(progress.attempt());

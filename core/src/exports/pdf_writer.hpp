@@ -17,7 +17,7 @@ namespace loomora {
 namespace exports {
 
 // Receives the bytes of a document, in order. Returns false to stop the write: the writer then throws
-// FormatError(LOOMORA_ERR_CANCELLED).
+// FormatError(LOOMORA_ERR_CANCELED).
 class ByteSink {
   public:
     virtual ~ByteSink() {}

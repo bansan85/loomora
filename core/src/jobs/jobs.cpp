@@ -276,10 +276,10 @@ void check_polygonal(const Value &v, const std::string &path) {
 
 // least_squares: a closed object (ADR 0028, point 2).
 void check_least_squares(const Value &v, const std::string &path) {
-    static const char *const names[] = {"regularisation_lambda", "non_negative", nullptr};
+    static const char *const names[] = {"regularization_lambda", "non_negative", nullptr};
     object_at(v, path);
     closed_members(v, path, names);
-    number_in(*find(v, "regularisation_lambda"), join(path, "regularisation_lambda"), 0, 1000);
+    number_in(*find(v, "regularization_lambda"), join(path, "regularization_lambda"), 0, 1000);
     boolean_at(*find(v, "non_negative"), join(path, "non_negative"));
 }
 
@@ -962,7 +962,7 @@ void complete_compute_path(Value &p, Allocator &a) {
         put_string(p, "pairing", "greedy_local", a);
     if (algorithm == "least_squares" && find(p, "least_squares") == nullptr) {
         Value o(rapidjson::kObjectType);
-        put_double(o, "regularisation_lambda", 0.1, a);
+        put_double(o, "regularization_lambda", 0.1, a);
         put_bool(o, "non_negative", false, a);
         put_object(p, "least_squares", o, a);
     }

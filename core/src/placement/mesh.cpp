@@ -72,8 +72,8 @@ ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
     RasterFrame frame = RasterFrame();
     frame.columns = geometry.raster.width;
     frame.rows = geometry.raster.height;
-    frame.centre_x_mm = support.centre_x_mm;
-    frame.centre_y_mm = support.centre_y_mm;
+    frame.center_x_mm = support.center_x_mm;
+    frame.center_y_mm = support.center_y_mm;
     frame.width_mm = support.width_mm;
     frame.height_mm = support.height_mm;
     const std::vector<Outline> outlines = trace_solid_outlines(geometry.raster);
@@ -103,8 +103,8 @@ ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
 bool in_shape(const ShapeDomain &shape, const Geometry &support, const PointUm &p) {
     if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
         return false;
-    const double left = support.centre_x_mm - support.width_mm / 2.0;
-    const double top = support.centre_y_mm + support.height_mm / 2.0;
+    const double left = support.center_x_mm - support.width_mm / 2.0;
+    const double top = support.center_y_mm + support.height_mm / 2.0;
     const double column = (static_cast<double>(p.x) / 1000.0 - left) * static_cast<double>(shape.columns) / support.width_mm;
     const double row = (top - static_cast<double>(p.y) / 1000.0) * static_cast<double>(shape.rows) / support.height_mm;
     if (!(column >= 0.0 && row >= 0.0 && column < static_cast<double>(shape.columns) &&
@@ -118,8 +118,8 @@ bool in_shape(const ShapeDomain &shape, const Geometry &support, const PointUm &
 bool shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
     if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
         return false;
-    const double left = support.centre_x_mm - support.width_mm / 2.0;
-    const double top = support.centre_y_mm + support.height_mm / 2.0;
+    const double left = support.center_x_mm - support.width_mm / 2.0;
+    const double top = support.center_y_mm + support.height_mm / 2.0;
     const double pixel_width = support.width_mm / static_cast<double>(shape.columns);
     const double pixel_height = support.height_mm / static_cast<double>(shape.rows);
     for (std::uint32_t r = 0; r < shape.rows; ++r) {
@@ -266,14 +266,14 @@ struct Walk {
     // The left and top edges of the box, which its center sets.
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
         : geometry(g), hooks(h), spacing_um(s),
-          left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
-          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), band_mm(mesh_band_mm(s)),
+          left_um(round_to_um(g.center_x_mm - g.width_mm / 2.0)),
+          top_um(round_to_um(g.center_y_mm + g.height_mm / 2.0)), band_mm(mesh_band_mm(s)),
           grid(d_min_um), run() {}
 
     // Visits the node (p, q). Returns false when the run must stop.
     bool visit(std::int64_t p, std::int64_t q) {
         if (!hooks.attempt()) {
-            run.cancelled = true;
+            run.canceled = true;
             return false;
         }
         const std::int64_t x = round_half_um(2 * left_um + p * spacing_um);
@@ -424,7 +424,7 @@ namespace {
 // exclusion zones. The size criterion is set by the caller (the checks do not need it).
 DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_um) {
     DelaunayInput input;
-    input.frame = FrameBox{geometry.width_mm, geometry.height_mm, geometry.centre_x_mm, geometry.centre_y_mm};
+    input.frame = FrameBox{geometry.width_mm, geometry.height_mm, geometry.center_x_mm, geometry.center_y_mm};
     input.outline = geometry.outline;
     input.exclusions = geometry.exclusions;
     input.spacing_um = spacing_um;
@@ -506,7 +506,7 @@ void check_mesh_input(const Params &params, const Geometry &geometry, std::int64
 MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std::int64_t spacing_um,
                              std::int64_t min_distance_um, const std::function<bool()> &attempt) {
     MeshPlacement out;
-    out.cancelled = false;
+    out.canceled = false;
     out.spacing_um = spacing_um;
     out.dropped_min_distance = 0;
     out.dropped_constraint_sides = 0;
@@ -525,7 +525,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     edges.height = image.height;
     if (adaptive)
         edges.values = edge_map(image, kSobel, 0, 0);
-    const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
+    const FrameBox frame = {support.width_mm, support.height_mm, support.center_x_mm, support.center_y_mm};
     const DensityField field = adaptive ? DensityField() : density_field(image, 100.0);
     // The contour mode (ADR 0036): the solid shape at the frame of the support; without it the mesh takes the layout only.
     const bool contours = contours_on(params);
@@ -567,7 +567,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                     },
                     clear, attempt};
                 if (!add_loop_nails(loops, rules, kept, out.nails, refused)) {
-                    out.cancelled = true;
+                    out.canceled = true;
                     return out;
                 }
                 if (contours) {
@@ -618,14 +618,14 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
             }
             const MeshRun run = adaptive_grid(support, edges, out.spacing_um, min_distance_um, hooks);
-            if (run.cancelled) {
-                out.cancelled = true;
+            if (run.canceled) {
+                out.canceled = true;
                 return out;
             }
             out.dropped_min_distance = run.dropped_min_distance + refused;
         } else {
             if (!attempt()) {
-                out.cancelled = true;
+                out.canceled = true;
                 return out;
             }
             out.dropped_min_distance = 0;
@@ -643,7 +643,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                                          },
                                          clear, attempt};
                 if (!add_loop_nails(loops, rules, kept, out.nails, refused)) {
-                    out.cancelled = true;
+                    out.canceled = true;
                     return out;
                 }
                 for (std::size_t i = 0; i < out.nails.size(); ++i)

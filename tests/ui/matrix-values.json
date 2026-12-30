@@ -882,7 +882,7 @@
     },
     "frame.background": {
       "class": "unreachable",
-      "detail": "no control with an automation id for the background colour of a support"
+      "detail": "no control with an automation id for the background color of a support"
     },
     "frame.outline": {
       "class": "derived",
@@ -1182,7 +1182,7 @@
     },
     "spool.color": {
       "class": "unreachable",
-      "detail": "the colour button opens a colour picker: the runner types no colour"
+      "detail": "the color button opens a color picker: the runner types no color"
     },
     "spool.opacity": {
       "class": "unreachable",
@@ -1194,7 +1194,7 @@
     },
     "spool.available_length_mm": {
       "class": "typed",
-      "detail": "spools.length-number (in metres)"
+      "detail": "spools.length-number (in meters)"
     },
     "spool.material": {
       "class": "unreachable",
@@ -1880,7 +1880,7 @@
       "class": "blocked",
       "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.strings.*.compute.least_squares.regularisation_lambda": {
+    "jobs.strings.*.compute.least_squares.regularization_lambda": {
       "class": "blocked",
       "detail": "compute.json: the compute members of a String (ADR 0026 and ADR 0028, the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },

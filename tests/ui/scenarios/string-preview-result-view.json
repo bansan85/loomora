@@ -3,7 +3,7 @@
   "description": "String tab preview, result view (spec 006): the normal view shows the support fill as the background with the strings drawn over it, and the image of the stage stays visible. A click on the drawing opens the path viewer, and its close button returns to the normal view with the same strings.",
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished run holds 500 lines, and the canvas is 2500 by 2500 px.",
-    "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour is not checked: the page gives the support background in a later change.",
+    "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its color is not checked: the page gives the support background in a later change.",
     "the image is imgedit.preview-image, inside the Image border, and it stays visible in the normal view: expect checks that the runner finds it there.",
     "the strings are string.path-strings, a child of string.stage, read through their name (lines shown N), as in string-preview-layer.json."
   ],
