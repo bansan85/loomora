@@ -1,5 +1,5 @@
 // The checks of the String stage that need its page: the Show nails, Enlarge nails and Show image check boxes under the stage, and the
-// anchored count text under them. Show nails and Show image start checked, Enlarge nails starts unchecked. Each box is labeled and
+// anchored count text under them. Show nails, Show image and Enlarge nails start checked. Each box is labeled and
 // named as its name says, has its automation id, and sits under the stage. The count text sits under the stage too, not in the Run
 // panel. The two nail boxes are independent. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System.Collections.Generic;
@@ -21,8 +21,8 @@ internal static class StringStageSelfTest
         CheckNailBoxesIndependent(failures, page);
     }
 
-    // Enlarge nails starts unchecked, so the stage draws the nails at their size. Checking it enlarges the nails on the stage, and
-    // unchecking it draws them at their size again.
+    // Enlarge nails starts checked, as on the Images and Supports pages, so the stage draws each nail at least 5 px across from the
+    // start. Unchecking it draws the nails at their size, and checking it again enlarges them.
     private static void CheckEnlargeBox(List<string> failures, StringPage page)
     {
         if (page.FindName("EnlargeNailsBox") is not CheckBox box || page.FindName("Stage") is not JobStage stage)
@@ -30,19 +30,19 @@ internal static class StringStageSelfTest
             failures.Add("string stage, the Enlarge nails check box and the stage must exist on the page");
             return;
         }
-        Expect(failures, box.IsChecked != true && !stage.EnlargeNails,
-            "the Enlarge nails check box must start unchecked, and the stage must draw the nails at their size");
+        Expect(failures, box.IsChecked == true && stage.EnlargeNails,
+            "the Enlarge nails check box must start checked, and the stage must draw the nails at least 5 px across");
         Expect(failures, (string?)box.Content == "Enlarge nails" && AutomationProperties.GetName(box) == "Enlarge nails",
             "the Enlarge nails check box must be labeled and named Enlarge nails");
         Expect(failures, AutomationProperties.GetAutomationId(box) == "string.enlarge-nails-check",
             "the Enlarge nails check box must have the id string.enlarge-nails-check");
         Expect(failures, IsUnder(box, page.FindName("StageHost")), "the Enlarge nails check box must sit under the stage");
-        box.IsChecked = true;
-        page.ApplyEnlargeNails();
-        Expect(failures, stage.EnlargeNails, "checking Enlarge nails must enlarge the nails on the stage");
         box.IsChecked = false;
         page.ApplyEnlargeNails();
-        Expect(failures, !stage.EnlargeNails, "unchecking Enlarge nails must draw the nails at their size again");
+        Expect(failures, !stage.EnlargeNails, "unchecking Enlarge nails must draw the nails at their size");
+        box.IsChecked = true;
+        page.ApplyEnlargeNails();
+        Expect(failures, stage.EnlargeNails, "checking Enlarge nails must enlarge the nails on the stage again");
     }
 
     // Show nails and Enlarge nails are independent: each box changes its own part of the stage and not the other.

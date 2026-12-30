@@ -33,6 +33,7 @@ public sealed partial class StringPage
         Stage.PreviewMaxSide = StagePreviewMaxSide;
         Stage.StoredOf = (geometry, canvas) => StringStage.PlacementOf(geometry, canvas, Stage.ImageBoxSize);
         Stage.GeometryChanged += Stage_GeometryChanged;
+        ApplyEnlargeNails();
     }
 
     private void Stage_GeometryChanged(object? sender, EventArgs e) => PlacementChanged();

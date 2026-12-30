@@ -141,7 +141,7 @@
                                       AutomationProperties.Name="Show nails"
                                       AutomationProperties.HelpText="Shows or hides the nails of the String. Nothing is stored."
                                       AutomationProperties.AutomationId="string.show-nails-check" />
-                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="False"
+                            <CheckBox x:Name="EnlargeNailsBox" Content="Enlarge nails" IsChecked="True"
                                       Click="EnlargeNailsBox_Click"
                                       AutomationProperties.Name="Enlarge nails"
                                       AutomationProperties.HelpText="Draws the nails at least 5 px across, so they are easy to see. Nothing is stored."
