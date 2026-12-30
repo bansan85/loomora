@@ -134,6 +134,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // True once the job is saved as a result. A saved job stays until it is discarded or a new run starts: its strings stay drawn.
     public bool IsSaved { get; private set; }
 
+    // Counts the jobs started and freed. A save marks as saved only the job it was made from, so that a save that ends after a
+    // new job started does not mark that job.
+    private int _jobGeneration;
+
     // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
     // is, spec 006 D-UI2), or null when the request is valid. Only the project is read, as it stands (unsaved changes
     // included): nothing is saved or started. The refusal also gives the reason when the project cannot be read.
@@ -218,6 +222,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         _stopRequested = false;
         _freeWhenDone = false;
         IsSaved = false;
+        _jobGeneration++;
         ReadUses(s);
         _running = true;
         Error = null;
@@ -243,8 +248,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         if (parts == null)
             return SessionResult.Fail(Native.ErrInvalid, refusal ?? "Nothing to save.", "The project is unchanged.");
 
+        int generation = _jobGeneration;
         SessionResult saved = await session.EditAsync(editor => AddResult(editor, parts));
-        if (saved.Succeeded)
+        if (saved.Succeeded && generation == _jobGeneration)
         {
             IsSaved = true;
             RaiseChanged();
@@ -504,6 +510,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         EngineJson = null;
         _freeWhenDone = false;
         IsSaved = false;
+        _jobGeneration++;
         RaiseChanged();
     }
 
