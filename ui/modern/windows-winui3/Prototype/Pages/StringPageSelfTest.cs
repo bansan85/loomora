@@ -140,9 +140,15 @@ internal static class StringPageSelfTest
             "a change of the image must start a run");
         Expect(failures, !StringStage.SameAnchoredRun(key, key with { Source = new AnchoredSource(3, 7, 6) }),
             "a change of the support must start a run");
-        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Frame = new FrameInfo(5, "Support", false, 40, 20,
+        Expect(failures, StringStage.SameAnchoredRun(key, key with { Frame = new FrameInfo(5, "Support", false, 40, 20,
                 Array.Empty<double>(), "#ffffff", "{}") }),
-            "a new read of the support from the project must start a run");
+            "a new read of the same support from the project must keep the run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Frame = new FrameInfo(5, "Support", false, 40, 20,
+                new double[] { 0, 0, 10, 0, 10, 10 }, "#ffffff", "{}") }),
+            "a change of the outline of the support must start a run");
+        Expect(failures, !StringStage.SameAnchoredRun(key, key with { Frame = new FrameInfo(5, "Support", false, 41, 20,
+                Array.Empty<double>(), "#ffffff", "{}") }),
+            "a change of the size of the support must start a run");
         Expect(failures, !StringStage.SameAnchoredRun(key, key with { Geometry = new ImageGeometry(90, false, false) }),
             "a change of the rotation of the image must start a run");
         Expect(failures, !StringStage.SameAnchoredRun(key, key with { Adjustments = key.Adjustments with { Brightness = 0.5 } }),

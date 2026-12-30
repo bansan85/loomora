@@ -283,14 +283,23 @@ internal static class StringStage
             ? new AnchoredSource(set, picture, frame)
             : null;
 
-    // True when `shown` and `wanted` are keys of the same run: both exist and hold the same inputs. A null key never is the same run.
-    internal static bool SameAnchoredRun(AnchoredRunKey? shown, AnchoredRunKey? wanted) => wanted != null && wanted == shown;
+    // True when `shown` and `wanted` are keys of the same run: both exist and hold the same inputs, the support compared by its content
+    // (SameSupport). A null key never is the same run.
+    internal static bool SameAnchoredRun(AnchoredRunKey? shown, AnchoredRunKey? wanted) =>
+        wanted != null && shown != null && shown.Source == wanted.Source && shown.Geometry == wanted.Geometry
+        && shown.Adjustments == wanted.Adjustments && shown.Placement == wanted.Placement && SameSupport(shown.Frame, wanted.Frame);
 
     // True when the solid rings of `shown` hold for `wanted`: the same image, geometry, adjustments, anchored set and support. The
     // placement is not compared, since the rings are read again for each placement. A null key never holds.
     internal static bool SameBandSource(AnchoredRunKey? shown, AnchoredRunKey? wanted) =>
         wanted != null && shown != null && shown.Source == wanted.Source && shown.Geometry == wanted.Geometry
-        && shown.Adjustments == wanted.Adjustments && ReferenceEquals(shown.Frame, wanted.Frame);
+        && shown.Adjustments == wanted.Adjustments && SameSupport(shown.Frame, wanted.Frame);
+
+    // True when two reads name the same support: the same id, box, outline and exclusions. A read of the project makes new FrameInfo
+    // objects, so the support is compared by its content, which is what the nails and the rings depend on.
+    internal static bool SameSupport(FrameInfo shown, FrameInfo wanted) =>
+        shown.Id == wanted.Id && PlacementGeometry.BoxOf(shown) == PlacementGeometry.BoxOf(wanted)
+        && shown.Outline.SequenceEqual(wanted.Outline) && shown.Json == wanted.Json;
 
     // The target of an anchored String at full size, with its adjustments applied: the image turned and mirrored, cut to the placement,
     // then adjusted. The job applies the same adjustments to the same target. Throws ImageException when the image cannot be read.

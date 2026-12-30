@@ -104,6 +104,13 @@ internal static class NoNailZoneSelfTest
             "the solid rings must not be kept when the adjustments change");
         Expect(failures, !StringStage.SameBandSource(shown, shown with { Source = new AnchoredSource(1, 9, 3) }),
             "the solid rings must not be kept for another image");
+        // A read of the project makes new FrameInfo objects: the same support read again keeps its rings, a change of its box does not.
+        var reread = new FrameInfo(Frame.Id, Frame.Name, false, Frame.WidthMm, Frame.HeightMm, Frame.Outline, Frame.Background, Frame.Json);
+        Expect(failures, StringStage.SameBandSource(shown, BandKey(shown.Placement, reread)),
+            "the solid rings must be kept for the same support read again");
+        var resized = new FrameInfo(Frame.Id, Frame.Name, false, Frame.WidthMm + 10, Frame.HeightMm, Frame.Outline, Frame.Background, Frame.Json);
+        Expect(failures, !StringStage.SameBandSource(shown, BandKey(shown.Placement, resized)),
+            "the solid rings must not be kept when the box of the support changes");
     }
 
     private static readonly PlacementCrop FullCrop = new PlacementCrop(0, 0, 1, 1);
