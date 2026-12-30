@@ -21,8 +21,8 @@
 
 namespace {
 
-// The frame of every run, in millimetres, and the side of its gray raster in pixels (one pixel per
-// millimetre).
+// The frame of every run, in millimeters, and the side of its gray raster in pixels (one pixel per
+// millimeter).
 const double kFrameMm = 100.0;
 const uint32_t kSide = 100;
 
@@ -54,8 +54,8 @@ struct Handle {
     Handle &operator=(const Handle &);
 };
 
-// The gray raster of the frame: black (0) where the centre of a pixel lies in the box [x0, x1] by
-// [y0, y1] in millimetres (y up), white (255) elsewhere. Row 0 is the top of the frame.
+// The gray raster of the frame: black (0) where the center of a pixel lies in the box [x0, x1] by
+// [y0, y1] in millimeters (y up), white (255) elsewhere. Row 0 is the top of the frame.
 std::vector<uint8_t> box_image(double x0, double x1, double y0, double y1) {
     std::vector<uint8_t> gray(static_cast<std::size_t>(kSide) * kSide, 255);
     const double pixel = kFrameMm / kSide;
@@ -70,7 +70,7 @@ std::vector<uint8_t> box_image(double x0, double x1, double y0, double y1) {
     return gray;
 }
 
-// Runs loomora_placement_run on the square support of half side half_mm, centred on the frame. gray
+// Runs loomora_placement_run on the square support of half side half_mm, centered on the frame. gray
 // is the raster of the image, or NULL. The handle of the answer goes to out, and the field of a
 // refusal to field. Returns the code.
 int32_t run_on(loomora_editor *e, const std::string &params, double half_mm,
@@ -144,7 +144,7 @@ std::size_t dropped_of(rapidjson::Document &doc) {
     return static_cast<std::size_t>(doc["dropped_min_distance"].GetUint64());
 }
 
-// The distance in millimetres from a nail to the outline of the square support of half side
+// The distance in millimeters from a nail to the outline of the square support of half side
 // half_mm. The nail lies inside the support.
 double frame_distance(const loomora_nail &nail, double half_mm) {
     return std::min(half_mm - std::fabs(nail.x), half_mm - std::fabs(nail.y));
@@ -170,7 +170,7 @@ void check_inside(const std::vector<loomora_nail> &nails, double half_mm) {
     }
 }
 
-// Every pair of nails is at least min_mm apart, up to the micrometre of the output.
+// Every pair of nails is at least min_mm apart, up to the micrometer of the output.
 void check_min_distance(const std::vector<loomora_nail> &nails, double min_mm) {
     for (std::size_t a = 0; a < nails.size(); ++a) {
         for (std::size_t b = a + 1; b < nails.size(); ++b) {
@@ -268,7 +268,7 @@ TEST_CASE("test_support_edge_rule_off_keeps_the_minimum_distance_between_motif_n
 
 TEST_CASE("test_support_edge_rule_off_keeps_mesh_nodes_near_the_frame",
           "[placement][support_edge_rule]") {
-    // The nodes of a 10 mm grid at 40 mm from the centre of a 90 mm support lie 5 mm from its edge,
+    // The nodes of a 10 mm grid at 40 mm from the center of a 90 mm support lie 5 mm from its edge,
     // under the 6 mm minimum distance. The rule off keeps them. Absent, the rule drops them and
     // keeps fewer nails.
     Project p;

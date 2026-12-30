@@ -1,7 +1,7 @@
 // The fill member of a layout entry of compute.json (spec 011, data-model.md, nailing area table):
 // an optional string, "interior" or "outline", "outline" when absent. It records the fill of the
 // nailing area, so a reopened Interior set keeps its fill. Tested through the public C API only:
-// loomora_jobs_validate gives the normalised text, and a save with a reopen keeps the member. The
+// loomora_jobs_validate gives the normalized text, and a save with a reopen keeps the member. The
 // expectations are literals written here.
 #include <catch2/catch.hpp>
 
@@ -49,11 +49,11 @@ struct Refusal {
     std::string message;
 };
 
-// What loomora_jobs_validate gave back: the status (the length of the normalised text, or a
-// negative code), the normalised text, and each error of the report.
+// What loomora_jobs_validate gave back: the status (the length of the normalized text, or a
+// negative code), the normalized text, and each error of the report.
 struct Validation {
     int64_t status;
-    std::string normalised;
+    std::string normalized;
     std::vector<Refusal> refusals;
 };
 
@@ -75,7 +75,7 @@ Validation validate(const Project &p, const std::string &text) {
         std::string out(static_cast<std::size_t>(v.status), '\0');
         REQUIRE(loomora_jobs_validate(text.c_str(), p.e, reinterpret_cast<std::uint8_t *>(&out[0]),
                                       out.size(), nullptr) == v.status);
-        v.normalised = out;
+        v.normalized = out;
     }
     REQUIRE(report != nullptr);
     const int64_t count = loomora_report_count(report);
@@ -162,18 +162,18 @@ TEST_CASE("layout fill: interior and outline are kept by validate", "[jobs][layo
         validate(p, p.compute(std::string("{") + kLayout + ",\"fill\":\"interior\"}"));
     REQUIRE(interior.status >= 0);
     CHECK(interior.refusals.empty());
-    const rapidjson::Document d_interior = parse(interior.normalised);
+    const rapidjson::Document d_interior = parse(interior.normalized);
     const rapidjson::Value &entry_interior = entry_of(d_interior, p.layout);
     REQUIRE(entry_interior.HasMember("fill"));
     CHECK(std::string(entry_interior["fill"].GetString()) == "interior");
-    // The normalised text validates to itself.
-    CHECK(validate(p, interior.normalised).normalised == interior.normalised);
+    // The normalized text validates to itself.
+    CHECK(validate(p, interior.normalized).normalized == interior.normalized);
 
     const Validation outline =
         validate(p, p.compute(std::string("{") + kLayout + ",\"fill\":\"outline\"}"));
     REQUIRE(outline.status >= 0);
     CHECK(outline.refusals.empty());
-    const rapidjson::Document d_outline = parse(outline.normalised);
+    const rapidjson::Document d_outline = parse(outline.normalized);
     const rapidjson::Value &entry_outline = entry_of(d_outline, p.layout);
     REQUIRE(entry_outline.HasMember("fill"));
     CHECK(std::string(entry_outline["fill"].GetString()) == "outline");
@@ -183,7 +183,7 @@ TEST_CASE("layout fill: absent adds no member", "[jobs][layout]") {
     Project p;
     const Validation v = validate(p, p.compute(std::string("{") + kLayout + "}"));
     REQUIRE(v.status >= 0);
-    const rapidjson::Document d = parse(v.normalised);
+    const rapidjson::Document d = parse(v.normalized);
     CHECK_FALSE(entry_of(d, p.layout).HasMember("fill"));
 }
 
@@ -223,10 +223,10 @@ TEST_CASE("layout fill: interior and outline survive a save and a reopen", "[job
             validate(p, p.compute(std::string("{") + kLayout + ",\"fill\":\"" + values[i] + "\"}"));
         REQUIRE(v.status >= 0);
         REQUIRE(loomora_editor_set_compute(
-                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalised.data()),
-                    v.normalised.size()) == 0);
+                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalized.data()),
+                    v.normalized.size()) == 0);
         const Bytes stored = read_compute(save_bytes(p.e));
         const std::string text(stored.begin(), stored.end());
-        CHECK(text == v.normalised);
+        CHECK(text == v.normalized);
     }
 }

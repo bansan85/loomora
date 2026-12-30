@@ -5,9 +5,9 @@
 // target builds it. It is built by hand against the static library libloomora (research.md, "Spike S-G1 result").
 // Usage: spike_cpu_loop [side], the side of the square canvas in pixels (5000 when omitted, the canvas of the GPU spike).
 //
-// The data follow spike_gpu_loop.cpp: the nails lie on a circle of radius 0.48 side around the centre, rounded to whole
-// pixels, and the residual is the same pseudo-random field, in units of 256 per layer. A pixel is one micrometre and
-// the string diameter is one micrometre, so the band of a segment is one pixel wide, as in the GPU spike. The nails are
+// The data follow spike_gpu_loop.cpp: the nails lie on a circle of radius 0.48 side around the center, rounded to whole
+// pixels, and the residual is the same pseudo-random field, in units of 256 per layer. A pixel is one micrometer and
+// the string diameter is one micrometer, so the band of a segment is one pixel wide, as in the GPU spike. The nails are
 // points (radius 0), the mask is full, and the error threshold is 0, so the error never stops the run.
 // The admissibility table is the table of the engine, built for these nails. The engine examines the admissible
 // candidates only, while the GPU scan examines all 2 N of them, so the engine's pruning is part of what is measured.
@@ -57,15 +57,15 @@ std::vector<std::int64_t> make_field(std::size_t pixels) {
     return field;
 }
 
-// The nails of the GPU spike (nail_positions), rounded to whole micrometres. Radius 0: each nail is a point.
+// The nails of the GPU spike (nail_positions), rounded to whole micrometers. Radius 0: each nail is a point.
 std::vector<path::NailGeometry> make_nails(unsigned side, unsigned count) {
     std::vector<path::NailGeometry> nails(count);
-    const double centre = side / 2.0;
+    const double center = side / 2.0;
     const double radius = side * 0.48;
     for (unsigned k = 0; k < count; ++k) {
         const double a = 2.0 * kPi * k / count;
-        nails[k].centre.x = static_cast<std::int64_t>(std::floor(centre + radius * std::cos(a) + 0.5));
-        nails[k].centre.y = static_cast<std::int64_t>(std::floor(centre + radius * std::sin(a) + 0.5));
+        nails[k].center.x = static_cast<std::int64_t>(std::floor(center + radius * std::cos(a) + 0.5));
+        nails[k].center.y = static_cast<std::int64_t>(std::floor(center + radius * std::sin(a) + 0.5));
         nails[k].radius = 0;
     }
     return nails;
@@ -86,7 +86,7 @@ std::unique_ptr<path::AdmissibilityTable> build_table(unsigned side, const std::
     return table;
 }
 
-// The input of the search: the canvas with the field as residual and a full mask, one micrometre per pixel.
+// The input of the search: the canvas with the field as residual and a full mask, one micrometer per pixel.
 path::GreedyInput make_input(unsigned side, const std::vector<path::NailGeometry> &nails,
                              const path::AdmissibilityTable *table, const std::vector<std::int64_t> &field) {
     path::GreedyInput input;

@@ -1,5 +1,5 @@
 // T008, spec 010 (vector mode): the members that the vector mode adds to the .loomora format,
-// written and read back through the PUBLIC C API only (loomora.h), modelled on
+// written and read back through the PUBLIC C API only (loomora.h), modeled on
 // core/tests/format/test_roundtrip.cpp. The members are the optional layout member `motif`
 // (contracts/motif-layout.md section 1), the result members `added_nails`, `added_strings`,
 // `duplicated_strings` and `left_out_strings` (data-model.md E-8 and E-9), stop reason 6
@@ -242,7 +242,7 @@ TEST_CASE("test_layout_motif_round_trips", "[format][motif]") {
 TEST_CASE("test_motif_rejects_unknown_member", "[format][motif]") {
     std::string refused;
     SECTION("a member of the motif object") {
-        refused = "{\"pattern\":\"hatching\",\"colour\":\"red\","
+        refused = "{\"pattern\":\"hatching\",\"color\":\"red\","
                   "\"hatching\":{\"angle_deg\":45,\"step_mm\":2.5}}";
     }
     SECTION("a member of the parameter object") {

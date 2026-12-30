@@ -140,7 +140,7 @@ void check_nails(const loomora_project *p, std::uint32_t layout) {
         INFO("nail " << i);
         CHECK(n.id == i);
         CHECK(n.kind == 1u);
-        CHECK(n.flags == (i == 0 ? 2u : 0u)); // bit 1: has a label (nail 0 is labelled "first")
+        CHECK(n.flags == (i == 0 ? 2u : 0u)); // bit 1: has a label (nail 0 is labeled "first")
         CHECK(n.side == 0u);
         CHECK(n.x == basic_project::round3(200.0 * std::cos(a)));
         CHECK(n.y == basic_project::round3(200.0 * std::sin(a)));

@@ -294,7 +294,7 @@ TEST_CASE("advance runs at most max_lines lines, then the line limit finishes th
     loomora_project_close(project);
 }
 
-TEST_CASE("a cancelled advance returns LOOMORA_ERR_CANCELLED and keeps the lines", "[path]") {
+TEST_CASE("a canceled advance returns LOOMORA_ERR_CANCELED and keeps the lines", "[path]") {
     fstest::ScratchDir dir("path-api-cancel");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
@@ -304,7 +304,7 @@ TEST_CASE("a cancelled advance returns LOOMORA_ERR_CANCELLED and keeps the lines
 
     CallLog log;
     log.cancel_at = 3; // the callback returns non-zero after the third line
-    CHECK(loomora_path_job_advance(job, 100, record_progress, &log) == LOOMORA_ERR_CANCELLED);
+    CHECK(loomora_path_job_advance(job, 100, record_progress, &log) == LOOMORA_ERR_CANCELED);
     const loomora_path_progress p = progress_of(job);
     CHECK(p.phase == 3u);       // stopped
     CHECK(p.stop_reason == 5u); // user
@@ -503,7 +503,7 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
     REQUIRE(doc["spools"].Size() == 1u);
     CHECK(doc["spools"][0]["spool"].GetUint() == ids.spool);
     const double length = doc["spools"][0]["length_mm"].GetDouble();
-    CHECK(length == std::ceil(p.length_mm)); // rounded up to the millimetre by the backend (D10)
+    CHECK(length == std::ceil(p.length_mm)); // rounded up to the millimeter by the backend (D10)
     CHECK(length >= p.length_mm);
     CHECK(length - p.length_mm < 1.0);
     REQUIRE(doc.HasMember("levels"));
@@ -545,7 +545,7 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
 namespace {
 
 // One String object (contracts/compute-json.md section 1.1) on the support, fixed nail set and
-// image of `ids`. The placement is the whole image, unzoomed and centred on the support. The
+// image of `ids`. The placement is the whole image, unzoomed and centered on the support. The
 // compute parameters are those of request_json with `line_count` lines and the error threshold 0,
 // so that the line limit is the stop condition.
 std::string string_object(const path_reference::Ids &ids, const std::string &name,
@@ -589,13 +589,13 @@ int32_t store_compute(loomora_editor *e, const std::string &json) {
     loomora_report_free(report);
     if (n < 0)
         return static_cast<int32_t>(n);
-    path_reference::Bytes normalised(static_cast<std::size_t>(n));
+    path_reference::Bytes normalized(static_cast<std::size_t>(n));
     report = nullptr;
-    n = loomora_jobs_validate(json.c_str(), e, &normalised[0], normalised.size(), &report);
+    n = loomora_jobs_validate(json.c_str(), e, &normalized[0], normalized.size(), &report);
     loomora_report_free(report);
     if (n < 0)
         return static_cast<int32_t>(n);
-    return loomora_editor_set_compute(e, &normalised[0], normalised.size());
+    return loomora_editor_set_compute(e, &normalized[0], normalized.size());
 }
 
 // A new editor holding the reference items (path_reference::add_items, 24 nails) and the first set of ids.
@@ -834,7 +834,7 @@ TEST_CASE("layout offset: an offset that moves a nail out of the support is refu
     REQUIRE(new_editor(&editor, &ids) == 0);
     REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
     // The layout moves by 5 mm (nails stay inside the 250 mm support); moved by 15 mm, the nail at 0 degrees, 240 mm
-    // from the centre, would be at 255 mm and leave the support. A layout has one offset, so each one is a project.
+    // from the center, would be at 255 mm and leave the support. A layout has one offset, so each one is a project.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 5.0, 0.0) == 0);
     loomora_project *inside = nullptr;
     REQUIRE(save_and_open(editor, dir.file("offset-inside.loomora"), &inside));
@@ -856,13 +856,13 @@ TEST_CASE("layout offset: an offset that moves a nail out of the support is refu
     loomora_project_close(inside);
 }
 
-TEST_CASE("layout offset: a nail whose centre lies on the edge of the support is accepted",
+TEST_CASE("layout offset: a nail whose center lies on the edge of the support is accepted",
           "[path][string]") {
     fstest::ScratchDir dir("path-string-edge");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    // The layout moves by 10 mm: the nail at 0 degrees, 240 mm from the centre, has its centre on the 250 mm edge and
+    // The layout moves by 10 mm: the nail at 0 degrees, 240 mm from the center, has its center on the 250 mm edge and
     // its disc crosses it. A layout of the size of its support is placed like that at offset zero.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 10.0, 0.0) == 0);
     REQUIRE(store_compute(editor, compute_with(ids, {string_object(ids, "Test", 10)})) == 0);
@@ -1302,13 +1302,13 @@ TEST_CASE("path job: a nail list that differs in one nail gives a different job"
 
 namespace {
 
-// A point in millimetres.
+// A point in millimeters.
 struct PointMm {
     double x;
     double y;
 };
 
-// The centre of nail `id` of the reference layout of `count` nails: the fixture places nail i at the angle 2 pi i / count
+// The center of nail `id` of the reference layout of `count` nails: the fixture places nail i at the angle 2 pi i / count
 // on the 240 mm circle, rounded to 1 um.
 PointMm reference_nail(std::uint32_t id, std::uint32_t count) {
     const double a = 2.0 * path_reference::kPi * id / count;
@@ -1338,7 +1338,7 @@ TEST_CASE("segments: one segment per pair of steps, each end on the effective ci
     std::vector<loomora_path_segment> segments(static_cast<std::size_t>(count));
     REQUIRE(loomora_path_job_segments(job, &segments[0], segments.size()) == count);
 
-    // The nails are 2 mm in diameter and the spool string is 0.2 mm: each end lies 1 mm + 0.1 mm from its nail centre.
+    // The nails are 2 mm in diameter and the spool string is 0.2 mm: each end lies 1 mm + 0.1 mm from its nail center.
     const double reach_mm = 1.0 + 0.1;
     for (std::size_t i = 0; i < segments.size(); ++i) {
         const PointMm from = reference_nail(steps[i].nail, path_reference::kSmallNailCount);

@@ -233,7 +233,7 @@ TEST_CASE("shape.each_of_the_eleven_shapes_resolves_to_a_closed_finite_polyline"
     }
 }
 
-TEST_CASE("shape.the_resolved_bounding_box_is_centred_on_the_origin", "[shape]") {
+TEST_CASE("shape.the_resolved_bounding_box_is_centered_on_the_origin", "[shape]") {
     // a regular shape is square (the shorter side), the others fill the box; y points down
     const Outline circle = resolve(params("circle", "\"width_mm\":300"));
     REQUIRE(circle.rc == 0);
@@ -476,7 +476,7 @@ void distance_range(const std::vector<double> &xy, double cx, double cy, double 
     }
 }
 
-// The number of petals of the outline seen from (cx, cy): the runs of points that lie farther from the centre than the
+// The number of petals of the outline seen from (cx, cy): the runs of points that lie farther from the center than the
 // nearest point by more than 1 % of the largest distance. A clover has one run per petal.
 size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
     const size_t n = xy.size() / 2;
@@ -501,7 +501,7 @@ size_t count_radial_peaks(const std::vector<double> &xy, double cx, double cy) {
 } // namespace
 
 TEST_CASE("shape.clover_has_one_peak_per_petal", "[shape]") {
-    // the distances from the centre of the outline have one local maximum per petal
+    // the distances from the center of the outline have one local maximum per petal
     for (int petals = 3; petals <= 20; ++petals) {
         INFO("petals " << petals);
         const Outline o = resolve(clover_params(petals));
@@ -510,8 +510,8 @@ TEST_CASE("shape.clover_has_one_peak_per_petal", "[shape]") {
         CHECK(count_radial_peaks(o.xy, m.cx, m.cy) == static_cast<size_t>(petals));
     }
 }
-TEST_CASE("shape.clover_reaches_the_centre_between_two_petals", "[shape]") {
-    // the centroid of a clover is its centre: the outline comes to it (radius 0) between the petals
+TEST_CASE("shape.clover_reaches_the_center_between_two_petals", "[shape]") {
+    // the centroid of a clover is its center: the outline comes to it (radius 0) between the petals
     for (int petals : {3, 4, 5, 20}) {
         INFO("petals " << petals);
         const Outline o = resolve(clover_params(petals));
@@ -524,12 +524,12 @@ TEST_CASE("shape.clover_reaches_the_centre_between_two_petals", "[shape]") {
     }
 }
 
-TEST_CASE("shape.clover_form_through_centre_or_absent_reads_as_clover", "[shape]") {
+TEST_CASE("shape.clover_form_through_center_or_absent_reads_as_clover", "[shape]") {
     const Outline plain = resolve(params("clover", "\"petals\":5"));
     REQUIRE(plain.rc == 0);
-    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"form\":\"through_centre\"")).xy);
+    CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"form\":\"through_center\"")).xy);
     CHECK(plain.xy == resolve(params("clover", "\"petals\":5,\"sine\":true")).xy);
-    const std::string text = frame_json(params("clover", "\"petals\":5,\"form\":\"through_centre\""));
+    const std::string text = frame_json(params("clover", "\"petals\":5,\"form\":\"through_center\""));
     CHECK(text.find("\"shape\":\"clover\"") != std::string::npos);
     CHECK(text.find("\"form\"") == std::string::npos);
 }
@@ -652,7 +652,7 @@ TEST_CASE("shape.null_pointers_and_capacity", "[shape]") {
     CHECK(loomora_shape_frame_json(circle.c_str(), nullptr, static_cast<size_t>(n)) == LOOMORA_ERR_INVALID);
 }
 
-TEST_CASE("shape.free_silhouette_is_centred_and_scaled_only_when_a_size_is_given", "[shape]") {
+TEST_CASE("shape.free_silhouette_is_centered_and_scaled_only_when_a_size_is_given", "[shape]") {
     const std::string l = "\"polyline\":[[0,0],[60,0],[60,20],[20,20],[20,80],[0,80]]";
     const Outline as_given = resolve("{\"shape\":\"free\"," + l + "}");
     REQUIRE(as_given.rc == 0);
@@ -679,7 +679,7 @@ TEST_CASE("shape.free_silhouette_is_centred_and_scaled_only_when_a_size_is_given
 TEST_CASE("shape.exclusions_must_lie_inside_the_outline", "[shape]") {
     const std::string circle = "{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200,\"exclusions\":[";
     const std::string hole = "{\"shape\":\"circle\",\"width_mm\":20,\"height_mm\":20";
-    CHECK(validate(circle + hole + "}]}").rc == 0);                        // at the centre
+    CHECK(validate(circle + hole + "}]}").rc == 0);                        // at the center
     CHECK(validate(circle + hole + ",\"x_mm\":60,\"y_mm\":-40}]}").rc == 0);
     CHECK(validate(circle + hole + ",\"x_mm\":80}]}").rc == 0);
     const Validation out = validate(circle + hole + "},{" + hole.substr(1) + ",\"x_mm\":95}]}");

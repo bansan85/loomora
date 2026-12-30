@@ -5,7 +5,7 @@
 //
 // Output goes through <iostream>, except where LOOMORA_AVOID_IOSTREAM is defined: the MinGW-w64
 // toolchains of the Windows floors older than Vista (cmake/toolchains/mingw-w64-win*.cmake) define
-// it, because the iostream initialisation of a static libstdc++ pulls the thread-support code of
+// it, because the iostream initialization of a static libstdc++ pulls the thread-support code of
 // libgcc (gthr-win32-cond.o) into the program, which imports Vista-only KERNEL32 functions and
 // keeps it from loading on Windows 2000 (spike S1, docs/implementation/adr/0002 and 0004). There the output uses
 // std::fputs of <cstdio>, and this file must stay free of <iostream>, <thread>, <mutex>,

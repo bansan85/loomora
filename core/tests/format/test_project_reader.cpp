@@ -478,7 +478,7 @@ TEST_CASE("the progress callback can cancel an open", "[format][reader]") {
     loomora_project *p = nullptr;
     loomora_report *r = nullptr;
     const std::string path = corpus_dir() + "/valid-basic.loomora";
-    REQUIRE(loomora_project_open_path(path.c_str(), stop_now, &calls, &p, &r) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(loomora_project_open_path(path.c_str(), stop_now, &calls, &p, &r) == LOOMORA_ERR_CANCELED);
     REQUIRE(calls >= 1);
     REQUIRE(p == nullptr);
     loomora_report_free(r);

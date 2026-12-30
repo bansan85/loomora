@@ -677,7 +677,7 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     const std::string head = start + ",\"color_mode\":\"bw\"";
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
                                         (head + ",\"width_cm\":3}").c_str(), 0) == 0);
-    // A JSON without the member keeps the stored width, as a rename or a colour mode change does.
+    // A JSON without the member keeps the stored width, as a rename or a color mode change does.
     REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_IMAGE, image,
                                         (start + ",\"color_mode\":\"gray\"}").c_str(), 0) == 0);
     {
@@ -703,18 +703,18 @@ TEST_CASE("replacing an image by JSON keeps its width_cm unless the JSON gives o
     CHECK(cm == 7.0);
 }
 
-TEST_CASE("a frame colour is saved in the case it was typed", "[format][editor][frame]") {
-    for (const char *colour : {"#1A2B3C", "#1a2b3c"}) {
-        INFO("colour " << colour);
+TEST_CASE("a frame color is saved in the case it was typed", "[format][editor][frame]") {
+    for (const char *color : {"#1A2B3C", "#1a2b3c"}) {
+        INFO("color " << color);
         loomora_editor *e = nullptr;
         REQUIRE(basic_project::create(&e) == 0);
         uint32_t frame = 0;
         REQUIRE(loomora_editor_add_frame(
-                    e, multi_project::rect_json("Frame", 500, 500, colour).c_str(), &frame) == 0);
+                    e, multi_project::rect_json("Frame", 500, 500, color).c_str(), &frame) == 0);
         const Reopened r(e);
         loomora_editor_close(e);
         const std::string text = item_json(r.project(), LOOMORA_KIND_FRAME, frame);
-        CHECK(text.find(std::string("\"background\":\"") + colour + "\"") != std::string::npos);
+        CHECK(text.find(std::string("\"background\":\"") + color + "\"") != std::string::npos);
     }
 }
 

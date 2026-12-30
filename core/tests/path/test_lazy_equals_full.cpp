@@ -4,7 +4,7 @@
 // The oracle is written in this file from research D1, D4, D5 and D7 and the stop order of data-model.md. It
 // does not call the module, except for the admissibility table, which test_admissibility.cpp checks on its own.
 // Conventions that the rules leave open are fixed here: the first segment has no winding arc (the string starts
-// at its departure point); the coverage of a segment uses its tangent points rounded to whole micrometres
+// at its departure point); the coverage of a segment uses its tangent points rounded to whole micrometers
 // (research D3); the string budget is checked on the tangent length plus the arc of each candidate; the gain sums
 // the masked pixels only. The file fails to link until path/greedy.cpp exists (T044).
 #include <catch2/catch.hpp>
@@ -50,7 +50,7 @@ using loomora::path::run_greedy;
 
 const std::uint32_t kSeed = 20261125u;
 const std::size_t kInstances = 200;
-const std::int64_t kPixelUm = 200;  // even: every pixel centre is a whole micrometre
+const std::int64_t kPixelUm = 200;  // even: every pixel center is a whole micrometer
 const std::int64_t kOne = 65536;    // Q16 1.0
 const std::int64_t kLayer = 256;    // one string layer, Q8 units
 const std::int64_t kNoBudget = 1000000000;
@@ -151,14 +151,14 @@ bool find_tangent(V2 c1, double r1, Rotation w1, V2 c2, double r2, Rotation w2, 
     return false;
 }
 
-// Whole micrometres, half away from zero (research D3).
+// Whole micrometers, half away from zero (research D3).
 std::int64_t round_um(double v) {
     return static_cast<std::int64_t>(v < 0.0 ? -std::floor(-v + 0.5) : std::floor(v + 0.5));
 }
 
 // ---- exact integer geometry of the canvas (oracle only) ----
 
-// Even-odd test of a whole-micrometre point against a closed polygon, in integers.
+// Even-odd test of a whole-micrometer point against a closed polygon, in integers.
 bool inside_exact(const Point &c, const std::vector<Point> &poly) {
     bool inside = false;
     for (std::size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
@@ -175,8 +175,8 @@ bool inside_exact(const Point &c, const std::vector<Point> &poly) {
     return inside;
 }
 
-// The pixel centre c lies within e/2 (inclusive) of the segment ab. Integer arithmetic only; the coordinates
-// stay within a few millimetres of the frame, so every product fits in 64 bits.
+// The pixel center c lies within e/2 (inclusive) of the segment ab. Integer arithmetic only; the coordinates
+// stay within a few millimeters of the frame, so every product fits in 64 bits.
 bool covered_exact(const Point &c, const Point &a, const Point &b, std::int64_t e) {
     const std::int64_t dx = b.x - a.x;
     const std::int64_t dy = b.y - a.y;
@@ -225,15 +225,15 @@ std::vector<Point> octagon(std::int64_t w, std::int64_t h) {
 
 NailGeometry nail(std::int64_t x, std::int64_t y, std::int64_t radius) {
     NailGeometry n = NailGeometry();
-    n.centre = point(x, y);
+    n.center = point(x, y);
     n.radius = radius;
     return n;
 }
 
 bool too_close(const std::vector<NailGeometry> &nails, const NailGeometry &candidate) {
     for (std::size_t k = 0; k < nails.size(); ++k) {
-        const std::int64_t dx = nails[k].centre.x - candidate.centre.x;
-        const std::int64_t dy = nails[k].centre.y - candidate.centre.y;
+        const std::int64_t dx = nails[k].center.x - candidate.center.x;
+        const std::int64_t dy = nails[k].center.y - candidate.center.y;
         if (dx * dx + dy * dy < 500 * 500) return true;
     }
     return false;
@@ -250,7 +250,7 @@ struct Instance {
     double transparency;               // a of one layer, at most 0.999 (layer_transparency)
     std::size_t start;
     std::size_t max_lines;
-    std::int64_t max_length;             // micrometres
+    std::int64_t max_length;             // micrometers
     double threshold;                    // percent
 };
 
@@ -312,8 +312,8 @@ struct Setup {
     std::size_t nails;
     std::vector<char> mask;
     std::vector<std::int64_t> residual;  // initial residual: the target layers, Q8
-    std::vector<double> radius;          // R + e/2, micrometres
-    std::vector<V2> centre;
+    std::vector<double> radius;          // R + e/2, micrometers
+    std::vector<V2> center;
     std::vector<Transition> transitions;
     std::int64_t e;
     std::uint64_t coefficient;  // c = -ln(1 - a) in Q32 (layer_coefficient_q32)
@@ -333,7 +333,7 @@ Transition build_transition(const Setup &st, const Instance &s, const Admissibil
     t.admissible = table.admissible(i, wi, j, wj);
     if (!t.admissible) return t;
     Tangent tg;
-    t.tangent = find_tangent(st.centre[i], st.radius[i], wi, st.centre[j], st.radius[j], wj, tg);
+    t.tangent = find_tangent(st.center[i], st.radius[i], wi, st.center[j], st.radius[j], wj, tg);
     if (!t.tangent) return t;
     t.leave = tg.leave;
     t.reach = tg.reach;
@@ -386,7 +386,7 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
     st.residual = s.target;
     const double half_e = static_cast<double>(st.e) / 2.0;
     for (std::size_t i = 0; i < st.nails; ++i) {
-        st.centre.push_back(to_v2(s.layout.nails[i].centre));
+        st.center.push_back(to_v2(s.layout.nails[i].center));
         st.radius.push_back(static_cast<double>(s.layout.nails[i].radius) + half_e);
     }
     const std::size_t n = st.nails;
@@ -449,7 +449,7 @@ std::int64_t gain_of(const Transition &t, const std::vector<std::int64_t> &resid
 // circle (research D5). The first segment has no arrival, so no arc.
 double arc_cost(const Setup &st, std::size_t nail, int winding, bool arrived, V2 arrival, V2 departure) {
     if (!arrived) return 0.0;
-    const V2 c = st.centre[nail];
+    const V2 c = st.center[nail];
     const double from = std::atan2(arrival.y - c.y, arrival.x - c.x);
     const double to = std::atan2(departure.y - c.y, departure.x - c.x);
     double sweep = winding == 0 ? from - to : to - from;  // clockwise: the angle decreases
@@ -485,7 +485,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
     bool arrived = false;
     V2 arrival = {0.0, 0.0};
     ref.steps.push_back(make_step(kStepStart, cur, cw));
-    std::int64_t length = 0;  // micrometres, whole: the sum of the rounded steps (Search::run)
+    std::int64_t length = 0;  // micrometers, whole: the sum of the rounded steps (Search::run)
     ref.lines = 0;
     for (;;) {
         // The checks before each line, in the order of the run: line limit, error threshold, length.
@@ -517,7 +517,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
                 const std::int64_t gain = gain_of(t, residual);
                 if (gain <= 0) continue;
                 any_gain = true;
-                // The step is the arc plus the tangent, rounded to whole micrometres (Search::step_length).
+                // The step is the arc plus the tangent, rounded to whole micrometers (Search::step_length).
                 const double tangent_um = norm(t.reach - t.leave);
                 const std::int64_t step = round_um(arc_cost(st, cur, cw, arrived, arrival, t.leave) + tangent_um);
                 if (length + step > s.max_length) continue;

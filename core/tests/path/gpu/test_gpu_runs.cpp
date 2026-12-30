@@ -27,9 +27,9 @@ namespace gpu = loomora::path::gpu;
 namespace path = loomora::path;
 namespace detail = loomora::path::detail;
 
-// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails
-// on a ring around the centre of the frame, every pixel masked. The target is kDiscLayers (Q8
-// units) inside a disc at the centre and zero outside it.
+// Scene (micrometers): a square frame of kSide pixels, one pixel per string diameter, twelve nails
+// on a ring around the center of the frame, every pixel masked. The target is kDiscLayers (Q8
+// units) inside a disc at the center and zero outside it.
 const std::int64_t kDiameter = 2000;
 const std::int64_t kSide = 24;
 const std::int64_t kFrame = kSide * kDiameter;
@@ -40,7 +40,7 @@ const std::int64_t kDiscRadius = 12000;
 const std::int64_t kDiscLayers = 8 * 256;
 const std::size_t kNails = 12;
 const double kTransparency = 0.1;
-const std::int64_t kLongBudget = 10000000; // micrometres: no length limit in the runs below
+const std::int64_t kLongBudget = 10000000; // micrometers: no length limit in the runs below
 
 // Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search
 // reads the clock twice per batch, at its start and at its end, so the batch index is the number of
@@ -97,22 +97,22 @@ struct Scene {
 
 path::NailGeometry nail_at(std::int64_t x, std::int64_t y) {
     path::NailGeometry nail = path::NailGeometry();
-    nail.centre.x = x;
-    nail.centre.y = y;
+    nail.center.x = x;
+    nail.center.y = y;
     nail.radius = kNailRadius;
     return nail;
 }
 
 Scene make_scene() {
     Scene scene;
-    const std::int64_t centre = kFrame / 2;
+    const std::int64_t center = kFrame / 2;
     const double pi = 3.14159265358979323846;
     for (std::size_t k = 0; k < kNails; ++k) {
         const double angle = 2.0 * pi * static_cast<double>(k) / static_cast<double>(kNails);
         const std::int64_t x =
-            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
+            center + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
         const std::int64_t y =
-            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
+            center + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
         scene.nails.push_back(nail_at(x, y));
     }
     path::RegionGeometry region;
@@ -140,7 +140,7 @@ path::GreedyInput make_input(const Scene &scene, std::int64_t layers, std::int64
     input.canvas.mask.assign(static_cast<std::size_t>(kSide * kSide), 1);
     for (std::int64_t iy = 0; iy < kSide; ++iy) {
         for (std::int64_t ix = 0; ix < kSide; ++ix) {
-            // Doubled coordinates of the pixel centre and of the frame centre, as the coverage test
+            // Doubled coordinates of the pixel center and of the frame center, as the coverage test
             // uses them.
             const std::int64_t dx = (2 * ix + 1) * kDiameter - kFrame;
             const std::int64_t dy = (2 * iy + 1) * kDiameter - kFrame;
@@ -296,7 +296,7 @@ TEST_CASE("GPU run: the residual error decreases with each line (CPU replay)",
         CHECK(r.squares_after[k] == r.squares_before[k] - r.gains[k]);
     }
     // The replayed error is the error of the GPU state exactly. The length differs by at most one
-    // micrometre per line, because the GPU rounds its tangent in float (research D3).
+    // micrometer per line, because the GPU rounds its tangent in float (research D3).
     CHECK(search.error_percent() == r.error_percent);
     CHECK(std::fabs(search.length_um() - r.length_um) <= static_cast<double>(search.lines()));
 }

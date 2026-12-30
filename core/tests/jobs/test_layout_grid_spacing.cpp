@@ -1,7 +1,7 @@
 // The grid_spacing_mm member of a layout entry of compute.json (spec 011, data-model.md, nailing
 // area table): an optional number, greater than 0 and at most 100 (mm), absent meaning that no grid
 // spacing is stored. It keeps the grid spacing of the nailing area set, so a reopened set keeps it.
-// Tested through the public C API only: loomora_jobs_validate gives the normalised text, and a save
+// Tested through the public C API only: loomora_jobs_validate gives the normalized text, and a save
 // with a reopen keeps the member. The expectations are literals written here.
 #include <catch2/catch.hpp>
 
@@ -49,11 +49,11 @@ struct Refusal {
     std::string message;
 };
 
-// What loomora_jobs_validate gave back: the status (the length of the normalised text, or a
-// negative code), the normalised text, and each error of the report.
+// What loomora_jobs_validate gave back: the status (the length of the normalized text, or a
+// negative code), the normalized text, and each error of the report.
 struct Validation {
     int64_t status;
-    std::string normalised;
+    std::string normalized;
     std::vector<Refusal> refusals;
 };
 
@@ -75,7 +75,7 @@ Validation validate(const Project &p, const std::string &text) {
         std::string out(static_cast<std::size_t>(v.status), '\0');
         REQUIRE(loomora_jobs_validate(text.c_str(), p.e, reinterpret_cast<std::uint8_t *>(&out[0]),
                                       out.size(), nullptr) == v.status);
-        v.normalised = out;
+        v.normalized = out;
     }
     REQUIRE(report != nullptr);
     const int64_t count = loomora_report_count(report);
@@ -166,13 +166,13 @@ TEST_CASE("layout grid spacing: 10, 2.5 and 100 are kept by validate", "[jobs][l
             p, p.compute(std::string("{") + kLayout + ",\"grid_spacing_mm\":" + values[i] + "}"));
         REQUIRE(v.status >= 0);
         CHECK(v.refusals.empty());
-        const rapidjson::Document d = parse(v.normalised);
+        const rapidjson::Document d = parse(v.normalized);
         const rapidjson::Value &entry = entry_of(d, p.layout);
         REQUIRE(entry.HasMember("grid_spacing_mm"));
         REQUIRE(entry["grid_spacing_mm"].IsNumber());
         CHECK(entry["grid_spacing_mm"].GetDouble() == expected[i]);
-        // The normalised text validates to itself.
-        CHECK(validate(p, v.normalised).normalised == v.normalised);
+        // The normalized text validates to itself.
+        CHECK(validate(p, v.normalized).normalized == v.normalized);
     }
 }
 
@@ -180,7 +180,7 @@ TEST_CASE("layout grid spacing: absent adds no member", "[jobs][layout]") {
     Project p;
     const Validation v = validate(p, p.compute(std::string("{") + kLayout + "}"));
     REQUIRE(v.status >= 0);
-    const rapidjson::Document d = parse(v.normalised);
+    const rapidjson::Document d = parse(v.normalized);
     CHECK_FALSE(entry_of(d, p.layout).HasMember("grid_spacing_mm"));
 }
 
@@ -232,10 +232,10 @@ TEST_CASE("layout grid spacing: 10 and 2.5 survive a save and a reopen", "[jobs]
             p, p.compute(std::string("{") + kLayout + ",\"grid_spacing_mm\":" + values[i] + "}"));
         REQUIRE(v.status >= 0);
         REQUIRE(loomora_editor_set_compute(
-                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalised.data()),
-                    v.normalised.size()) == 0);
+                    p.e, reinterpret_cast<const std::uint8_t *>(v.normalized.data()),
+                    v.normalized.size()) == 0);
         const Bytes stored = read_compute(save_bytes(p.e));
         const std::string text(stored.begin(), stored.end());
-        CHECK(text == v.normalised);
+        CHECK(text == v.normalized);
     }
 }

@@ -649,12 +649,12 @@ TEST_CASE("an export to a path is atomic and keeps unknown entries only in full"
     CHECK(after == first);
     CHECK(dir.names().size() == 1);
 
-    // a cancelled export too
+    // a canceled export too
     struct Cancel {
         static int32_t cb(void *, std::uint64_t, std::uint64_t) { return 1; }
     };
     CHECK(loomora_project_export_path(p.p, path.c_str(), LOOMORA_PROFILE_FULL, nullptr, 0, kModified, 0, Cancel::cb,
-                                      nullptr, nullptr) == LOOMORA_ERR_CANCELLED);
+                                      nullptr, nullptr) == LOOMORA_ERR_CANCELED);
     CHECK(fstest::read_file(path, after));
     CHECK(after == first);
     CHECK(dir.names().size() == 1);

@@ -2,7 +2,7 @@
 // layers 1 to 3). On WARP, through the runtime: the entry points of shaders/selftest.hlsl against
 // 32-bit limb references, bit for bit, on edge values and on a fixed pseudo-random set. The gains
 // kernel is checked against segment_gain, and the geometry kernel against candidate_geometry and
-// step_length_um within 1 micrometre. The references are CPU code. The random values come from
+// step_length_um within 1 micrometer. The references are CPU code. The random values come from
 // placement::Prng with the fixed seed kSeed, so every run tests the same cases.
 #include <catch2/catch.hpp>
 
@@ -44,7 +44,7 @@ const std::size_t kGeometryTrials = 200;
 const std::uint32_t kLayerWord = 256u;
 const std::int64_t kLayer = 256;
 
-// Largest string length of the geometry test (the budget word of GpuArgs), in micrometres.
+// Largest string length of the geometry test (the budget word of GpuArgs), in micrometers.
 const std::uint64_t kMaxLength = std::uint64_t(1) << 40;
 
 // One case of the selftest kernels: eight words, read by the entry point as two uint4
@@ -372,8 +372,8 @@ Case draw_div(pl::Prng &rng) {
     return c;
 }
 
-// A coverage case: centre, segment ends and diameter, all within 2^29 so that every difference fits
-// 32 bits. Half of the cases put the centre near the segment, where the middle case of the test
+// A coverage case: center, segment ends and diameter, all within 2^29 so that every difference fits
+// 32 bits. Half of the cases put the center near the segment, where the middle case of the test
 // decides. One case in eight has a segment of zero length.
 Case draw_covers(pl::Prng &rng) {
     Case c = draw_words(rng);
@@ -880,8 +880,8 @@ GeometryTrial draw_geometry_trial(pl::Prng &rng) {
     trial.input.string_diameter = draw_range(rng, 0, 800);
     trial.input.nails.resize(nails);
     for (std::size_t i = 0; i < nails; ++i) {
-        trial.input.nails[i].centre.x = draw_range(rng, -60000, 60000);
-        trial.input.nails[i].centre.y = draw_range(rng, -60000, 60000);
+        trial.input.nails[i].center.x = draw_range(rng, -60000, 60000);
+        trial.input.nails[i].center.y = draw_range(rng, -60000, 60000);
         trial.input.nails[i].radius = draw_range(rng, 100, 2500);
     }
     trial.nail = static_cast<std::size_t>(draw_range(rng, 0, static_cast<std::int64_t>(nails) - 1));
@@ -910,8 +910,8 @@ GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
     const std::size_t candidates = 2 * nails;
     std::vector<std::uint32_t> nail_words(4 * nails, 0u);
     for (std::size_t i = 0; i < nails; ++i) {
-        nail_words[4 * i] = word_of(trial.input.nails[i].centre.x);
-        nail_words[4 * i + 1] = word_of(trial.input.nails[i].centre.y);
+        nail_words[4 * i] = word_of(trial.input.nails[i].center.x);
+        nail_words[4 * i + 1] = word_of(trial.input.nails[i].center.y);
         nail_words[4 * i + 2] = word_of(trial.input.nails[i].radius);
     }
     std::vector<std::uint32_t> args(lgt::kArgWords, 0u);
@@ -1053,7 +1053,7 @@ TEST_CASE("gpu gains equal segment_gain for random canvases and candidates", "[p
     REQUIRE(mismatches == 0);
 }
 
-TEST_CASE("gpu geometry agrees with candidate_geometry and step_length_um within 1 micrometre",
+TEST_CASE("gpu geometry agrees with candidate_geometry and step_length_um within 1 micrometer",
           "[path][gpu-arith]") {
     lgt::WarpTestDevice gpu;
     const lg::KernelId kernel = gpu.load_kernel("geometry.hlsl", "main");

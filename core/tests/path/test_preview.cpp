@@ -2,15 +2,15 @@
 // Public C API (loomora_path.h) only, plus zlib (third_party/zlib) to inflate the thumbnail's IDAT, and the preview
 // and PNG headers for the two cases that need a drawing of their own (the side of a segment, the 64 KiB fallback).
 // Expected values are derived from the contract and the reference fixture, not from the implementation:
-//   - the frame is a 500 mm circle; its bounding box is the canvas, the frame origin is the centre, X to the
+//   - the frame is a 500 mm circle; its bounding box is the canvas, the frame origin is the center, X to the
 //     right, Y up (requirements §4, research D2), so the top row of a w x h drawing is Y = +250 mm;
 //   - the nails are on a 240 mm circle at angles 2 pi i / N (fixture, N = 24), 2 mm in diameter; the string between
 //     consecutive steps is the tangent of their nail circles of radius 1 mm + 0.1 mm (half the 0.2 mm string), on
-//     the side of each rotation (research D5), not the chord between the nail centres;
-//   - the drawing starts from the support colour (white here, alpha 255 everywhere); the spool is #101010 with
+//     the side of each rotation (research D5), not the chord between the nail centers;
+//   - the drawing starts from the support color (white here, alpha 255 everywhere); the spool is #101010 with
 //     opacity 0.6 (fixture), so one layer of string gives 255 - 0.6 * (255 - 16) = 111.6, i.e. about 112 (a
 //     tolerance of 2 covers the rounding),
-//     and no painted pixel is darker than the spool colour (16) or lighter than one layer;
+//     and no painted pixel is darker than the spool color (16) or lighter than one layer;
 //   - a pixel farther than 3 px from every segment is white; each segment has a painted pixel near its middle;
 //   - a three-step drawing at 256 px is a nearly empty image: its PNG is far below 64 KiB, so its width is 256.
 // Fails until the preview (T052) and the C API (T053) exist. The tolerances are in pixels and documented below.
@@ -42,14 +42,14 @@ namespace fx = path_reference;
 const std::uint32_t kThreeSteps = 2;   // start + two segments
 const std::uint32_t kDenseLines = 3000; // the default line count: a dense drawing
 const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
-const double kFramePx = 500.0;         // bounding box of the frame in millimetres
+const double kFramePx = 500.0;         // bounding box of the frame in millimeters
 const double kNearPx = 3.0;            // a pixel farther than this from every segment is white
 const double kMidPx = 1.5;             // a painted pixel this close to a segment's middle shows the segment
 const double kReachMm = 1.1;           // nail radius (1 mm) plus half the string diameter (0.1 mm)
-const int kSpoolGrey = 16;             // #101010
+const int kSpoolGray = 16;             // #101010
 const int kOneLayer = 112;             // 255 - 0.6 * (255 - 16) = 111.6, rounded; tolerance 2
 const double kNailDiscMm = 1.0;        // radius of a nail of the reference layout: 2 mm in diameter (fixture)
-const int kNailGrey = 128;             // a nail is an opaque grey disc (preview.hpp)
+const int kNailGray = 128;             // a nail is an opaque gray disc (preview.hpp)
 
 struct Pt {
     double x;
@@ -61,7 +61,7 @@ struct Segment {
     Pt b;
 };
 
-// Nail i of the layout in millimetres, as the fixture places it.
+// Nail i of the layout in millimeters, as the fixture places it.
 Pt nail_mm(std::uint32_t i, std::uint32_t count) {
     const double a = 2.0 * fx::kPi * i / count;
     Pt p;
@@ -70,7 +70,7 @@ Pt nail_mm(std::uint32_t i, std::uint32_t count) {
     return p;
 }
 
-// Frame millimetres to pixels of a drawing w pixels wide (square): the bounding box fills the drawing.
+// Frame millimeters to pixels of a drawing w pixels wide (square): the bounding box fills the drawing.
 Pt to_px(Pt mm, double w) {
     const double s = w / kFramePx;
     Pt p;
@@ -79,7 +79,7 @@ Pt to_px(Pt mm, double w) {
     return p;
 }
 
-// The centres of the nails of the reference layout of `count` nails, in millimetres.
+// The centers of the nails of the reference layout of `count` nails, in millimeters.
 std::vector<Pt> nails_mm(std::uint32_t count) {
     std::vector<Pt> nails;
     for (std::uint32_t i = 0; i < count; ++i)
@@ -87,11 +87,11 @@ std::vector<Pt> nails_mm(std::uint32_t count) {
     return nails;
 }
 
-// True when the centre of a pixel lies within reach_px pixels of one of the nails (centres in pixels).
-bool near_nail(Pt centre, const std::vector<Pt> &nails_px, double reach_px) {
+// True when the center of a pixel lies within reach_px pixels of one of the nails (centers in pixels).
+bool near_nail(Pt center, const std::vector<Pt> &nails_px, double reach_px) {
     for (std::size_t k = 0; k < nails_px.size(); ++k) {
-        const double dx = centre.x - nails_px[k].x;
-        const double dy = centre.y - nails_px[k].y;
+        const double dx = center.x - nails_px[k].x;
+        const double dy = center.y - nails_px[k].y;
         if (std::sqrt(dx * dx + dy * dy) <= reach_px)
             return true;
     }
@@ -109,7 +109,7 @@ double distance_to_segment(Pt p, Pt a, Pt b) {
     return std::sqrt(qx * qx + qy * qy);
 }
 
-// The string from nail c1 (rotation rot1) to nail c2 (rotation rot2) in millimetres, both nails of radius kReachMm
+// The string from nail c1 (rotation rot1) to nail c2 (rotation rot2) in millimeters, both nails of radius kReachMm
 // (research D5). The normal m of the tangent line at c1 satisfies m . u = s / d, with s = 0 for equal rotations
 // (external tangent: the string reaches c2 at c2 + kReachMm m) and s = 2 kReachMm otherwise (internal tangent: at
 // c2 - kReachMm m). The sign of h is + for a clockwise departure (rotation 0) and - for a counter-clockwise one.
@@ -134,7 +134,7 @@ Segment tangent_mm(Pt c1, unsigned rot1, Pt c2, unsigned rot2) {
     return out;
 }
 
-// The string of a sequence of steps, in millimetres: one tangent segment per pair of consecutive steps.
+// The string of a sequence of steps, in millimeters: one tangent segment per pair of consecutive steps.
 std::vector<Segment> segments_of(const std::vector<loomora_step> &steps, std::uint32_t nail_count) {
     std::vector<Segment> segments;
     for (std::size_t i = 1; i < steps.size(); ++i) {
@@ -170,7 +170,7 @@ std::string request_json(const fx::Ids &ids, std::uint32_t lines) {
            "\"start_nail\":null}";
 }
 
-// 64 x 64 opaque grey gradient, dark at the top left (the same as test_job_chunks).
+// 64 x 64 opaque gray gradient, dark at the top left (the same as test_job_chunks).
 std::vector<std::uint8_t> gradient_pixels() {
     const std::uint32_t side = 64;
     std::vector<std::uint8_t> rgba(side * side * 4);
@@ -187,7 +187,7 @@ std::vector<std::uint8_t> gradient_pixels() {
     return rgba;
 }
 
-// 64 x 64 opaque pseudo-random grey (a fixed linear congruential sequence): a dense drawing.
+// 64 x 64 opaque pseudo-random gray (a fixed linear congruential sequence): a dense drawing.
 std::vector<std::uint8_t> noise_pixels() {
     const std::uint32_t side = 64;
     std::vector<std::uint8_t> rgba(side * side * 4);
@@ -236,7 +236,7 @@ std::vector<std::uint8_t> preview_of(const loomora_path_job *job, std::uint32_t 
     return rgba;
 }
 
-// True when a painted pixel (not white) has its centre within radius of the point.
+// True when a painted pixel (not white) has its center within radius of the point.
 bool painted_near(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h, Pt at, double radius) {
     for (uint32_t y = 0; y < h; ++y) {
         for (uint32_t x = 0; x < w; ++x) {
@@ -252,10 +252,10 @@ bool painted_near(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
     return false;
 }
 
-// Checks an RGBA8 drawing of the segments and the nails (millimetres) of size w x h: on white, the strings in the spool
-// colour, over the nails in grey. A painted pixel near a string has its brightest channel at most `lightest` (one layer of
+// Checks an RGBA8 drawing of the segments and the nails (millimeters) of size w x h: on white, the strings in the spool
+// color, over the nails in gray. A painted pixel near a string has its brightest channel at most `lightest` (one layer of
 // string at full resolution, white for an averaged drawing), or any value up to white at a nail. A pixel far from every
-// string is white, or grey at a nail. Returns true when a painted pixel is one layer of string (kOneLayer).
+// string is white, or gray at a nail. Returns true when a painted pixel is one layer of string (kOneLayer).
 bool check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
                    const std::vector<Segment> &segments, int lightest, const std::vector<Pt> &nails) {
     REQUIRE(rgba.size() == static_cast<std::size_t>(w) * h * 4);
@@ -267,30 +267,30 @@ bool check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
     std::vector<Pt> nails_px(nails.size());
     for (std::size_t k = 0; k < nails.size(); ++k)
         nails_px[k] = to_px(nails[k], w);
-    // A pixel whose centre is within one pixel of a nail disc may hold the nail, averaged or not.
+    // A pixel whose center is within one pixel of a nail disc may hold the nail, averaged or not.
     const double nail_reach_px = kNailDiscMm * w / kFramePx + 1.0;
     std::size_t painted = 0;
     std::size_t far_violations = 0;
     std::size_t alpha_violations = 0;
-    std::size_t colour_violations = 0;
+    std::size_t color_violations = 0;
     bool one_layer = false;
     for (uint32_t y = 0; y < h; ++y) {
         for (uint32_t x = 0; x < w; ++x) {
             const std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * w + x) * 4];
-            Pt centre;
-            centre.x = x + 0.5;
-            centre.y = y + 0.5;
+            Pt center;
+            center.x = x + 0.5;
+            center.y = y + 0.5;
             double d = 1e9;
             for (std::size_t k = 0; k < px.size(); ++k)
-                d = std::min(d, distance_to_segment(centre, px[k].a, px[k].b));
+                d = std::min(d, distance_to_segment(center, px[k].a, px[k].b));
             if (p[3] != 255)
                 ++alpha_violations;
             const bool white = p[0] == 255 && p[1] == 255 && p[2] == 255;
-            const bool grey = p[0] == p[1] && p[1] == p[2];
-            const bool at_nail = near_nail(centre, nails_px, nail_reach_px);
+            const bool gray = p[0] == p[1] && p[1] == p[2];
+            const bool at_nail = near_nail(center, nails_px, nail_reach_px);
             if (d > kNearPx) {
-                // Far from the strings: white, or the grey of a nail (no darker than the nail colour).
-                if (!white && !(at_nail && grey && p[0] >= kNailGrey - 1))
+                // Far from the strings: white, or the gray of a nail (no darker than the nail color).
+                if (!white && !(at_nail && gray && p[0] >= kNailGray - 1))
                     ++far_violations;
                 continue;
             }
@@ -298,17 +298,17 @@ bool check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
                 continue;
             ++painted;
             if (p[0] != p[1] || p[1] != p[2])
-                ++colour_violations; // the spool and the nail are grey
+                ++color_violations; // the spool and the nail are gray
             const int brightest = at_nail ? 255 : lightest;
-            if (p[0] < kSpoolGrey - 1 || p[0] > brightest)
-                ++colour_violations;
+            if (p[0] < kSpoolGray - 1 || p[0] > brightest)
+                ++color_violations;
             if (p[0] >= kOneLayer - 2 && p[0] <= kOneLayer + 2)
                 one_layer = true;
         }
     }
     CHECK(alpha_violations == 0);
     CHECK(far_violations == 0);
-    CHECK(colour_violations == 0);
+    CHECK(color_violations == 0);
     REQUIRE(painted > 0);
     // Every segment is drawn: a painted pixel lies at its middle.
     for (std::size_t k = 0; k < px.size(); ++k) {
@@ -325,7 +325,7 @@ bool check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
 struct Png {
     uint32_t width;
     uint32_t height;
-    int colour;
+    int color;
     std::vector<std::uint8_t> rgba;
 };
 
@@ -352,7 +352,7 @@ Png decode_png(const std::vector<std::uint8_t> &png) {
     Png out;
     out.width = 0;
     out.height = 0;
-    out.colour = 0;
+    out.color = 0;
     bool seen_header = false;
     bool seen_end = false;
     std::vector<std::uint8_t> idat;
@@ -368,7 +368,7 @@ Png decode_png(const std::vector<std::uint8_t> &png) {
             out.height = be32(data + 4);
             REQUIRE(data[8] == 8); // bit depth
             REQUIRE((data[9] == 6 || data[9] == 2)); // RGBA or RGB
-            out.colour = data[9];
+            out.color = data[9];
             seen_header = true;
         } else if (std::memcmp(type, "IDAT", 4) == 0) {
             idat.insert(idat.end(), data, data + length);
@@ -383,7 +383,7 @@ Png decode_png(const std::vector<std::uint8_t> &png) {
     REQUIRE(!idat.empty());
 
     // Inflate: each row is a filter byte and the pixels.
-    const int bpp = out.colour == 6 ? 4 : 3;
+    const int bpp = out.color == 6 ? 4 : 3;
     const std::size_t stride = static_cast<std::size_t>(out.width) * bpp;
     const std::size_t expected = static_cast<std::size_t>(out.height) * (stride + 1);
     std::vector<std::uint8_t> raw(expected);
@@ -449,7 +449,7 @@ std::vector<std::uint8_t> thumbnail_of(const loomora_path_job *job) {
 
 } // namespace
 
-TEST_CASE("path preview: a three-step sequence is drawn on white in the spool colour, within max_side", "[path]") {
+TEST_CASE("path preview: a three-step sequence is drawn on white in the spool color, within max_side", "[path]") {
     fx::Ids ids = fx::Ids();
     loomora_project *project = open_reference(&ids);
     loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
@@ -554,9 +554,9 @@ TEST_CASE("path thumbnail: a dense job drawing stays within 64 KiB at 256, 128 o
 namespace {
 
 // Two nails at (-50, 0) and (50, 0) mm, radius 1 mm, joined by one string segment with the given rotations (0 CW,
-// 1 CCW), drawn at 1000 px: 2 px per millimetre, the top row is Y = +250 mm. The support colour is the grey `grey`
+// 1 CCW), drawn at 1000 px: 2 px per millimeter, the top row is Y = +250 mm. The support color is the gray `gray`
 // on every channel (white by default).
-loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2, std::uint8_t grey = 255) {
+loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2, std::uint8_t gray = 255) {
     loomora::path::PreviewVisit a;
     a.nail = loomora::path::PreviewPoint{-50.0, 0.0, 1.0};
     a.rotation = static_cast<loomora::path::Rotation>(rot1);
@@ -570,7 +570,7 @@ loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2, std::
     in.half_width_mm = 250.0;
     in.half_height_mm = 250.0;
     in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
-    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = grey;
+    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = gray;
     in.alpha = 0.6;
     return loomora::path::make_preview(in, 1000);
 }
@@ -584,7 +584,7 @@ bool painted_at(const loomora::path::PreviewImage &img, std::uint32_t x, std::ui
 
 TEST_CASE("path preview: the string is the tangent of the nail circles, on the side of each rotation", "[path]") {
     // The tangent leaves a clockwise nail on its top side (Y = +1.1 mm, row 497) when it goes to the right, and a
-    // counter-clockwise one on the bottom side (row 502). The chord between the centres (row 500) is not drawn. A
+    // counter-clockwise one on the bottom side (row 502). The chord between the centers (row 500) is not drawn. A
     // clockwise then counter-clockwise pair gives an internal tangent that crosses the middle (rows 499 or 500).
     const loomora::path::PreviewImage cw = two_nail_drawing(0, 0);
     REQUIRE(painted_at(cw, 500, 497));
@@ -601,8 +601,8 @@ TEST_CASE("path preview: the string is the tangent of the nail circles, on the s
     REQUIRE_FALSE(painted_at(internal, 500, 497));
 }
 
-TEST_CASE("path preview: the drawing starts from the support colour, not from white", "[path]") {
-    // No string: every pixel is the support colour (32, 64, 96), opaque.
+TEST_CASE("path preview: the drawing starts from the support color, not from white", "[path]") {
+    // No string: every pixel is the support color (32, 64, 96), opaque.
     loomora::path::PreviewInput blank;
     blank.string_diameter_mm = 0.2;
     blank.half_width_mm = 250.0;
@@ -620,11 +620,11 @@ TEST_CASE("path preview: the drawing starts from the support colour, not from wh
             ++wrong;
     CHECK(wrong == 0);
 
-    // The same string on a grey support of 32: one layer keeps tau = 1 - 0.6 (1 - 16/255) = 0.43765 of each channel,
-    // so the crossed pixel is 32 * 0.43765 = 14.0, rounded to 14, and an uncrossed one stays the support colour.
-    const loomora::path::PreviewImage grey = two_nail_drawing(0, 0, 32);
-    CHECK(grey.rgba[(497 * grey.width + 500) * 4] == 14);
-    CHECK(grey.rgba[(500 * grey.width + 500) * 4] == 32);
+    // The same string on a gray support of 32: one layer keeps tau = 1 - 0.6 (1 - 16/255) = 0.43765 of each channel,
+    // so the crossed pixel is 32 * 0.43765 = 14.0, rounded to 14, and an uncrossed one stays the support color.
+    const loomora::path::PreviewImage gray = two_nail_drawing(0, 0, 32);
+    CHECK(gray.rgba[(497 * gray.width + 500) * 4] == 14);
+    CHECK(gray.rgba[(500 * gray.width + 500) * 4] == 32);
 }
 
 namespace {
@@ -771,7 +771,7 @@ TEST_CASE("real size PNG: the canvas of the job at each level, 1, 2 and 0.5 px p
     }
 }
 
-TEST_CASE("real size PNG: the strings drawn on the canvas of the job, on white in the spool colour", "[path]") {
+TEST_CASE("real size PNG: the strings drawn on the canvas of the job, on white in the spool color", "[path]") {
     fx::Ids ids = fx::Ids();
     loomora_project *project = open_reference(&ids);
     loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
@@ -831,8 +831,8 @@ TEST_CASE("preview: a thumbnail is the mean of the drawing on its canvas, block 
     const loomora::path::PreviewImage thumb = loomora::path::make_preview(in, 128);
     REQUIRE(thumb.width == 128);
     REQUIRE(thumb.height == 128);
-    // A thumbnail pixel covers a 4 by 4 block of the canvas. The colour is linear in the transmittance, so the mean of the
-    // canvas colours is the colour of the thumbnail, up to the rounding of each pixel (at most one level).
+    // A thumbnail pixel covers a 4 by 4 block of the canvas. The color is linear in the transmittance, so the mean of the
+    // canvas colors is the color of the thumbnail, up to the rounding of each pixel (at most one level).
     for (std::uint32_t y = 0; y < 128; ++y) {
         for (std::uint32_t x = 0; x < 128; ++x) {
             for (std::uint32_t c = 0; c < 3; ++c) {
@@ -852,7 +852,7 @@ TEST_CASE("preview: a dense thumbnail keeps the mean of its drawing, not the sta
     const loomora::path::PreviewImage thumb = loomora::path::make_preview(in, 64);
     REQUIRE(thumb.width == 64);
     REQUIRE(thumb.height == 64);
-    // The mean over the colour channels (alpha excluded): the 8 by 8 blocks cover the whole canvas, so the means are equal.
+    // The mean over the color channels (alpha excluded): the 8 by 8 blocks cover the whole canvas, so the means are equal.
     double full_sum = 0.0;
     double thumb_sum = 0.0;
     for (std::size_t i = 0; i < full.rgba.size(); ++i)
@@ -898,8 +898,8 @@ std::uint8_t channel_at(const loomora::path::PreviewImage &img, std::uint32_t x,
 
 } // namespace
 
-TEST_CASE("preview: a nail is an opaque grey disc of its radius, the support colour elsewhere", "[path]") {
-    // A 21 mm frame at 21 px: one pixel per millimetre, so the centre pixel (10, 10) has its centre at the origin.
+TEST_CASE("preview: a nail is an opaque gray disc of its radius, the support color elsewhere", "[path]") {
+    // A 21 mm frame at 21 px: one pixel per millimeter, so the center pixel (10, 10) has its center at the origin.
     loomora::path::PreviewInput in = frame_input(10.5);
     in.nails.push_back(loomora::path::PreviewPoint{0.0, 0.0, 3.0});
     const loomora::path::PreviewImage image = loomora::path::make_preview_at(in, 21, 21);
@@ -996,7 +996,7 @@ TEST_CASE("preview: the string between two clockwise nails is the external tange
 }
 
 TEST_CASE("preview: the string between opposite rotations leaves each nail at its effective radius", "[path]") {
-    // An internal tangent crosses the line of the centres. Each end lies 1.6 mm from the centre of its own nail.
+    // An internal tangent crosses the line of the centers. Each end lies 1.6 mm from the center of its own nail.
     const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(
         nail_pair(10.0, loomora::path::kClockwise, loomora::path::kCounterClockwise));
     REQUIRE(segments.size() == 1);
@@ -1005,9 +1005,9 @@ TEST_CASE("preview: the string between opposite rotations leaves each nail at it
     CHECK(std::fabs(std::sqrt((s.bx - 10.0) * (s.bx - 10.0) + s.by * s.by) - 1.6) <= 0.001);
 }
 
-TEST_CASE("preview: nails closer than an internal tangent needs are joined by their centres", "[path]") {
-    // An internal tangent needs the centres farther apart than the sum of the radii, 3.2 mm. At 2 mm there is none, so
-    // the segment is the one between the two centres.
+TEST_CASE("preview: nails closer than an internal tangent needs are joined by their centers", "[path]") {
+    // An internal tangent needs the centers farther apart than the sum of the radii, 3.2 mm. At 2 mm there is none, so
+    // the segment is the one between the two centers.
     const std::vector<loomora::path::PreviewSegment> segments = loomora::path::string_segments(
         nail_pair(2.0, loomora::path::kClockwise, loomora::path::kCounterClockwise));
     REQUIRE(segments.size() == 1);
@@ -1028,7 +1028,7 @@ TEST_CASE("preview: a drawing with fewer than two steps has no string segment", 
 }
 
 TEST_CASE("path preview: two inks mix per channel, (102, 102, 41) under both layers and (255, 102, 102) under red",
-          "[path][colour]") {
+          "[path][color]") {
     // A 3 by 3 grid over a 3 mm box, 1 mm pixels, on white. Both strings run along the middle row, y = 0: spool 0 from
     // x = -1.5 to 1.5 (red ink), spool 1 from x = -1.5 to -0.5 (green ink). Nails are points and the string diameter is
     // 0, so each segment is the line between its two nails. Alpha 0.6: a layer lets 0.4 through where it absorbs, so a
@@ -1086,7 +1086,7 @@ TEST_CASE("path preview: two inks mix per channel, (102, 102, 41) under both lay
     CHECK(image.rgba[2 * 3 * 4 + 0] == 255);
 }
 
-TEST_CASE("preview: one ink drawn twice keeps tau squared of what lies below, as the model does", "[path][colour]") {
+TEST_CASE("preview: one ink drawn twice keeps tau squared of what lies below, as the model does", "[path][color]") {
     // The string of the nail test, with a third step back to the first nail: the spool crosses the middle row twice.
     // Each channel keeps tau^2 with tau = 1 - 0.6 (1 - 16/255) = 0.43765, so 255 tau^2 = 48.84, rounded to 49. The
     // alpha blend of two layers gives 54 instead.

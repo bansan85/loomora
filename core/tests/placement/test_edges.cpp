@@ -107,7 +107,7 @@ std::vector<int> widen(const std::vector<std::int16_t> &values) {
     return std::vector<int>(values.begin(), values.end());
 }
 
-// A polygon given in micrometres, as millimetres (frame convention).
+// A polygon given in micrometers, as millimeters (frame convention).
 std::vector<Point> polygon_of(const rapidjson::Value &vertices) {
     REQUIRE(vertices.IsArray());
     std::vector<Point> polygon;
@@ -169,7 +169,7 @@ Params edge_params(std::uint32_t count, double min_distance_mm, double diameter_
     return params;
 }
 
-// Distance in millimetres from (x, y) to the boundary of the closed polygon.
+// Distance in millimeters from (x, y) to the boundary of the closed polygon.
 double boundary_distance(double x, double y, const std::vector<Point> &polygon) {
     double best = 1.0e30;
     for (std::size_t i = 0; i < polygon.size(); ++i) {
@@ -301,7 +301,7 @@ TEST_CASE("the outline weight and the quantile positions give the reference valu
         const std::vector<std::uint8_t> edges =
             sobel_detector_edges(sobel_strength(sobel_gradients(blur, width, height)));
 
-        // The vectors give d_min and the diameter in micrometres; the step comes from them.
+        // The vectors give d_min and the diameter in micrometers; the step comes from them.
         const std::int64_t step = sample_step_um(one["perimeter_um"].GetInt64(), one["d_min_um"].GetInt64(),
                                                  one["nail_diameter_um"].GetInt64());
         REQUIRE(step == one["step_um"].GetInt64());
@@ -329,7 +329,7 @@ TEST_CASE("an image without edge gives reason no_singular and no nail", "[placem
     const Geometry geometry = frame_of(8.0, std::vector<std::vector<Point> >(), raster);
     REQUIRE(method_of(kEdge) != NULL);
     const Result result = place(edge_params(40, 2.0, 1.0, false), geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE(result.report.reason == kNoSingular);
     REQUIRE(result.report.placed == 0);
     REQUIRE(result.nails.empty());
@@ -368,7 +368,7 @@ TEST_CASE("the edge placement uses no outline mass: its nails lie on the shape o
             luma[y * side + x] = 255;
     const Geometry geometry = frame_of(10.0, std::vector<std::vector<Point> >(), raster_of(side, side, luma));
     const Result result = place(edge_params(60, 1.0, 0.5, false), geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE_FALSE(result.nails.empty());
     // The square covers pixels 4 to 11: from -5 to 5 mm with 1.25 mm pixels.
     const std::vector<Point> shape = square(5.0);
@@ -412,7 +412,7 @@ TEST_CASE("no nail lies inside an exclusion zone for the edge placement (SC-002)
     const std::vector<std::vector<Point> > exclusions(1, square(3.0));
     const Geometry geometry = frame_of(10.0, exclusions, raster_of(side, side, luma));
     const Result result = place(edge_params(60, 1.0, 0.5, true), geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     // Half a pixel of the 20 mm frame at 16 pixels: the band of the nail kinds (layout_kind).
     const double half_pixel_mm = 20.0 / side / 2.0;
     std::uint32_t on_exclusion = 0;

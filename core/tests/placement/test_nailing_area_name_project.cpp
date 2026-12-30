@@ -76,7 +76,7 @@ class HandleGuard {
     loomora_placement *h_;
 };
 
-// The outline of the 200 mm support, centred on the origin, for the outline placement.
+// The outline of the 200 mm support, centered on the origin, for the outline placement.
 loomora_placement_input outline_input(const std::string &json, const loomora_point *outline) {
     loomora_placement_input in = loomora_placement_input();
     in.params_json = json.c_str();

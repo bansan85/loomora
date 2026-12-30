@@ -10,7 +10,7 @@
 // greedy) with exactly one spool.
 //
 // Built through the PUBLIC C API only (loomora.h): the editor (loomora_editor_*) and
-// loomora_jobs_validate, then loomora_editor_set_compute with the normalised text (ADR 0029).
+// loomora_jobs_validate, then loomora_editor_set_compute with the normalized text (ADR 0029).
 // Header only, plain C++11, no framework. Deterministic: fixed project identifier, times,
 // coordinates (rounded to 0.001 mm) and pixels, so the archive has the same decompressed content on
 // every host.
@@ -95,7 +95,7 @@ inline void png_chunk(Bytes &png, const char *type, const Bytes &data) {
     put_be32(png, crc32_of(&body[0], body.size()));
 }
 
-// An RGBA8 PNG (colour type 6) of w x h pixels, w and h at least 2: red grows from left to right, green from
+// An RGBA8 PNG (color type 6) of w x h pixels, w and h at least 2: red grows from left to right, green from
 // top to bottom, blue is 128, alpha is 255.
 inline Bytes make_gradient_png(std::uint32_t w, std::uint32_t h) {
     Bytes raw;
@@ -162,7 +162,7 @@ inline std::string circle_polyline(double radius, std::uint32_t points) {
     return s + "]";
 }
 
-// A square of side 2 * half centred on (cx, cy), counter-clockwise from its lower left corner.
+// A square of side 2 * half centered on (cx, cy), counter-clockwise from its lower left corner.
 inline std::string square_polyline(double cx, double cy, double half) {
     return "[[" + num_text(cx - half) + "," + num_text(cy - half) + "],[" + num_text(cx + half) + "," +
            num_text(cy - half) + "],[" + num_text(cx + half) + "," + num_text(cy + half) + "],[" +
@@ -217,7 +217,7 @@ inline std::string spool_json() {
 }
 
 // The String "Test" (strings.1, spec 014, contracts/compute-json.md section 1): the support, the
-// fixed nail set and the image of the project, the whole image (zoom 100 %) centred on the support,
+// fixed nail set and the image of the project, the whole image (zoom 100 %) centered on the support,
 // the spool of the project, and the page parameters of spec 006. Its crop is the whole image.
 inline std::string string_json(const Ids &ids, const char *name = "Test") {
     return std::string("{\"name\":\"") + name + "\",\"frame\":" + uint_text(ids.frame) +
@@ -317,23 +317,23 @@ inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids,
 }
 
 // Validates the compute.json text `json` against the items of `e` (loomora_jobs_validate: the text is refused or
-// normalised and the dangling identifiers pruned) and stores the normalised text
+// normalized and the dangling identifiers pruned) and stores the normalized text
 // (loomora_editor_set_compute, ADR 0029).
 inline int32_t set_compute_text(loomora_editor *e, const std::string &json) {
     loomora_report *report = nullptr;
-    // First call: the length of the normalised text (nothing is written: cap 0).
+    // First call: the length of the normalized text (nothing is written: cap 0).
     int64_t n = loomora_jobs_validate(json.c_str(), e, nullptr, 0, &report);
     loomora_report_free(report);
     if (n < 0)
         return static_cast<int32_t>(n);
     // Second call: the text itself, and the report of the validation.
-    Bytes normalised(static_cast<std::size_t>(n));
-    n = loomora_jobs_validate(json.c_str(), e, &normalised[0], normalised.size(), &report);
+    Bytes normalized(static_cast<std::size_t>(n));
+    n = loomora_jobs_validate(json.c_str(), e, &normalized[0], normalized.size(), &report);
     print_report(report);
     loomora_report_free(report);
     if (n < 0)
         return static_cast<int32_t>(n);
-    return loomora_editor_set_compute(e, &normalised[0], normalised.size());
+    return loomora_editor_set_compute(e, &normalized[0], normalized.size());
 }
 
 // set_compute_text of compute_json(ids, with_string).

@@ -4,15 +4,15 @@
  "spec": "006-path-computation",
  "generator": "tools/gen_path_vectors.py",
  "conventions": {
-  "units": "micrometres inside the computation; the case data are millimetres",
-  "frame": "origin at the centre of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
+  "units": "micrometers inside the computation; the case data are millimeters",
+  "frame": "origin at the center of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
   "rotation": "CW is clockwise seen with Y up (the angle decreases); CCW the opposite",
   "fixed_point": "integer layer model (ADR 0039): Q8 string layers (256 = one layer); Q32 transparency a = round(a 2^32) clamped to [0.001, 0.999], coefficient c = -ln(1 - a) in Q32, transmittance T = exp(-c k / 256) in Q32, ln and exp as fixed_math.cpp",
   "luma": "(2126 R + 7152 G + 722 B + 5000) // 10000 (image_ops grayscale); box filter: integer block mean rounded half up",
   "layers": "target layers of a pixel: luma_layers_q8 table of the box mean, k = round(256 ln(255 / L) / c); solid rule off",
   "support": "dark when the background luma is below 128; informative only, the target is not inverted",
   "contrast": "not applied to the target (ADR 0039); the request member is kept as data",
-  "widening": "e/2 + 1 um, butt ends; nail blocking: centre distance < nail radius + e/2 + 1 um",
+  "widening": "e/2 + 1 um, butt ends; nail blocking: center distance < nail radius + e/2 + 1 um",
   "start_arc": "zero for the first candidate (no arrival point)",
   "steps": "first step is the start nail; each following step is a nail visit with its rotation",
   "error_percent": "Q32 percent: 100 times the mean over the mask of |T_target - T_placed| (Q32), rounded to the nearest unit; 0 when the mask is empty"
@@ -884,7 +884,7 @@
   },
   {
    "id": "rect-12-dark-bars-colour",
-   "purpose": "dark support, two-tone target with a coloured tone, box factor 2",
+   "purpose": "dark support, two-tone target with a colored tone, box factor 2",
    "input": {
     "frame": {
      "background": "#101010",
@@ -1032,7 +1032,7 @@
    },
    "expected": {
     "id": "rect-12-dark-bars-colour",
-    "purpose": "dark support, two-tone target with a coloured tone, box factor 2",
+    "purpose": "dark support, two-tone target with a colored tone, box factor 2",
     "support": "dark",
     "background_luma": 16,
     "canvas": {
@@ -4576,7 +4576,7 @@
   },
   {
    "id": "disc-8-thin-string-contrast",
-   "purpose": "string 0.8 mm (80 px canvas), grey bars, low opacity",
+   "purpose": "string 0.8 mm (80 px canvas), gray bars, low opacity",
    "input": {
     "frame": {
      "background": "#ffffff",
@@ -4744,7 +4744,7 @@
    },
    "expected": {
     "id": "disc-8-thin-string-contrast",
-    "purpose": "string 0.8 mm (80 px canvas), grey bars, low opacity",
+    "purpose": "string 0.8 mm (80 px canvas), gray bars, low opacity",
     "support": "light",
     "background_luma": 255,
     "canvas": {

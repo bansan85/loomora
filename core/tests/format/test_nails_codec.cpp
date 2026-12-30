@@ -424,9 +424,9 @@ TEST_CASE("nails codec: a corner flag is read, and written only when true", "[na
     CHECK(written(parse(two_d_absent, false)) == two_d_absent);
     CHECK(written(parse("{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"boundary\",\"corner\":false}]}",
                         false)) == two_d_absent);
-    const std::string labelled =
+    const std::string labeled =
         "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"interior\",\"label\":\"C\",\"corner\":true}]}";
-    CHECK(written(parse(labelled, false)) == labelled);
+    CHECK(written(parse(labeled, false)) == labeled);
     const std::string three_d =
         "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"z\":3,\"diameter\":2,\"kind\":\"boundary\",\"corner\":true,"
         "\"axis\":[0,0,1],\"length\":2,\"side\":\"exterior\",\"face\":{\"triangle\":4,\"u\":0.25,\"v\":0.5}}]}";

@@ -70,12 +70,12 @@ std::vector<path::Point> polygon_of(const Value &list) {
     return out;
 }
 
-// The target pattern. Colours: 0 inside, 1 outside (disc), 2 first, 3 second (bars).
+// The target pattern. Colors: 0 inside, 1 outside (disc), 2 first, 3 second (bars).
 struct Pattern {
     std::string kind;
     std::int64_t cx, cy, r, block;
     bool axis_x;
-    std::int64_t colour[4][3];
+    std::int64_t color[4][3];
 };
 
 Pattern pattern_of(const Fields &f) {
@@ -96,12 +96,12 @@ Pattern pattern_of(const Fields &f) {
         if (!f.has(names[k]))
             continue;
         for (std::size_t c = 0; c < 3; ++c)
-            p.colour[k][c] = whole(num(at(f.get(names[k]), c)));
+            p.color[k][c] = whole(num(at(f.get(names[k]), c)));
     }
     return p;
 }
 
-// Luma of an RGB colour: (2126 R + 7152 G + 722 B + 5000) // 10000, the grayscale weights of the image operations
+// Luma of an RGB color: (2126 R + 7152 G + 722 B + 5000) // 10000, the grayscale weights of the image operations
 // (the same rule as canvas.cpp luma_of). All terms are non-negative, so the division is a floor.
 std::int64_t luma_rgb(const std::int64_t *c) {
     return (2126 * c[0] + 7152 * c[1] + 722 * c[2] + 5000) / 10000;
@@ -110,17 +110,17 @@ std::int64_t luma_rgb(const std::int64_t *c) {
 // Luma of the raster pixel (x, y), row 0 at the top, of a raster of w by h pixels.
 std::int64_t raster_luma(const Pattern &p, std::int64_t x, std::int64_t y, std::int64_t w,
                          std::int64_t h) {
-    std::int64_t grey[3] = {0, 0, 0};
-    const std::int64_t *c = p.colour[1];
+    std::int64_t gray[3] = {0, 0, 0};
+    const std::int64_t *c = p.color[1];
     if (p.kind == "disc") {
         const std::int64_t dx = 2 * x + 1 - 2 * p.cx, dy = 2 * y + 1 - 2 * p.cy;
         if (dx * dx + dy * dy <= 4 * p.r * p.r)
-            c = p.colour[0];
+            c = p.color[0];
     } else if (p.kind == "ramp") {
-        grey[0] = grey[1] = grey[2] = p.axis_x ? x * 255 / (w - 1) : y * 255 / (h - 1);
-        c = grey;
+        gray[0] = gray[1] = gray[2] = p.axis_x ? x * 255 / (w - 1) : y * 255 / (h - 1);
+        c = gray;
     } else {
-        c = (x / p.block + y / p.block) % 2 == 0 ? p.colour[2] : p.colour[3];
+        c = (x / p.block + y / p.block) % 2 == 0 ? p.color[2] : p.color[3];
     }
     return luma_rgb(c);
 }
@@ -157,7 +157,7 @@ void check_case(const Value &value) {
                  target = in.object("target");
     const Fields exp = c.object("expected"), canvas = exp.object("canvas");
 
-    // Frame in micrometres, origin at the centre of the bounding box; the canvas pixel is the
+    // Frame in micrometers, origin at the center of the bounding box; the canvas pixel is the
     // string diameter.
     const std::vector<path::Point> outline = polygon_of(frame.array("outline_mm"));
     path::Region exclusions;
@@ -234,7 +234,7 @@ void check_case(const Value &value) {
     REQUIRE(target_sum == whole_of(exp, "target_layers_sum_q8"));
     REQUIRE(target_sum > 0);
 
-    // Request: start nail (layout index), string budget (micrometres), threshold, lines.
+    // Request: start nail (layout index), string budget (micrometers), threshold, lines.
     std::int64_t cap = round_half(req.number("max_length_m") * 1e6);
     if (!json::is_null(spool.get("available_length_mm")))
         cap = std::min(cap, um(spool.number("available_length_mm")));

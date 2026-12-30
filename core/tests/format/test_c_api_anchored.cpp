@@ -242,7 +242,7 @@ TEST_CASE("an add to a missing image, or with an image member, is refused and ch
     CHECK(loomora_editor_add_anchored(e, 99, "{\"name\":\"Ring\"}", &set) == LOOMORA_ERR_NOT_FOUND);
     CHECK(loomora_editor_add_anchored(e, image, "{\"name\":\"Ring\",\"image\":1}", &set) ==
           LOOMORA_ERR_INVALID_ITEM);
-    CHECK(loomora_editor_add_anchored(e, image, "{\"name\":\"Ring\",\"colour\":\"red\"}", &set) ==
+    CHECK(loomora_editor_add_anchored(e, image, "{\"name\":\"Ring\",\"color\":\"red\"}", &set) ==
           LOOMORA_ERR_INVALID_ITEM);
     CHECK(loomora_editor_add_anchored(e, image, "{\"id\":7}", &set) == LOOMORA_ERR_INVALID_ITEM);
     const Bytes archive = save_memory(e);
@@ -477,7 +477,7 @@ TEST_CASE("the read API lists a project with no anchored set as []", "[format][a
 
 namespace {
 
-// The normalised compute.json text that loomora_jobs_validate gives for `json` over the editor `e`.
+// The normalized compute.json text that loomora_jobs_validate gives for `json` over the editor `e`.
 // Its report is stored in `report` (to free).
 std::string validated_of(const loomora_editor *e, const std::string &json, loomora_report **report) {
     loomora_report *size_report = nullptr;

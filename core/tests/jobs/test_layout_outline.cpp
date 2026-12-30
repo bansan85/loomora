@@ -1,7 +1,7 @@
 // The outline member of a layout entry of compute.json (spec 011, data-model.md, nailing area
 // table): an optional boolean, false when absent. The member combines the outline of the nailing
 // area with the grid. Tested through the public C API only: loomora_jobs_validate gives the
-// normalised text, and a save with a reopen keeps the member. The expectations are literals written
+// normalized text, and a save with a reopen keeps the member. The expectations are literals written
 // here.
 #include <catch2/catch.hpp>
 
@@ -42,11 +42,11 @@ struct Project {
 // The required members of a layout entry.
 const char kLayout[] = "\"min_distance_mm\":2,\"nail_diameter_mm\":2";
 
-// What loomora_jobs_validate gave back: the status (the length of the normalised text, or a
-// negative code), the normalised text, and the member path of each error of the report.
+// What loomora_jobs_validate gave back: the status (the length of the normalized text, or a
+// negative code), the normalized text, and the member path of each error of the report.
 struct Validation {
     int64_t status;
-    std::string normalised;
+    std::string normalized;
     std::vector<std::string> error_paths;
 };
 
@@ -74,7 +74,7 @@ Validation validate(const Project &p, const std::string &text) {
         std::string out(static_cast<std::size_t>(v.status), '\0');
         REQUIRE(loomora_jobs_validate(text.c_str(), p.e, reinterpret_cast<std::uint8_t *>(&out[0]),
                                       out.size(), nullptr) == v.status);
-        v.normalised = out;
+        v.normalized = out;
     }
     REQUIRE(report != nullptr);
     const int64_t count = loomora_report_count(report);
@@ -148,17 +148,17 @@ TEST_CASE("layout outline: a true or false member is kept by validate", "[jobs][
     const Validation on = validate(p, p.compute(std::string("{") + kLayout + ",\"outline\":true}"));
     REQUIRE(on.status >= 0);
     CHECK(on.error_paths.empty());
-    const rapidjson::Document d_on = parse(on.normalised);
+    const rapidjson::Document d_on = parse(on.normalized);
     const rapidjson::Value &entry_on = entry_of(d_on, p.layout);
     REQUIRE(entry_on.HasMember("outline"));
     CHECK(entry_on["outline"].GetBool() == true);
-    // The normalised text validates to itself.
-    CHECK(validate(p, on.normalised).normalised == on.normalised);
+    // The normalized text validates to itself.
+    CHECK(validate(p, on.normalized).normalized == on.normalized);
 
     const Validation off =
         validate(p, p.compute(std::string("{") + kLayout + ",\"outline\":false}"));
     REQUIRE(off.status >= 0);
-    const rapidjson::Document d_off = parse(off.normalised);
+    const rapidjson::Document d_off = parse(off.normalized);
     const rapidjson::Value &entry_off = entry_of(d_off, p.layout);
     REQUIRE(entry_off.HasMember("outline"));
     CHECK(entry_off["outline"].GetBool() == false);
@@ -168,7 +168,7 @@ TEST_CASE("layout outline: absent adds no member", "[jobs][layout]") {
     Project p;
     const Validation v = validate(p, p.compute(std::string("{") + kLayout + "}"));
     REQUIRE(v.status >= 0);
-    const rapidjson::Document d = parse(v.normalised);
+    const rapidjson::Document d = parse(v.normalized);
     CHECK_FALSE(entry_of(d, p.layout).HasMember("outline"));
 }
 
@@ -191,9 +191,9 @@ TEST_CASE("layout outline: the member survives a save and a reopen", "[jobs][lay
     const Validation v = validate(p, p.compute(std::string("{") + kLayout + ",\"outline\":true}"));
     REQUIRE(v.status >= 0);
     REQUIRE(loomora_editor_set_compute(p.e,
-                                       reinterpret_cast<const std::uint8_t *>(v.normalised.data()),
-                                       v.normalised.size()) == 0);
+                                       reinterpret_cast<const std::uint8_t *>(v.normalized.data()),
+                                       v.normalized.size()) == 0);
     const Bytes stored = read_compute(save_bytes(p.e));
     const std::string text(stored.begin(), stored.end());
-    CHECK(text == v.normalised);
+    CHECK(text == v.normalized);
 }

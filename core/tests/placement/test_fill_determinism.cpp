@@ -54,7 +54,7 @@ std::string density_json(const Fixture &f, const std::string &seed) {
            "\",\"computed_name\":\"Density run\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}";
 }
 
-// The 200 mm square support of the run, centred on the origin, counter-clockwise.
+// The 200 mm square support of the run, centered on the origin, counter-clockwise.
 std::vector<loomora_point> square_outline() {
     const double xs[4] = {-100.0, 100.0, 100.0, -100.0};
     const double ys[4] = {-100.0, -100.0, 100.0, 100.0};

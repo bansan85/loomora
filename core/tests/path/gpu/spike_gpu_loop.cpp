@@ -12,7 +12,7 @@
 //
 // The data are synthetic. The nails lie on a circle, the residual is a fixed pseudo-random field,
 // and every candidate is admissible, so each line scans 2 N segments. The segment geometry is the
-// chord between the nail centres, and the exact coverage test is an integer test on rounded end
+// chord between the nail centers, and the exact coverage test is an integer test on rounded end
 // points. The spike measures the cost of the scheme, not the result of the search. The state words
 // follow gpu_state.hpp, except word 13, the batch slot of this spike.
 //
@@ -604,12 +604,12 @@ void fill_field(std::vector<std::int32_t> *field) {
 
 std::vector<float> nail_positions(unsigned nails) {
     std::vector<float> xy(static_cast<std::size_t>(nails) * 2);
-    const double centre = kCanvasSide / 2.0;
+    const double center = kCanvasSide / 2.0;
     const double radius = kCanvasSide * 0.48;
     for (unsigned k = 0; k < nails; ++k) {
         const double a = 2.0 * kPi * k / nails;
-        xy[2 * k] = static_cast<float>(centre + radius * std::cos(a));
-        xy[2 * k + 1] = static_cast<float>(centre + radius * std::sin(a));
+        xy[2 * k] = static_cast<float>(center + radius * std::cos(a));
+        xy[2 * k + 1] = static_cast<float>(center + radius * std::sin(a));
     }
     return xy;
 }

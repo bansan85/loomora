@@ -33,7 +33,7 @@ double mm_of(double points) { return points / kPointsPerMm; }
 
 bool near_mm(double a, double b) { return std::fabs(a - b) < kTolMm; }
 
-// The points, converted from points to millimetres.
+// The points, converted from points to millimeters.
 std::vector<Point> in_mm(const std::vector<Point> &points) {
     std::vector<Point> out;
     for (std::size_t i = 0; i < points.size(); ++i) {
@@ -185,9 +185,9 @@ std::vector<std::string> caption_lines(const std::vector<Operator> &ops) {
     return out;
 }
 
-// The centre of a cross: a horizontal stroke, then a vertical one, through one centre. This is a registration
+// The center of a cross: a horizontal stroke, then a vertical one, through one center. This is a registration
 // mark or the crosshair. Returns false for every other path.
-bool cross_centre(const Path &p, Point *centre) {
+bool cross_center(const Path &p, Point *center) {
     if (p.moves != 2 || p.points.size() != 4 || p.curves != 0 || p.closed)
         return false;
     const Point &a = p.points[0];
@@ -196,17 +196,17 @@ bool cross_centre(const Path &p, Point *centre) {
     const Point &d = p.points[3];
     if (!near_mm(a.y, b.y) || !near_mm(c.x, d.x))
         return false;
-    centre->x = c.x;
-    centre->y = a.y;
+    center->x = c.x;
+    center->y = a.y;
     return true;
 }
 
-// The centres of all the crosses of one sheet, in millimetres.
+// The centers of all the crosses of one sheet, in millimeters.
 std::vector<Point> crosses_of(const std::vector<Path> &paths) {
     std::vector<Point> out;
     for (std::size_t i = 0; i < paths.size(); ++i) {
         Point c;
-        if (cross_centre(paths[i], &c)) {
+        if (cross_center(paths[i], &c)) {
             Point m;
             m.x = mm_of(c.x);
             m.y = mm_of(c.y);
@@ -216,8 +216,8 @@ std::vector<Point> crosses_of(const std::vector<Path> &paths) {
     return out;
 }
 
-// The crosses whose centre lies at least kEdgeMm inside an A4 sheet: the crosshair. The registration marks sit on
-// the printable corners, closer to the edges. Centres in millimetres.
+// The crosses whose center lies at least kEdgeMm inside an A4 sheet: the crosshair. The registration marks sit on
+// the printable corners, closer to the edges. Centers in millimeters.
 std::vector<Point> crosshairs(const std::vector<Path> &paths) {
     std::vector<Point> out;
     const std::vector<Point> all = crosses_of(paths);
@@ -227,7 +227,7 @@ std::vector<Point> crosshairs(const std::vector<Path> &paths) {
     return out;
 }
 
-// True when one of the points lies within kTolMm of (x, y), in millimetres.
+// True when one of the points lies within kTolMm of (x, y), in millimeters.
 bool has_point(const std::vector<Point> &points, double x, double y) {
     for (std::size_t i = 0; i < points.size(); ++i)
         if (near_mm(points[i].x, x) && near_mm(points[i].y, y))
@@ -235,7 +235,7 @@ bool has_point(const std::vector<Point> &points, double x, double y) {
     return false;
 }
 
-// A point of the given millimetres.
+// A point of the given millimeters.
 Point at_mm(double x, double y) {
     Point p;
     p.x = x;
@@ -243,7 +243,7 @@ Point at_mm(double x, double y) {
     return p;
 }
 
-// The arms of the registration marks of one sheet, in millimetres. A mark is one path of four points: its corner, the
+// The arms of the registration marks of one sheet, in millimeters. A mark is one path of four points: its corner, the
 // end of its horizontal arm, the corner again, the end of its vertical arm. The path is split into its two arms.
 // The crosshair is a cross, whose first and third points differ, so it is not a mark.
 std::vector<std::vector<Point> > arms_of(const std::vector<Path> &paths) {
@@ -261,7 +261,7 @@ std::vector<std::vector<Point> > arms_of(const std::vector<Path> &paths) {
     return out;
 }
 
-// True when one of the arms runs from `from` to `to`, in millimetres.
+// True when one of the arms runs from `from` to `to`, in millimeters.
 bool has_arm(const std::vector<std::vector<Point> > &arms, const Point &from, const Point &to) {
     for (std::size_t i = 0; i < arms.size(); ++i)
         if (near_mm(arms[i][0].x, from.x) && near_mm(arms[i][0].y, from.y) && near_mm(arms[i][1].x, to.x) &&
@@ -270,7 +270,7 @@ bool has_arm(const std::vector<std::vector<Point> > &arms, const Point &from, co
     return false;
 }
 
-// The registration marks of one sheet, as their corners in millimetres. Each arm starts at its corner, so a corner
+// The registration marks of one sheet, as their corners in millimeters. Each arm starts at its corner, so a corner
 // is listed once for each of its two arms.
 std::vector<Point> mark_corners(const std::vector<Path> &paths) {
     std::vector<Point> out;
@@ -280,9 +280,9 @@ std::vector<Point> mark_corners(const std::vector<Path> &paths) {
     return out;
 }
 
-// A nail circle, in millimetres.
+// A nail circle, in millimeters.
 struct Disc {
-    Point centre;
+    Point center;
     double diameter;
 };
 
@@ -296,8 +296,8 @@ std::vector<Disc> discs_of(const std::vector<Path> &paths) {
         const Box b = bounds(in_mm(p.points));
         REQUIRE(near_mm(b.x1 - b.x0, b.y1 - b.y0));
         Disc d;
-        d.centre.x = (b.x0 + b.x1) / 2;
-        d.centre.y = (b.y0 + b.y1) / 2;
+        d.center.x = (b.x0 + b.x1) / 2;
+        d.center.y = (b.y0 + b.y1) / 2;
         d.diameter = b.x1 - b.x0;
         out.push_back(d);
     }
@@ -305,7 +305,7 @@ std::vector<Disc> discs_of(const std::vector<Path> &paths) {
 }
 
 // The outline of a single sheet, its box and the origin of the template. The outline is the one closed path of the
-// sheet. Its points are in points. The box and the origin are in millimetres.
+// sheet. Its points are in points. The box and the origin are in millimeters.
 struct Layout {
     std::vector<Point> outline;
     Box box;
@@ -330,7 +330,7 @@ Layout layout_of(const Sheets &s) {
     return l;
 }
 
-// The outline box has the size given, and its centre is the origin of the template.
+// The outline box has the size given, and its center is the origin of the template.
 void check_box(const Layout &l, double width_mm, double height_mm) {
     REQUIRE(near_mm(l.box.x1 - l.box.x0, width_mm));
     REQUIRE(near_mm(l.box.y1 - l.box.y0, height_mm));
@@ -499,18 +499,18 @@ TEST_CASE("exports.nail_template_cancel_by_sink_and_progress", "[exports]") {
 
     Collected refused_sink;
     refused_sink.refuse_sink = true;
-    REQUIRE(run(opt, none, no_labels, nullptr, nullptr, refused_sink) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(run(opt, none, no_labels, nullptr, nullptr, refused_sink) == LOOMORA_ERR_CANCELED);
 
     Collected refused_progress;
     refused_progress.refuse_progress = true;
-    REQUIRE(run(opt, none, no_labels, nullptr, nullptr, refused_progress, collect_progress) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(run(opt, none, no_labels, nullptr, nullptr, refused_progress, collect_progress) == LOOMORA_ERR_CANCELED);
     const std::vector<uint64_t> want = {1};
     REQUIRE(refused_progress.progress_done == want);
 }
 
 TEST_CASE("exports.nail_template_overlap_nail_on_both_sheets", "[exports]") {
     // A 300 x 100 mm frame, A4, 5 mm margin, 10 mm overlap: the second sheet starts 190 mm further on the drawing. The
-    // nail 45 mm from the centre lies in the overlap band: at 200 mm on the first sheet and at 10 mm on the second.
+    // nail 45 mm from the center lies in the overlap band: at 200 mm on the first sheet and at 10 mm on the second.
     const std::vector<loomora_nail> nails = {nail(77, 45.0, 0.0, 2.0)};
     const Sheets s = read_sheets(render(options(300.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), nails));
     REQUIRE(s.paths.size() == 2);
@@ -520,8 +520,8 @@ TEST_CASE("exports.nail_template_overlap_nail_on_both_sheets", "[exports]") {
         REQUIRE(number_strings(s.ops[k]) == want);
         const std::vector<Disc> discs = discs_of(s.paths[k]);
         REQUIRE(discs.size() == 1);
-        REQUIRE(near_mm(discs[0].centre.x, at_x[k]));
-        REQUIRE(near_mm(discs[0].centre.y, 55.0));
+        REQUIRE(near_mm(discs[0].center.x, at_x[k]));
+        REQUIRE(near_mm(discs[0].center.y, 55.0));
     }
 }
 
@@ -570,7 +570,7 @@ struct ShapeCase {
 };
 
 // The nails on a 3 mm grid inside the outline are drawn at their places in the frame of the outline, and the outline
-// is centred on the origin with the size of the case.
+// is centered on the origin with the size of the case.
 void check_shape(const ShapeCase &c) {
     // The outline of the resolver is already in the frame of the nails (Y up).
     std::vector<double> xy(2 * kResolveCap);
@@ -609,12 +609,12 @@ void check_shape(const ShapeCase &c) {
     for (std::size_t k = 0; k < nails.size(); ++k) {
         bool at_place = false;
         for (std::size_t j = 0; j < discs.size(); ++j)
-            if (near_mm(discs[j].centre.x, l.origin.x + nails[k].x) && near_mm(discs[j].centre.y, l.origin.y + nails[k].y))
+            if (near_mm(discs[j].center.x, l.origin.x + nails[k].x) && near_mm(discs[j].center.y, l.origin.y + nails[k].y))
                 at_place = true;
         REQUIRE(at_place);
     }
     for (std::size_t j = 0; j < discs.size(); ++j)
-        REQUIRE(inside(drawn, discs[j].centre.x - l.origin.x, discs[j].centre.y - l.origin.y));
+        REQUIRE(inside(drawn, discs[j].center.x - l.origin.x, discs[j].center.y - l.origin.y));
 }
 
 TEST_CASE("exports.nail_template_eleven_shapes_match_outline", "[exports]") {
@@ -680,7 +680,7 @@ TEST_CASE("exports.nail_template_upright_numbers", "[exports]") {
 TEST_CASE("exports.nail_template_margin_and_overlap_tiling", "[exports]") {
     // FR-010: with a 5 mm margin the printable width is 210 - 10 = 200 mm, and its registration marks sit at 5 mm and
     // 205 mm. With a 10 mm overlap the second sheet starts 190 mm further on the drawing: the nail 45 mm from the
-    // centre of the 300 mm frame lies at 10 mm on the second sheet. Without the overlap it would lie at 0 mm.
+    // center of the 300 mm frame lies at 10 mm on the second sheet. Without the overlap it would lie at 0 mm.
     const std::vector<loomora_nail> nails = {nail(1, 45.0, 0.0, 2.0)};
     const Sheets s = read_sheets(render(options(300.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), nails));
     REQUIRE(s.paths.size() == 2);
@@ -691,26 +691,26 @@ TEST_CASE("exports.nail_template_margin_and_overlap_tiling", "[exports]") {
     REQUIRE(has_point(marks, 205.0, 292.0));
     const std::vector<Disc> discs = discs_of(s.paths[1]);
     REQUIRE(discs.size() == 1);
-    REQUIRE(near_mm(discs[0].centre.x, 10.0));
-    REQUIRE(near_mm(discs[0].centre.y, 55.0));
+    REQUIRE(near_mm(discs[0].center.x, 10.0));
+    REQUIRE(near_mm(discs[0].center.y, 55.0));
 }
 
 TEST_CASE("exports.nail_template_black_on_white", "[exports]") {
-    // FR-014: the sheet sets no colour other than black. A grey level is 0, and no other colour operator appears.
+    // FR-014: the sheet sets no color other than black. A gray level is 0, and no other color operator appears.
     const char *shape = "{\"shape\":\"circle\",\"width_mm\":60,\"height_mm\":60}";
     const std::vector<loomora_nail> nails = {nail(1, 0.0, 0.0, 2.0), nail(2, 10.0, 0.0, 2.0)};
     const std::vector<const char *> labels = {"A", nullptr};
     const Sheets s = read_sheets(render(options(60.0, 60.0, LOOMORA_PAGE_A4, 10.0, 5.0), nails, labels, shape));
     REQUIRE(s.ops.size() == 1);
-    const char *const colour_operators[] = {"rg", "RG", "k", "K", "cs", "CS", "sc", "SC", "scn", "SCN"};
+    const char *const color_operators[] = {"rg", "RG", "k", "K", "cs", "CS", "sc", "SC", "scn", "SCN"};
     for (std::size_t i = 0; i < s.ops[0].size(); ++i) {
         const Operator &op = s.ops[0][i];
         if (op.name == "g" || op.name == "G") {
             REQUIRE(op.numbers.size() == 1);
             REQUIRE(op.numbers[0] == 0.0);
         }
-        for (std::size_t k = 0; k < sizeof colour_operators / sizeof colour_operators[0]; ++k)
-            REQUIRE(op.name != colour_operators[k]);
+        for (std::size_t k = 0; k < sizeof color_operators / sizeof color_operators[0]; ++k)
+            REQUIRE(op.name != color_operators[k]);
     }
 }
 
@@ -727,7 +727,7 @@ TEST_CASE("exports.nail_template_circles_and_registration_marks", "[exports]") {
     for (std::size_t k = 0; k < nails.size(); ++k) {
         bool drawn = false;
         for (std::size_t j = 0; j < discs.size(); ++j)
-            if (near_mm(discs[j].centre.x, 55.0 + nails[k].x) && near_mm(discs[j].centre.y, 55.0 + nails[k].y) &&
+            if (near_mm(discs[j].center.x, 55.0 + nails[k].x) && near_mm(discs[j].center.y, 55.0 + nails[k].y) &&
                 near_mm(discs[j].diameter, nails[k].diameter))
                 drawn = true;
         REQUIRE(drawn);

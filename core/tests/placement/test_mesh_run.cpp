@@ -22,7 +22,7 @@ using placement::Point;
 
 namespace {
 
-// A square of side 2h millimetres, centred on the origin, counter-clockwise.
+// A square of side 2h millimeters, centered on the origin, counter-clockwise.
 std::vector<Point> square(double h) {
     std::vector<Point> p;
     p.push_back(Point{-h, -h});
@@ -32,7 +32,7 @@ std::vector<Point> square(double h) {
     return p;
 }
 
-// A square frame of side size_mm with a 64 by 64 image of one grey level, and the support inside it.
+// A square frame of side size_mm with a 64 by 64 image of one gray level, and the support inside it.
 Geometry flat_geometry(double size_mm, double support_half_mm, std::uint8_t luma) {
     Geometry g = Geometry();
     g.width_mm = size_mm;
@@ -79,7 +79,7 @@ bool min_distance_holds(const std::vector<PlacedNail> &nails, std::int64_t d_um)
 
 } // namespace
 
-TEST_CASE("the spacing grows by 2 percent rounded up, at least 1 micrometre", "[mesh-run][placement]") {
+TEST_CASE("the spacing grows by 2 percent rounded up, at least 1 micrometer", "[mesh-run][placement]") {
     REQUIRE(placement::grown_spacing_um(1000) == 1020);
     REQUIRE(placement::grown_spacing_um(50) == 51);
     REQUIRE(placement::grown_spacing_um(100) == 102);
@@ -210,7 +210,7 @@ TEST_CASE("the mesh placement on a layout drops the nodes on the support edge",
     p.targets.exclusions = true;
     p.targets.interior = true;
     const placement::Result result = placement::place(p, geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE_FALSE(result.nails.empty());
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const double x = static_cast<double>(result.nails[i].x_um) / 1000.0;
@@ -221,6 +221,6 @@ TEST_CASE("the mesh placement on a layout drops the nodes on the support edge",
         REQUIRE_FALSE(on_edge);
         REQUIRE(result.nails[i].kind == loomora::placement::kKindInterior);
     }
-    // Lattice neighbours are 10 mm apart; the rounding of the micrometres is allowed for.
+    // Lattice neighbors are 10 mm apart; the rounding of the micrometers is allowed for.
     CHECK(min_distance_holds(result.nails, 9990));
 }

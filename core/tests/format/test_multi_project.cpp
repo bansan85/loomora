@@ -270,9 +270,9 @@ TEST_CASE("multi: the library reads what the independent description says", "[mu
                    nails[k].y == dbl(xy[1u]) && (!is3d || nails[k].z == dbl(xy[2u])) && ((nails[k].flags & 1u) != 0) == is3d;
         }
         CHECK(same);
-        const bool labelled = w.HasMember("labels");
-        CHECK(((nails[0].flags & 2u) != 0) == labelled);
-        if (labelled)
+        const bool labeled = w.HasMember("labels");
+        CHECK(((nails[0].flags & 2u) != 0) == labeled);
+        if (labeled)
             CHECK(label_of(o.p, id, 0) == str(w["labels"], "0"));
     }
 
@@ -349,7 +349,7 @@ TEST_CASE("multi: two layouts on one frame, a heart and a circle", "[multi][form
     const std::vector<loomora_nail> h = read_nails(o.p, ed.ids.layout_a2);
     REQUIRE(c.size() == multi_project::kMultiNailsCircle);
     REQUIRE(h.size() == multi_project::kMultiNailsHeart);
-    // The circle: every nail 200 mm from the centre; the heart: tall in y, asymmetric (tip down), symmetric in x.
+    // The circle: every nail 200 mm from the center; the heart: tall in y, asymmetric (tip down), symmetric in x.
     for (std::size_t i = 0; i < c.size(); ++i)
         CHECK(std::fabs(std::sqrt(c[i].x * c[i].x + c[i].y * c[i].y) - 200.0) < 0.001);
     double min_y = 1e9, max_y = -1e9;

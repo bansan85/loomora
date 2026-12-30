@@ -33,7 +33,7 @@ const std::uint64_t kAvailableBytes = 1024ull * 1024ull * 1024ull; // the standa
 const char kName[] = "Anchored path";                              // the result name
 const char kCreated[] = "2026-12-22T10:00:00Z";
 const double kOutlineRadiusMm = 250.0; // the circular frame of path_reference::frame_json
-// A 2 mm nail (radius 1 mm) and a 0.2 mm string: a segment ends 1.1 mm from the centre of its nail.
+// A 2 mm nail (radius 1 mm) and a 0.2 mm string: a segment ends 1.1 mm from the center of its nail.
 const double kNailReachMm = 1.1;
 
 struct Nail {
@@ -49,13 +49,13 @@ std::vector<std::uint8_t> disk_rgba() {
     return path_reference::disk_rgba(kTargetSide);
 }
 
-// A flat grey RGBA8 target: it has no edge, so the Edge placement finds no nail.
+// A flat gray RGBA8 target: it has no edge, so the Edge placement finds no nail.
 std::vector<std::uint8_t> flat_rgba() {
     return std::vector<std::uint8_t>(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 128);
 }
 
-// A solid black disk of radius 30 % of the side, centred, on a transparent background: every pixel
-// outside the disk is RGBA8 (0, 0, 0, 0), so the border of the image is transparent and its centre is
+// A solid black disk of radius 30 % of the side, centered, on a transparent background: every pixel
+// outside the disk is RGBA8 (0, 0, 0, 0), so the border of the image is transparent and its center is
 // solid black.
 std::vector<std::uint8_t> transparent_border_rgba() {
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 0);
@@ -312,7 +312,7 @@ std::vector<Nail> result_nails(const loomora_path_job *job) {
     return nails;
 }
 
-// True when the centre of `n` lies in one of the two 60 mm exclusion squares of
+// True when the center of `n` lies in one of the two 60 mm exclusion squares of
 // path_reference::frame_json.
 bool in_exclusion(const Nail &n) {
     const bool first = std::fabs(n.x + 110.0) < 30.0 && std::fabs(n.y - 60.0) < 30.0;
@@ -320,7 +320,7 @@ bool in_exclusion(const Nail &n) {
     return first || second;
 }
 
-// The distance from (x, y) to the nearest nail centre.
+// The distance from (x, y) to the nearest nail center.
 double nearest_nail_mm(const std::vector<Nail> &nails, double x, double y) {
     double best = 1e300;
     for (std::size_t i = 0; i < nails.size(); ++i)
@@ -491,7 +491,7 @@ TEST_CASE("anchored String: a stop during the placement ends the job in phase 3 
 
     // A non-zero return of the callback during the placement stops the job (contracts/c-api.md
     // section 2).
-    CHECK(loomora_path_job_advance(job, 100000, stop_at_once, nullptr) == LOOMORA_ERR_CANCELLED);
+    CHECK(loomora_path_job_advance(job, 100000, stop_at_once, nullptr) == LOOMORA_ERR_CANCELED);
     CHECK(progress_of(job).phase == 3u);
     CHECK(loomora_path_job_nail_count(job) == 0);
     CHECK(loomora_path_job_step_count(job) == 0);
@@ -532,7 +532,7 @@ TEST_CASE("anchored String: the segments and the preview use the placed nails", 
     run_to_end(job);
     const std::vector<Nail> nails = result_nails(job);
 
-    // Each end of a segment lies 1.1 mm from the centre of a placed nail (the endpoints of the
+    // Each end of a segment lies 1.1 mm from the center of a placed nail (the endpoints of the
     // string).
     const int64_t count = loomora_path_job_segments(job, nullptr, 0);
     REQUIRE(count > 0);
@@ -662,7 +662,7 @@ TEST_CASE("anchored String: a transparent border counts as white, no nail on the
     run_to_end(job);
     REQUIRE(progress_of(job).phase == 2u);
 
-    // The image covers the frame: its border is the square of kOutlineRadiusMm around the centre.
+    // The image covers the frame: its border is the square of kOutlineRadiusMm around the center.
     // Over white the black disk is the only edge, so no nail lands on the transparent border.
     const std::vector<Nail> nails = result_nails(job);
     REQUIRE(nails.size() >= 2u);
@@ -735,7 +735,7 @@ TEST_CASE("anchored String: max_nails of 100000 fits the budget and places nails
     // The cap of the contract is 100,000 nails. Validate and create check the memory of the frame and the
     // canvas only, and the run charges its tables and heaps against the budget as it places lines, so the
     // cap alone must not refuse the job. The disk edge is about 942 mm long, so at most about 470 nails fit
-    // at 2 mm between centres, far below the cap.
+    // at 2 mm between centers, far below the cap.
     fstest::ScratchDir dir("anchored-cap-max");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
@@ -763,7 +763,7 @@ TEST_CASE("anchored String: max_nails of 100000 fits the budget and places nails
 TEST_CASE(
     "anchored String: a cap of 100,000 nails at 60 mm fits the budget and places at most the bound",
     "[anchored]") {
-    // The frame is a 500 mm square (frame_json): at 60 mm between centres at most 98 nails fit, which
+    // The frame is a 500 mm square (frame_json): at 60 mm between centers at most 98 nails fit, which
     // is the bound of Job::placeable_nails (97.85 rounded up). The placement stops at that bound, so
     // the run holds at most 98 nails, whatever the cap.
     fstest::ScratchDir dir("anchored-cap-sparse");
@@ -892,7 +892,7 @@ TEST_CASE("anchored String: a budget that holds the canvas but not the run's hea
 
 namespace {
 
-// A black square of 312 pixels centred on a white RGBA8 target. Its half side is about 152.3 mm, so
+// A black square of 312 pixels centered on a white RGBA8 target. Its half side is about 152.3 mm, so
 // each corner lies 2.3 mm from the nearest end of a hatching line at a 5 mm step: no corner is
 // dropped for the minimum distance of 2 mm.
 std::vector<std::uint8_t> square_rgba() {

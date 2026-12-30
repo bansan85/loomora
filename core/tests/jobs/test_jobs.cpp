@@ -299,8 +299,8 @@ TEST_CASE("compute.json: setting the entry removes no result", "[jobs]") {
 
 namespace {
 
-// What loomora_jobs_validate gave back: the status (length of the normalised JSON or a negative code), the
-// normalised text and the issues of the report as "severity|code|kind|id|message" lines.
+// What loomora_jobs_validate gave back: the status (length of the normalized JSON or a negative code), the
+// normalized text and the issues of the report as "severity|code|kind|id|message" lines.
 struct Validated {
     int64_t status;
     std::string json;
@@ -500,7 +500,7 @@ std::string placed_on(const std::string &base, const char *placement, const std:
 
 } // namespace
 
-TEST_CASE("jobs_validate: a valid document is accepted and normalised without change", "[jobs]") {
+TEST_CASE("jobs_validate: a valid document is accepted and normalized without change", "[jobs]") {
     Doc d;
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status == static_cast<int64_t>(d.valid().size()));
@@ -994,7 +994,7 @@ namespace {
 // The objects of a pattern and of an algorithm, as the page writes them.
 const char kHatching[] = "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}";
 const char kPolygonal[] = "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}";
-const char kLeastSquares[] = "\"least_squares\":{\"regularisation_lambda\":0.1,\"non_negative\":false}";
+const char kLeastSquares[] = "\"least_squares\":{\"regularization_lambda\":0.1,\"non_negative\":false}";
 const char kMetaheuristic[] = "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":10000}";
 
 } // namespace
@@ -1161,23 +1161,23 @@ TEST_CASE("jobs_validate: least_squares is checked when present, whichever algor
     const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
     struct Ls {
         static std::string make(const std::string &lambda, const std::string &non_negative) {
-            return "\"least_squares\":{\"regularisation_lambda\":" + lambda + ",\"non_negative\":" + non_negative + "}";
+            return "\"least_squares\":{\"regularization_lambda\":" + lambda + ",\"non_negative\":" + non_negative + "}";
         }
     };
     d.accept(add_to_path(base, Ls::make("0", "true")));
     d.accept(add_to_path(base, Ls::make("1000", "false")));
     d.accept(add_to_path(base, Ls::make("0.1", "false")));
-    d.refuse(add_to_path(base, Ls::make("-0.1", "false")), "strings.1.compute.least_squares.regularisation_lambda");
-    d.refuse(add_to_path(base, Ls::make("1000.1", "false")), "strings.1.compute.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(base, Ls::make("-0.1", "false")), "strings.1.compute.least_squares.regularization_lambda");
+    d.refuse(add_to_path(base, Ls::make("1000.1", "false")), "strings.1.compute.least_squares.regularization_lambda");
     d.refuse(add_to_path(base, Ls::make("1", "\"yes\"")), "strings.1.compute.least_squares.non_negative");
-    d.refuse(add_to_path(base, "\"least_squares\":{\"regularisation_lambda\":1}"),
+    d.refuse(add_to_path(base, "\"least_squares\":{\"regularization_lambda\":1}"),
              "strings.1.compute.least_squares.non_negative");
     d.refuse(add_to_path(base, "\"least_squares\":{\"non_negative\":true}"),
-             "strings.1.compute.least_squares.regularisation_lambda");
+             "strings.1.compute.least_squares.regularization_lambda");
     // Greedy takes none, and the object is kept when present: it is checked the same way.
     d.accept(add_to_path(d.valid(), Ls::make("1", "true")));
     d.refuse(add_to_path(d.valid(), Ls::make("-1", "true")),
-             "strings.1.compute.least_squares.regularisation_lambda");
+             "strings.1.compute.least_squares.regularization_lambda");
 }
 
 TEST_CASE("jobs_validate: metaheuristic is checked when present, whichever algorithm", "[jobs]") {
@@ -1322,7 +1322,7 @@ TEST_CASE("jobs_validate: String compute result_name is 1 to 256 bytes of UTF-8"
 TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaults of the page", "[jobs]") {
     Doc d;
     // String compute without seed and compare_strategies: the defaults are written at the end of each object, in this
-    // order, so the normalised text is the complete one.
+    // order, so the normalized text is the complete one.
     const Validated v = validate(d.e, replaced(d.valid(), kSeedCompare, ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);

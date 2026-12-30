@@ -40,7 +40,7 @@ std::string layout_json(const char *name, double x, double y) {
 }
 
 // A layout of three boundary nails on the frame of basic_project (the outline is a 500 mm square, its edges
-// at +-250 mm): id 0 at the centre, id 7 at (240, 0) mm, id 9 at (0, 100) mm. Every nail has a 2 mm diameter,
+// at +-250 mm): id 0 at the center, id 7 at (240, 0) mm, id 9 at (0, 100) mm. Every nail has a 2 mm diameter,
 // so a nail of radius 1 mm. The ids differ from the indexes on purpose: the refusal names the id.
 int32_t add_probe_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
     const uint32_t ids[3] = {0, 7, 9};
@@ -103,7 +103,7 @@ Outcome check(const loomora_editor *e, uint32_t frame, uint32_t layout) {
 } // namespace
 
 // A layout of the size of its support (a 200 mm square, the second frame of the fixture): four nails on the circle of
-// radius 100 mm, which touches the four edges, with a diameter of 1.2 mm. Their centres lie on the edges and their discs
+// radius 100 mm, which touches the four edges, with a diameter of 1.2 mm. Their centers lie on the edges and their discs
 // cross them, as the nails of the frame of the image do. Ids 1 to 4; id 1 is at (100, 0) mm.
 int32_t add_same_size_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
     const uint32_t ids[4] = {1, 2, 3, 4};
@@ -145,7 +145,7 @@ TEST_CASE("one nail outside the support is refused with field offset", "[composi
 TEST_CASE("a nail exactly on the border is accepted", "[composition]") {
     Fixture f;
     uint32_t moved = 0;
-    // Nail 7 has its centre at 249 mm and its radius of 1 mm: its edge touches the 250 mm border.
+    // Nail 7 has its center at 249 mm and its radius of 1 mm: its edge touches the 250 mm border.
     REQUIRE(add_probe_layout(f.editor, f.frame, 9.0, 0.0, &moved) == 0);
     CHECK(check(f.editor, f.frame, moved).rc == 0);
 }
@@ -154,9 +154,9 @@ TEST_CASE("a layout of the size of its support is accepted at offset zero", "[co
     Fixture f;
     uint32_t same = 0;
     REQUIRE(add_same_size_layout(f.editor, f.other_frame, 0.0, 0.0, &same) == 0);
-    // The nails touch the edges with their discs: the centres are on the edges, which the format accepts on its frame.
+    // The nails touch the edges with their discs: the centers are on the edges, which the format accepts on its frame.
     CHECK(check(f.editor, f.other_frame, same).rc == 0);
-    // Moved by 0.5 mm to the right, nail 1 (centre at 100.5 mm) lies 0.5 mm beyond the edge: refused.
+    // Moved by 0.5 mm to the right, nail 1 (center at 100.5 mm) lies 0.5 mm beyond the edge: refused.
     uint32_t shifted = 0;
     REQUIRE(add_same_size_layout(f.editor, f.other_frame, 0.5, 0.0, &shifted) == 0);
     const Outcome o = check(f.editor, f.other_frame, shifted);
@@ -165,7 +165,7 @@ TEST_CASE("a layout of the size of its support is accepted at offset zero", "[co
     CHECK(o.message == "offset: nail 1 would leave the support.");
 }
 
-TEST_CASE("a nail whose centre is within the tolerance beyond the border is accepted", "[composition]") {
+TEST_CASE("a nail whose center is within the tolerance beyond the border is accepted", "[composition]") {
     Fixture f;
     uint32_t inside = 0, outside = 0;
     // Nail 7 moved by 10.005 mm lies 0.005 mm beyond the 250 mm edge, inside the 0.01 mm tolerance of the format.
@@ -276,15 +276,15 @@ int32_t add_circle_layout(loomora_editor *e, uint32_t frame, double x, double y,
     return loomora_editor_add_layout(e, frame, json.c_str(), nails, 8, layout);
 }
 
-// A layout of one nail at the centre of the support, 1 mm in diameter, at the offset (x, y) in mm.
-int32_t add_centre_nail_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
+// A layout of one nail at the center of the support, 1 mm in diameter, at the offset (x, y) in mm.
+int32_t add_center_nail_layout(loomora_editor *e, uint32_t frame, double x, double y, uint32_t *layout) {
     loomora_nail nail = loomora_nail();
     nail.id = 1;
     nail.kind = 1;
     nail.x = 0.0;
     nail.y = 0.0;
     nail.diameter = 1;
-    const std::string json = layout_json("Centre nail", x, y);
+    const std::string json = layout_json("Center nail", x, y);
     return loomora_editor_add_layout(e, frame, json.c_str(), &nail, 1, layout);
 }
 
@@ -307,7 +307,7 @@ struct StarFixture {
 } // namespace
 
 TEST_CASE("an 80 mm circle moved 20 mm down inside the star is accepted", "[composition][star]") {
-    // The star's bottom notch is 66 mm below the centre and the circle clears the outline by 45 mm at y = -20:
+    // The star's bottom notch is 66 mm below the center and the circle clears the outline by 45 mm at y = -20:
     // with Y up every nail is inside. A stored Y down outline refuses the nail on the lower side of the circle.
     StarFixture f;
     uint32_t circle = 0;
@@ -317,13 +317,13 @@ TEST_CASE("an 80 mm circle moved 20 mm down inside the star is accepted", "[comp
     CHECK(out.field.empty());
 }
 
-TEST_CASE("a nail 70 mm below the centre of the star is refused, 70 mm above it is accepted", "[composition][star]") {
+TEST_CASE("a nail 70 mm below the center of the star is refused, 70 mm above it is accepted", "[composition][star]") {
     // Y up: the offset adds to the nail, so -70 mm puts the nail below the bottom notch (outside the star) and +70 mm
     // puts it in the top point (inside).
     StarFixture f;
     uint32_t below = 0, above = 0;
-    REQUIRE(add_centre_nail_layout(f.editor, f.frame, 0.0, -70.0, &below) == 0);
-    REQUIRE(add_centre_nail_layout(f.editor, f.frame, 0.0, 70.0, &above) == 0);
+    REQUIRE(add_center_nail_layout(f.editor, f.frame, 0.0, -70.0, &below) == 0);
+    REQUIRE(add_center_nail_layout(f.editor, f.frame, 0.0, 70.0, &above) == 0);
     const Outcome low = check(f.editor, f.frame, below);
     CHECK(low.rc == LOOMORA_ERR_INVALID_ITEM);
     CHECK(low.field == "offset");

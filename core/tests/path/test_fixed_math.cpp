@@ -1,4 +1,4 @@
-// Integer fixed-point maths of the path computation (spec 006, path/fixed_math.hpp): the Q32 product, the natural
+// Integer fixed-point math of the path computation (spec 006, path/fixed_math.hpp): the Q32 product, the natural
 // logarithm and the exponential of a decaying factor. They use integers only, so every expected value is a decimal
 // constant with its source value in a comment. The tolerance is 2^-20 in real value, far above the error the
 // functions reach (fixed_math.hpp). The round trip exp(-ln x) gives back x.

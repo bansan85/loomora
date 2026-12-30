@@ -48,7 +48,7 @@ std::string request_json(const fx::Ids &ids) {
            "\"start_nail\":null}";
 }
 
-// A grey gradient of kSide x kSide opaque RGBA8 pixels: the target of the job.
+// A gray gradient of kSide x kSide opaque RGBA8 pixels: the target of the job.
 std::vector<std::uint8_t> target_pixels() {
     std::vector<std::uint8_t> rgba(static_cast<std::size_t>(kSide) * kSide * 4);
     for (std::uint32_t y = 0; y < kSide; ++y) {
@@ -77,10 +77,10 @@ const std::uint64_t kStopAtString = 20;
 // The target of a vector run: a black disk of 252 px on white, as RGBA8.
 std::vector<std::uint8_t> disk_pixels() {
     std::vector<std::uint8_t> rgba(static_cast<std::size_t>(kSide) * kSide * 4, 255);
-    const double centre = (kSide - 1) / 2.0;
+    const double center = (kSide - 1) / 2.0;
     for (std::uint32_t y = 0; y < kSide; ++y) {
         for (std::uint32_t x = 0; x < kSide; ++x) {
-            const double dx = x - centre, dy = y - centre;
+            const double dx = x - center, dy = y - center;
             if (dx * dx + dy * dy <= 252.0 * 252.0) {
                 std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * kSide + x) * 4];
                 p[0] = p[1] = p[2] = 0;

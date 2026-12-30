@@ -1,7 +1,7 @@
 // Admissibility computed on demand (spec 014, Q13 step a) against the dense table it replaces.
 //
 // The reference below is the bit table that path/admissibility.cpp built before the on-demand query. For each
-// unordered pair of nails, one tangent test gives the four rotation pairs, in half micrometres (research D6). It is
+// unordered pair of nails, one tangent test gives the four rotation pairs, in half micrometers (research D6). It is
 // a test-only copy, and the production code never builds it. Its nail blocking test scans every nail, where the old
 // code queried a tree that skipped only the nails which cannot block, so both give the same bits.
 //
@@ -60,18 +60,18 @@ std::vector<Point> rectangle(std::int64_t x0, std::int64_t y0, std::int64_t x1, 
     return std::vector<Point>(corners, corners + 4);
 }
 
-// True when the candidate centre lies closer than gap to a nail already placed.
+// True when the candidate center lies closer than gap to a nail already placed.
 bool too_close(const std::vector<NailGeometry> &nails, const NailGeometry &candidate, std::int64_t gap) {
     for (std::size_t k = 0; k < nails.size(); ++k) {
-        const std::int64_t dx = candidate.centre.x - nails[k].centre.x;
-        const std::int64_t dy = candidate.centre.y - nails[k].centre.y;
+        const std::int64_t dx = candidate.center.x - nails[k].center.x;
+        const std::int64_t dy = candidate.center.y - nails[k].center.y;
         if (dx * dx + dy * dy < gap * gap) return true;
     }
     return false;
 }
 
 // A square outline of side growing with the nail count, 0 to 2 rectangular exclusions and shape.nails nails whose
-// centres keep at least two radii apart.
+// centers keep at least two radii apart.
 AdmissibilityInput random_layout(std::mt19937 &rng, const Shape &shape) {
     AdmissibilityInput in;
     const std::int64_t side = 9000 * (1 + static_cast<std::int64_t>(std::sqrt(static_cast<double>(shape.nails))));
@@ -86,8 +86,8 @@ AdmissibilityInput random_layout(std::mt19937 &rng, const Shape &shape) {
     }
     for (std::size_t attempts = 0; in.nails.size() < shape.nails && attempts < 100000; ++attempts) {
         NailGeometry nail;
-        nail.centre.x = draw(rng, x0 + side / 10, x0 + side - side / 10);
-        nail.centre.y = draw(rng, y0 + side / 10, y0 + side - side / 10);
+        nail.center.x = draw(rng, x0 + side / 10, x0 + side - side / 10);
+        nail.center.y = draw(rng, y0 + side / 10, y0 + side - side / 10);
         nail.radius = shape.radius;
         nail.corner = false;
         if (!too_close(in.nails, nail, 2 * shape.radius)) in.nails.push_back(nail);
@@ -97,7 +97,7 @@ AdmissibilityInput random_layout(std::mt19937 &rng, const Shape &shape) {
     return in;
 }
 
-// ---- the dense reference: the previous table, in half micrometres (every length doubled, research D6) ----
+// ---- the dense reference: the previous table, in half micrometers (every length doubled, research D6) ----
 
 Point doubled(const Point &p) {
     const Point q = {2 * p.x, 2 * p.y};
@@ -150,7 +150,7 @@ public:
           allowed_(), bits_(4 * n_ * n_, false) {
         for (std::size_t k = 0; k < n_; ++k) {
             NailGeometry d;
-            d.centre = doubled(in.nails[k].centre);
+            d.center = doubled(in.nails[k].center);
             d.radius = 2 * in.nails[k].radius;
             d.corner = in.nails[k].corner;
             nails_.push_back(d);
@@ -181,8 +181,8 @@ private:
 
     // The four rotation pairs of the unordered pair i < j. The mirrored entries come from the same tangent.
     void compute_pair(std::size_t i, std::size_t j) {
-        const Point &ci = nails_[i].centre;
-        const Point &cj = nails_[j].centre;
+        const Point &ci = nails_[i].center;
+        const Point &cj = nails_[j].center;
         const double dx = static_cast<double>(cj.x - ci.x);
         const double dy = static_cast<double>(cj.y - ci.y);
         const double step = static_cast<double>(min_step_);
@@ -208,7 +208,7 @@ private:
         for (std::size_t k = 0; k < n_; ++k) {
             if (k == i || k == j) continue;
             const double limit = static_cast<double>(nails_[k].radius) + e_half + margin;
-            if (point_segment_distance(nails_[k].centre, t.leave, t.arrive) <= limit) return false;
+            if (point_segment_distance(nails_[k].center, t.leave, t.arrive) <= limit) return false;
         }
         const std::vector<Point> band = offset_segment(t.leave, t.arrive, e_half + margin);
         if (band.size() < 3) return false;
