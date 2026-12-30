@@ -68,7 +68,7 @@ extern "C" DWORD WINAPI loomoraThreadId(HANDLE thread) {
     if (native != NULL)
         return reinterpret_cast<GetThreadIdFn>(native)(thread);
 
-    // Windows 2000 / XP: the documented behaviour of GetThreadId, 0 on failure.
+    // Windows 2000 / XP: the documented behavior of GetThreadId, 0 on failure.
     void *const query = Lookup("ntdll.dll", "NtQueryInformationThread");
     if (query == NULL)
         return 0;

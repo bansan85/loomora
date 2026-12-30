@@ -172,7 +172,7 @@ static NSString *GreetingForInput(NSString *input) {
     return 0.0;
 }
 
-// From the top: the end-of-life banner (when shown), the field, then the greeting centred in the
+// From the top: the end-of-life banner (when shown), the field, then the greeting centered in the
 // rest of the screen.
 - (void)viewDidLayoutSubviews {
     CGRect bounds = self.view.bounds;

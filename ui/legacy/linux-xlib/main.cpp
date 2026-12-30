@@ -3,7 +3,7 @@
 // linked dynamically. The program is built on the machine it runs on.
 //
 // One input line pre-filled "Coucou" (limited to 1,000 characters, Unicode code points, as the
-// GTK UI) and the greeting returned by the C++ backend, wrapped and centred below it; an
+// GTK UI) and the greeting returned by the C++ backend, wrapped and centered below it; an
 // end-of-life banner at the top when the backend says this kernel is no longer maintained. This
 // file only creates the window, runs the event loop, converts between the keys, UTF-8 and the
 // code points drawn, and draws; the greeting, the end-of-life test and its text and the probe
@@ -11,7 +11,7 @@
 // Probe mode is in probe.cpp, the Xft fonts in xftfonts.cpp, the key symbol table in keys.cpp.
 //
 // The Xlib resources (display, window, GC, core font, input method) and the Xft ones (font list,
-// colour, drawing context) are owned by RAII classes, so every path out of main() releases them in
+// color, drawing context) are owned by RAII classes, so every path out of main() releases them in
 // the right order. No exception crosses the Xlib callback (OnXError) or the backend's C API; an
 // exception that reaches main() (out of memory) ends the program with status 1.
 //
@@ -484,7 +484,7 @@ static int OnXError(Display *dpy, XErrorEvent *ev) {
 }
 }
 
-unsigned long AllocColour(Display *dpy, int screen, const char *name, unsigned long fallback) {
+unsigned long AllocColor(Display *dpy, int screen, const char *name, unsigned long fallback) {
     XColor exact;
     XColor screenDef;
     if (XAllocNamedColor(dpy, DefaultColormap(dpy, screen), name, &screenDef, &exact))
@@ -527,7 +527,7 @@ class App {
 
     Block MakeBlock(const std::string &utf8, int avail, bool newlineBreaks);
     void DrawGlyphs(const Block &b, std::size_t from, std::size_t to, int x, int y);
-    void DrawBlock(const Block &b, int left, int avail, int top, bool centred);
+    void DrawBlock(const Block &b, int left, int avail, int top, bool centered);
     void UpdateGreeting();
     void Redraw();
     void DeleteLast();
@@ -672,9 +672,9 @@ void App::DrawGlyphs(const Block &b, std::size_t from, std::size_t to, int x, in
     }
 }
 
-// Draws the lines of a block, each centred (or left aligned) in [left, left + avail], the first
+// Draws the lines of a block, each centered (or left aligned) in [left, left + avail], the first
 // one with its top at `top`. Lines below the window are not sent.
-void App::DrawBlock(const Block &b, int left, int avail, int top, bool centred) {
+void App::DrawBlock(const Block &b, int left, int avail, int top, bool centered) {
     const int lh = LineHeight();
     for (std::size_t i = 0; i < b.lines.size(); i++) {
         const int y = top + static_cast<int>(i) * lh;
@@ -682,7 +682,7 @@ void App::DrawBlock(const Block &b, int left, int avail, int top, bool centred) 
         if (y > height_)
             break;
         const int w = TextWidth(b, b.lines[i].start, b.lines[i].end);
-        if (centred && w < avail)
+        if (centered && w < avail)
             x = left + (avail - w) / 2;
         DrawGlyphs(b, b.lines[i].start, b.lines[i].end, x, y + TextAscent() + 1);
     }
@@ -759,7 +759,7 @@ void App::Redraw() {
     }
     y += fieldH + kMargin;
 
-    // The greeting: centred in the rest of the window, from the top when it does not fit.
+    // The greeting: centered in the rest of the window, from the top when it does not fit.
     {
         const Block greeting = MakeBlock(greeting_, avail, true);
         const int areaH = height_ - kMargin - y;
@@ -896,7 +896,7 @@ int App::Init(const std::string &initialInput) {
     screen_ = DefaultScreen(dpy);
     white_ = WhitePixel(dpy, screen_);
     black_ = BlackPixel(dpy, screen_);
-    bannerBg_ = AllocColour(dpy, screen_, "#FFE9A0", white_);
+    bannerBg_ = AllocColor(dpy, screen_, "#FFE9A0", white_);
     visual_ = DefaultVisual(dpy, screen_);
     cmap_ = DefaultColormap(dpy, screen_);
 
