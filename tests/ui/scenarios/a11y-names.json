@@ -80,7 +80,7 @@
     {"expect_named": "window"},
     {"expect_live": "string.job-text", "setting": "polite"},
     {"expect_live": "string.ready-text", "setting": "polite"},
-    {"expect_live": "string.residual-text", "setting": "polite"},
+    {"expect_live": "string.run-status-text", "setting": "polite"},
     {"expect_live": "string.engine-text", "setting": "polite"},
     {"go": "shell.nav-workshop"},
     {"expect_named": "window"},

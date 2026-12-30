@@ -1296,7 +1296,7 @@ PathSpec.__new__.__defaults__ = (None,)
 PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a String
 PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
 # 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
-# The String makes Start computation enabled.
+# The String makes Start enabled.
 ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, PATH_STRING)
 
 
@@ -2244,23 +2244,20 @@ def check_engine_time():
 # They replace the Compute path scenarios (compute-*.json, deleted) and the engine scenarios of spec 009
 # (compute-engine-*.json, deleted). The engine line (GPU or CPU) is on the Parameters sub-tab of the String tab.
 # The ids that the scenarios name are those of contracts/ui.md, section 4, and of tests/ui/automation-ids.md (String section).
-# The run state is read from the controls of contracts/ui.md (run_finished_steps, run_running_steps, run_stopped_steps):
-# a finished run has Save computation enabled and Stop disabled, a running one has Stop enabled, a stopped one has Start
-# enabled and Stop disabled. The lines shown and the colour are read from the name of string.path-strings, a child of the stage.
-# Open point (T014): contracts/ui.md has no id for the progress text, the stop reason, the lines shown or the support fill.
-def run_finished_steps(timeout_ms):
-    """A finished run: Save computation enabled (a computation is done), then Stop disabled (no run in progress)."""
-    return [{"expect_enabled": "string.save-result-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
+# The run state is read from the text of string.start-button (run_idle_steps, run_running_steps): one button, Start
+# while no run is in progress, Stop while one is. A finished run and a stopped run both read Start. A finished run is
+# saved in the project, a stopped run is not. The text reads Stop from the moment the click starts the run, before the
+# nail rules are saved: run_idle_steps after an invoke waits for the end of the run. The lines shown and the colour are
+# read from the name of string.path-strings, a child of the stage.
+# Open point (T014): contracts/ui.md has no id for the lines shown or the support fill.
+def run_idle_steps(timeout_ms):
+    """No run in progress: the button reads Start and is enabled. The text is waited for, so this also waits for a run to end."""
+    return [{"expect": "string.start-button", "value": "Start", "timeout_ms": timeout_ms}, {"expect_enabled": "string.start-button"}]
 
 
 def run_running_steps(timeout_ms):
-    """A run in progress: Stop enabled."""
-    return [{"expect_enabled": "string.stop-button", "timeout_ms": timeout_ms}]
-
-
-def run_stopped_steps(timeout_ms):
-    """A stopped run: Start enabled again, then Stop disabled."""
-    return [{"expect_enabled": "string.start-button", "timeout_ms": timeout_ms}, {"expect_disabled": "string.stop-button"}]
+    """A run in progress: the button reads Stop and is enabled."""
+    return [{"expect": "string.start-button", "value": "Stop", "timeout_ms": timeout_ms}, {"expect_enabled": "string.start-button"}]
 
 
 ENGINE_DOUBLE_ENV = {"string-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
@@ -2317,7 +2314,7 @@ def string_engine_gpu_usable():
         {"go": "string.tab-run"},
         {"expect_enabled": "string.start-button"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        *run_finished_steps(60000),
+        *run_idle_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
         {"expect": "string.engine-text", "contains": "), ", "timeout_ms": 10000},
@@ -2352,7 +2349,7 @@ def string_engine_gpu_unusable():
         {"expect": "string.engine-text", "value": "Engine: CPU."},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        *run_finished_steps(60000),
+        *run_idle_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
@@ -2378,7 +2375,7 @@ def string_engine_auto_cpu():
         {"expect": "string.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        *run_finished_steps(60000),
+        *run_idle_steps(60000),
         {"go": "string.tab-parameters"},
         {"expect": "string.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
     ]
@@ -2420,7 +2417,7 @@ def string_engine_forced_gpu_refused():
         {"set": "string.engine-combo", "value": "CPU"},
         {"go": "string.tab-run"},
         {"invoke": "string.start-button", "timeout_ms": 10000},
-        *run_finished_steps(180000),
+        *run_idle_steps(180000),
     ]
     return "string-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
 
@@ -2433,8 +2430,8 @@ STRING_SCENARIOS = (
     (
         "string-run-save-stop",
         "String tab run (spec 006, spec 014 US3): the String Test of the path reference opens on Run, Start runs it to Finished, "
-        "Save computation keeps the result, and the Workshop lists it. A second run is stopped, kept and saved. A third run "
-        "disables the parameters and the Start button while it goes on.",
+        "and the finished run is saved in the project: the Workshop lists it. Start reads Stop while a run goes on. A second run "
+        "is stopped and not saved. A third run disables the parameters while it goes on, and Stop ends it.",
         [
             "tests/ui/fixtures/path-reference.loomora is the fixture of spec 006 T045 (python tools/gen_ui_scenarios.py --fixtures "
             "--path-fixture <loomora_path_fixture> writes it, not committed): one 2D frame with one nail layout of at least 2 nails, "
@@ -2442,21 +2439,25 @@ STRING_SCENARIOS = (
             "layout and image, so Start is enabled).",
             "the String Test is opened on the String list. The job reads the saved project, and the page saves the String before "
             "the run starts (Start saves the String, contracts/ui.md, section 4), so the run needs no separate save step.",
-            "the name is typed in string.result-name-box with set (text value). Save computation needs a non-empty name.",
-            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The run of the fixture is short, and the 60 s "
-            "timeout covers a slow machine.",
+            "the name is typed in string.result-name-box with set (text value) before the run. A finished run is saved under it: "
+            "there is no Save step.",
+            "A finished run shows Start again (run_idle_steps: the text of string.start-button is Start and the button is enabled). "
+            "The run of the fixture is short, and the 60 s timeout covers a slow machine. string.run-status-text gives the reason the "
+            "run ended as a sentence, which depends on the algorithm, so only the final period is checked (contains \".\").",
             "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on "
             "the page. The step count of the saved result is not asserted: it is checked by tools/check_path_sequence.py.",
             "the second and third blocks set string.lines-number to 100000 so that the run lasts longer than the poll interval "
             "before Stop is pressed. Not verified by a UI run yet (no UI run was ordered).",
-            "the stopped result of the second block is the second result of the project (id 2): its Workshop start button name "
-            "contains Path stopped. Stop keeps the lines, and the prompt Discard the unsaved computation? appears on Start: the "
-            "Keep button of the prompt keeps the stopped computation (answer Keep before the invoke, as dependents.json does).",
+            "one spool is chosen, so the weaving strategy (string.weaving-group, shown with two or more spools) is absent from the "
+            "Parameters sub-tab. The Compare sequential and interleaved check (string.compare-check) stays disabled with its reason.",
+            "a stopped run is not saved: the Workshop lists no second result (workshop.result2-start-button is absent). Stop keeps "
+            "the lines, and the prompt Discard the unsaved computation? appears on the next Start. Its Keep button keeps the stopped "
+            "computation and starts no run (answer Keep before the invoke, as dependents.json does). The third block answers Discard, "
+            "which starts a new run.",
             "not in this file, for lack of a runner step: the second window of T068, Save refused with zero lines, the "
             "close-window and removal prompts, and the lower-resolution notice under limited memory (no memory simulation step).",
-            "the Compare sequential and interleaved check (string.compare-check) is disabled with its reason, as on the former Compute path "
-            "page. The weaving group is not on the String tab.",
-            "open point: contracts/ui.md has no id for the progress text or the stop reason: a stop is read from Start and Stop, and the reason is not checked.",
+            "open point: contracts/ui.md has no id for the lines shown. A stop is read from the text of string.start-button, and its "
+            "reason and the unsaved part from string.run-status-text (Stopped by you. The computation is not saved.).",
         ],
         [PATH_FIXTURES[0]],
         open_steps(PATH_FIXTURES[0]) + [
@@ -2464,33 +2465,32 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Path test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
-            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            *run_idle_steps(60000),
+            {"expect": "string.run-status-text", "contains": ".", "timeout_ms": 10000},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
             {"go": "string.tab-parameters"},
+            {"expect_absent": "string.weaving-group"},
             {"expect_disabled": "string.compare-check", "reason": "Comparison of the weaving orders: planned"},
             {"set": "string.lines-number", "value": 100000},
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Path stopped"},
-            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_running_steps(30000),
-            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
-            {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(30000),
-            {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
+            {"invoke": "string.start-button", "timeout_ms": 1000},
+            *run_idle_steps(30000),
+            {"expect": "string.run-status-text", "value": "Stopped by you. The computation is not saved.", "timeout_ms": 10000},
             {"answer": "Keep"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_stopped_steps(1000),
-            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            *run_idle_steps(1000),
             {"go": "shell.nav-workshop"},
-            {"expect": "workshop.result2-start-button", "contains": "Path stopped", "timeout_ms": 10000},
+            {"expect_absent": "workshop.result2-start-button", "timeout_ms": 10000},
             {"go": "shell.nav-string"}, {"set": "string.string-list", "value": PATH_STRING},
             {"go": "string.tab-parameters"},
             {"set": "string.lines-number", "value": 100000},
             {"go": "string.tab-run"},
+            {"answer": "Discard"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_running_steps(30000),
             {"go": "string.tab-parameters"},
@@ -2498,10 +2498,8 @@ STRING_SCENARIOS = (
             {"expect_disabled": "string.start-nail-number", "reason": "A computation is running"},
             {"go": "string.tab-run"},
             {"expect_disabled": "string.result-name-box", "reason": "A computation is running"},
-            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
-            {"expect_disabled": "string.start-button", "reason": "A computation is already running"},
-            {"invoke": "string.stop-button", "timeout_ms": 1000},
-            *run_stopped_steps(30000),
+            {"invoke": "string.start-button", "timeout_ms": 1000},
+            *run_idle_steps(30000),
         ],
     ),
     (
@@ -2524,7 +2522,7 @@ STRING_SCENARIOS = (
             "the support Circle 200 is checked first in its editor: its colour is #ffffff, and the outlines of the player "
             "read fill #ffffff (the colour picker is not driven by the runner)",
             "the name box of the result shows New path: the page sets the default when the project holds no result name.",
-            "A finished run has Stop disabled and Save computation enabled (run_finished_steps). The saved "
+            "A finished run shows Start again (run_idle_steps) and is saved in the project. The saved "
             "result is the first result of the project and is listed in the Workshop under its name.",
         ],
         [PATH_UNSAVED_FIXTURES[0]],
@@ -2545,8 +2543,7 @@ STRING_SCENARIOS = (
             {"expect": "string.result-name-box", "value": "New path", "timeout_ms": 10000},
             {"expect_enabled": "string.start-button", "timeout_ms": 10000},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
-            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            *run_idle_steps(60000),
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "New path", "timeout_ms": 10000},
             {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
@@ -2585,8 +2582,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Vector test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
-            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            *run_idle_steps(60000),
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000},
         ],
@@ -2611,7 +2607,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Viewer test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
+            *run_idle_steps(60000),
             {"expect_absent": "string.path-viewer"},
             {"tap": "string.stage", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
             {"expect_absent": "string.path-viewer"},
@@ -2646,7 +2642,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Result view"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
+            *run_idle_steps(60000),
             # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
@@ -2684,7 +2680,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Layer test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
+            *run_idle_steps(60000),
             # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 250},
@@ -2726,7 +2722,7 @@ STRING_SCENARIOS = (
             {"go": "string.tab-run"},
             {"set": "string.result-name-box", "value": "Colour test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
+            *run_idle_steps(60000),
             # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
             {"expect": "string.path-strings", "contains": "lines shown 500", "timeout_ms": 10000},
             {"set": "string.layer-slider", "value": 500},
@@ -2843,15 +2839,17 @@ STRING_SCENARIOS = (
         "string-anchored-run",
         "String tab run with anchored nails (spec 014, FR-025, FR-028): the String Shapes on circle has the image Shapes, which has "
         "anchored rules (a maximum of 300 nails) and no fixed nail set on its support. Its run places anchored nails, and the Run "
-        "sub-tab shows the number placed over the maximum once the placement ends.",
+        "sub-tab shows the number placed over the maximum, under the stage check boxes, once the placement ends.",
         [
             NAILS_SETUP_ASSUMPTION,
             "the image Shapes is a black centred square of half its side on white (nails_image, black): the Edge fill finds its "
             "edges, so the placement places nails along them, inside the support Circle 200 (400 mm). At least 2 nails are "
             "needed (FR-030).",
-            "the anchored count is string.anchored-count-text, Anchored nails placed: <n> of 300 (NAILS_ANCHORED), shown once the "
+            "the anchored count is string.anchored-count-text, Nails placed: <n> of 300 (NAILS_ANCHORED), under the stage check boxes, shown once the "
             "placement ends. "
             "The number placed is not known to this tool: the expect checks the fixed part with contains.",
+            "the stage check boxes Show nails (string.show-nails-check) and Show image (string.show-image-check) are checked by "
+            "default. Show nails is cleared and checked again, so that the box is seen to show and hide the nails.",
             "the run is not longer than the 60 s timeout on the Windows 10 reference machine (SC-009 is measured by the core "
             "benchmark, not here).",
         ],
@@ -2866,9 +2864,13 @@ STRING_SCENARIOS = (
             {"expect_enabled": "string.start-button", "timeout_ms": 10000},
             {"set": "string.result-name-box", "value": "Anchored test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
-            *run_finished_steps(60000),
+            *run_idle_steps(60000),
             {"expect": "string.anchored-count-text", "contains": "of %d" % NAILS_ANCHORED["max_nails"], "timeout_ms": 10000},
-            {"invoke": "string.save-result-button", "timeout_ms": 10000},
+            {"expect": "string.show-nails-check", "value": True},
+            {"expect": "string.show-image-check", "value": True},
+            {"set": "string.show-nails-check", "value": False},
+            {"expect": "string.show-nails-check", "value": False},
+            {"set": "string.show-nails-check", "value": True},
             {"go": "shell.nav-workshop"},
             {"expect": "workshop.result1-start-button", "contains": "Anchored test", "timeout_ms": 10000},
         ],
@@ -4206,8 +4208,8 @@ PAGE_SCENARIOS = (
         "with their reason and cannot be invoked: the Network section (its navigation item), Nail positioning "
         "(the whole Augmented reality group), Transfer (navigation item), the 3D row, the CSV file choice of "
         "the CSV coordinates shape, Workshop (Voice mode), Settings (Voice and Language). The String tab is "
-        "not in that table: Stop is disabled while no run is in progress, and Save computation until a "
-        "computation is done (spec 014, FR-025). The Parameters stay editable and are saved in the project. "
+        "not in that table: its Start button reads Start while no run is in progress, and Stop while one is "
+        "(spec 014, FR-025). The Parameters stay editable and are saved in the project. "
         "Settings lists every feature with its reason.",
         [
             "the reason texts and the feature locations are those of "
@@ -4229,7 +4231,7 @@ PAGE_SCENARIOS = (
             "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on "
             "their section id, the convention of the Export options section, now on the Transfer page "
             "(transfer.export-options-section): settings.workshop-section, workshop.mode-and-pace-section, "
-            "compute.weaving-and-limits-section, compute.quality-and-engine-section. The Workshop expander is "
+            "string.weaving-and-limits-section, string.quality-and-engine-section. The Workshop expander is "
             "inside the player, which is shown only once a result is started (workshop.result1-start-button, the "
             "one result of the basic fixture), so that step comes first. Each is invoked once per page visit, a "
             "restart or a new page visit collapses them again",
@@ -4273,12 +4275,11 @@ PAGE_SCENARIOS = (
             "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point "
             "(nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync "
             "opens the file without asking. An answer step failed with no dialog",
-            "String tab: the Interleaved weaving choice of spec 006 (FR-018) and the solid-shapes choice of the "
-            "image type have no control in contracts/ui.md, so they are not checked here (open point, T014). "
+            "String tab: the weaving strategy (string.weaving-group, spec 006 FR-018) is shown with two or more spools, and the String Test of refgen/basic.loomora has three, "
+            "so its Sequential and Interleaved radio buttons are checked enabled. The solid-shapes choice of the image type has no control in contracts/ui.md, so it is not checked here (open point, T014). "
             "Image type is set on Images > Source.",
-            "String tab: Save computation (string.save-result-button) is disabled until a computation is done, "
-            "and Stop (string.stop-button) while no run is in progress. The reasons are those of the former "
-            "Compute path page.",
+            "String tab: string.start-button reads Start while no run is in progress, and Stop only while a run goes on (run_idle_steps). "
+            "No Stop or Save control is checked here.",
             "Images: the Density method is one of the choices of Anchored nails "
             "(images.anchored-density-poisson-radio). The image is imported with +, its editor opens on Source "
             "(images.edit-name-box), its type is set to Photograph on Source (images.edit-type-combo), then "
@@ -4345,9 +4346,11 @@ PAGE_SCENARIOS = (
             {"set": "string.string-list", "value": "Test", "timeout_ms": 10000},
             {"expect": "string.name-box", "value": "Test", "timeout_ms": 10000},
             {"go": "string.tab-run"},
-            {"expect_disabled": "string.stop-button", "reason": "No computation is running."},
-            {"expect_disabled": "string.save-result-button", "reason": "Run the computation first"},
+            *run_idle_steps(10000),
             {"go": "string.tab-parameters"},
+            {"invoke": "string.weaving-and-limits-section"},
+            {"expect_enabled": "string.sequential-radio"},
+            {"expect_enabled": "string.interleaved-radio"},
             {"set": "string.lines-number", "value": 400},
             {"expect": "string.lines-number", "value": 400},
             {"invoke": "string.quality-and-engine-section"},
@@ -4941,7 +4944,7 @@ PAGE_SCENARIOS = (
             {"expect_named": "window"},
             {"expect_live": "string.job-text", "setting": "polite"},
             {"expect_live": "string.ready-text", "setting": "polite"},
-            {"expect_live": "string.residual-text", "setting": "polite"},
+            {"expect_live": "string.run-status-text", "setting": "polite"},
             {"expect_live": "string.engine-text", "setting": "polite"},
             {"go": "shell.nav-workshop"},
             {"expect_named": "window"},
