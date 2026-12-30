@@ -97,8 +97,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private uint? _image;
     private uint? _string;
     private uint[] _spools = Array.Empty<uint>();
-    // The nails of the job after its last advance call (JobsEntry: the layout nails, or the anchored nails placed).
-    private long _nails;
 
     public PathComputationSession()
     {
@@ -217,7 +215,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
         _ui = SynchronizationContext.Current;
         _job = job;
-        _nails = 0;
         EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
@@ -349,10 +346,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The String the job was started for, or null without a job.
     public uint? JobString => HasJob ? _string : null;
 
-    // The nails of the job (spec 014, FR-025): the layout nails of a fixed set, or the anchored nails placed once the placement step has
-    // ended. Read after each advance call, so it is the count of the last call. Null without a job.
-    public long? NailCount() => HasJob ? _nails : null;
-
     // The spool of the job, or null without a job: the first of the request's spools array, in weaving order. Its color, opacity and
     // diameter are the ones of every string of the job (JobStage.SetPath).
     public uint? JobSpool => HasJob && _spools.Length > 0 ? _spools[0] : null;
@@ -434,14 +427,12 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             while (true)
             {
                 Native.LoomoraPathProgress progress;
-                long nails;
                 lock (_gate)
                 {
                     rc = Native.PathJobAdvance(job, LinesPerCall, _callbackPointer, 0);
                     progress = ReadProgress(job);
-                    nails = Native.PathJobNailCount(job);
                 }
-                Post(() => Apply(progress, nails));
+                Post(() => Apply(progress));
                 if (rc != 0 || progress.Phase == PhaseFinished || progress.Phase == PhaseStopped)
                     break;
             }
@@ -473,9 +464,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         RaiseChanged();
     }
 
-    private void Apply(Native.LoomoraPathProgress progress, long nails)
+    private void Apply(Native.LoomoraPathProgress progress)
     {
-        _nails = nails;
         Phase = progress.Phase;
         StopReason = progress.StopReason;
         Lines = progress.Lines;
@@ -505,7 +495,6 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         Level = 0;
         CanvasWidth = 0;
         CanvasHeight = 0;
-        _nails = 0;
         Error = null;
         EngineJson = null;
         _freeWhenDone = false;

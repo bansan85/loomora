@@ -906,12 +906,6 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobStepCount(nint job);
 
-    // The nails of the job (spec 014, contracts/c-api.md section 2): the layout nails, or the anchored nails placed once the
-    // placement step has ended. Negative when the job is null.
-    [LibraryImport(Library, EntryPoint = "loomora_path_job_nail_count")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    internal static partial long PathJobNailCount(nint job);
-
     [LibraryImport(Library, EntryPoint = "loomora_path_job_read_steps")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobReadSteps(nint job, ulong first, nuint count, LoomoraStep* output);
