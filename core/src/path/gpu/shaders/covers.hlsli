@@ -1,7 +1,7 @@
 // Path computation on the GPU (spec 009, research D4, D5): the coverage test of greedy.cpp (covers) and the band of
-// pixels that a segment can cover. Offers covers_test, segment_of, band_of, band_span, band_cell and doubled_centre.
+// pixels that a segment can cover. Offers covers_test, segment_of, band_of, band_span, band_cell and doubled_center.
 // Hides the 64-bit products of the test and the float bounds of the band. The band is a superset of the covered
-// pixels, so the exact test decides. Coordinates are doubled micrometres, as in the CPU test.
+// pixels, so the exact test decides. Coordinates are doubled micrometers, as in the CPU test.
 //
 // COVERS_FLOAT_PREFILTER (0 by default) turns on a float decision of the middle case of covers_test. The exact test
 // runs whenever the float bound cannot decide.
@@ -15,7 +15,7 @@
 #define COVERS_FLOAT_PREFILTER 0
 #endif
 
-// A segment in micrometres, from the leave point (lx, ly) to the arrive point (ax, ay).
+// A segment in micrometers, from the leave point (lx, ly) to the arrive point (ax, ay).
 struct Segment
 {
     int lx;
@@ -56,8 +56,8 @@ int floor_div(int n, int d)
     return n >= 0 ? (int)quotient : -(int)quotient;
 }
 
-// Doubled centre, in micrometres, of pixel index on an axis with the given origin and pixel size.
-int doubled_centre(int origin_um, int pixel_um, int index)
+// Doubled center, in micrometers, of pixel index on an axis with the given origin and pixel size.
+int doubled_center(int origin_um, int pixel_um, int index)
 {
     return 2 * origin_um + (2 * index + 1) * pixel_um;
 }
@@ -100,8 +100,8 @@ int cross_class_float(int px, int py, int dx, int dy, int e)
 }
 #endif
 
-// Coverage test on doubled coordinates (covers of greedy.cpp, research D4). True when the centre (cx, cy) lies within
-// e of the segment from (ax, ay) to (bx, by), the distance in doubled units, so e / 2 micrometres. Preconditions: e is
+// Coverage test on doubled coordinates (covers of greedy.cpp, research D4). True when the center (cx, cy) lies within
+// e of the segment from (ax, ay) to (bx, by), the distance in doubled units, so e / 2 micrometers. Preconditions: e is
 // not negative, and each coordinate and each difference of two of them fits 32 bits (layout.hlsli bounds).
 bool covers_test(int cx, int cy, int ax, int ay, int bx, int by, int e)
 {
@@ -141,7 +141,7 @@ bool covers_test(int cx, int cy, int ax, int ay, int bx, int by, int e)
     return inside;
 }
 
-// The band of segment s on canvas c (research D4): the bounding box of the pixel centres within e of the segment,
+// The band of segment s on canvas c (research D4): the bounding box of the pixel centers within e of the segment,
 // widened by one pixel. The margin covers the float error of band_span.
 Band band_of(Canvas c, Segment s)
 {
@@ -163,9 +163,9 @@ Band band_of(Canvas c, Segment s)
 }
 
 // The span of line t of band b for segment s (research D4): the first and last index u of the other axis that can
-// hold a covered centre. Returns false when the line has no such index. Let d_dom be the segment component along the
+// hold a covered center. Returns false when the line has no such index. Let d_dom be the segment component along the
 // line axis (the larger one) and d_min the other one, p the doubled offset of the line from the leave point and w the
-// doubled offset of a span centre from the leave point. A covered centre satisfies |w d_dom - p d_min| <= e |d|, which
+// doubled offset of a span center from the leave point. A covered center satisfies |w d_dom - p d_min| <= e |d|, which
 // gives the float bounds below. The float error stays below 2^-22 of the canvas extent in pixels, so the margin holds.
 bool band_span(Canvas c, Segment s, Band b, int t, out int u0, out int u1)
 {
@@ -179,7 +179,7 @@ bool band_span(Canvas c, Segment s, Band b, int t, out int u0, out int u1)
     const int span_leave = b.columns ? s.ly : s.lx;
     const float pixel = (float)c.pixel_um;
     const float reach = (float)c.string_diameter * sqrt((float)dx * (float)dx + (float)dy * (float)dy);
-    const float offset_times_min = (float)(doubled_centre(line_origin, c.pixel_um, t) - 2 * line_leave) * (float)d_min;
+    const float offset_times_min = (float)(doubled_center(line_origin, c.pixel_um, t) - 2 * line_leave) * (float)d_min;
     const float q1 = d_dom == 0 ? 0.0f : (offset_times_min - reach) / (float)d_dom;
     const float q2 = d_dom == 0 ? 0.0f : (offset_times_min + reach) / (float)d_dom;
     const float base = (float)(2 * (span_leave - span_origin)) / pixel;

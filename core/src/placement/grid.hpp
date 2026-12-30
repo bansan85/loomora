@@ -1,6 +1,6 @@
 // Uniform grid of the accepted nails for the distance checks (spec 005, research R9). The cells
 // have the size d_min, so every accepted point closer than d_min to a candidate lies in one of the
-// 3 x 3 cells around the candidate's cell. Coordinates and distances are integer micrometres; the
+// 3 x 3 cells around the candidate's cell. Coordinates and distances are integer micrometers; the
 // distances are compared squared, so there is no sqrt. The coordinates must be within 1e9 um in
 // magnitude (the frame limit is 10,000 mm), which keeps the squared distances in 64 bits. Header
 // only, internal, never installed.
@@ -18,7 +18,7 @@ namespace placement {
 
 class DistanceGrid {
   public:
-    // min_distance_um: the minimum distance in micrometres. A value below 1 is raised to 1, so the
+    // min_distance_um: the minimum distance in micrometers. A value below 1 is raised to 1, so the
     // cell index is always defined; the caller checks that the distance is greater than 0.
     explicit DistanceGrid(std::int64_t min_distance_um)
         : d_(min_distance_um < 1 ? 1 : min_distance_um), d2_(d_ * d_), count_(0) {}

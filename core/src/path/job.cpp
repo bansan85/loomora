@@ -1,6 +1,6 @@
 // Path computation, job (spec 006): see job.hpp.
 //
-// Coordinates: the project is in millimetres, origin at the centre of the frame's bounding box, X right, Y up
+// Coordinates: the project is in millimeters, origin at the center of the frame's bounding box, X right, Y up
 // (requirements section 4, FR-015). The canvas rows of canvas.cpp and greedy.cpp grow with Y, so canvas row 0 is the
 // bottom of the frame: the target is turned upside down when it is converted to luma, so that its top row lands on
 // the last canvas row (research D2).
@@ -255,7 +255,7 @@ const char *kind_name_of(placement::NailKind kind) {
     }
 }
 
-// The outline or an exclusion of the frame, in integer micrometres.
+// The outline or an exclusion of the frame, in integer micrometers.
 Polygon polygon_um(const format::model::Shape &shape) {
     Polygon out;
     out.reserve(shape.polyline.size());
@@ -285,7 +285,7 @@ std::vector<std::uint8_t> adjusted_target(const std::uint8_t *rgba, std::uint32_
 }
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of
-// the frame's proportions (frame_window, so that the image is not stretched), as luma over the support colour
+// the frame's proportions (frame_window, so that the image is not stretched), as luma over the support color
 // `background` with the rows turned upside down: row 0 is the bottom of the frame. The result has win.w by win.h
 // entries. `alpha` receives the alpha of each of these pixels, in the same order.
 std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw,
@@ -319,8 +319,8 @@ std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma, 
     return layers;
 }
 
-// The absorbance planes of the target for the colour model (colour separation, canvas.hpp): for each channel, the
-// adjusted target composited over the support colour, cut to the window and turned upside down as luma_of_target does,
+// The absorbance planes of the target for the color model (color separation, canvas.hpp): for each channel, the
+// adjusted target composited over the support color, cut to the window and turned upside down as luma_of_target does,
 // box-resampled to nx by ny pixels, then converted to the target absorbance of each value. planes[c] receives nx * ny
 // entries, row by row.
 void target_absorbance_planes(const std::vector<std::uint8_t> &adjusted, std::uint32_t tw, const ImageWindow &win,
@@ -346,8 +346,8 @@ void target_absorbance_planes(const std::vector<std::uint8_t> &adjusted, std::ui
     }
 }
 
-// The ink of a spool for the colour model (greedy.hpp): the absorbance of one layer of its colour at the transparency
-// of the job. The colour is "#rrggbb", read as background_rgb_of reads it (canvas.hpp).
+// The ink of a spool for the color model (greedy.hpp): the absorbance of one layer of its color at the transparency
+// of the job. The color is "#rrggbb", read as background_rgb_of reads it (canvas.hpp).
 Ink ink_of_spool(const std::string &colour, double transparency) {
     std::uint8_t rgb[3];
     background_rgb_of(colour, rgb);
@@ -471,7 +471,7 @@ placement::MotifRequest motif_request_of(const json::Value &rules, bool solid,
     return request;
 }
 
-// True when the nail centre (x_um, y_um) lies inside the outline of the geometry and in none of its
+// True when the nail center (x_um, y_um) lies inside the outline of the geometry and in none of its
 // exclusions.
 bool inside_frame(const placement::Geometry &geometry, std::int64_t x_um, std::int64_t y_um) {
     const double x = static_cast<double>(x_um) / 1000.0;
@@ -572,7 +572,7 @@ placement::Raster placement_raster_of(const std::vector<std::uint8_t> &luma,
     return raster;
 }
 
-// The points of an outline or an exclusion, in millimetres.
+// The points of an outline or an exclusion, in millimeters.
 std::vector<placement::Point> points_mm_of(const format::model::Shape &shape) {
     std::vector<placement::Point> out;
     out.reserve(shape.polyline.size());
@@ -584,7 +584,7 @@ std::vector<placement::Point> points_mm_of(const format::model::Shape &shape) {
 }
 
 // The geometry of the placement of an anchored String (placement/params.hpp): the frame box,
-// centred on the origin, its outline and exclusions, and the raster of the target.
+// centered on the origin, its outline and exclusions, and the raster of the target.
 placement::Geometry placement_geometry_of(const format::model::Frame &frame,
                                           placement::Raster raster) {
     placement::Geometry g;
@@ -682,7 +682,7 @@ class ElapsedTimer {
 
 const std::int64_t kLayerUnits = 256; // one string layer, in the Q8 units of the canvas (greedy.hpp)
 const double kPi = 3.14159265358979323846;
-const double kLatticeToleranceUm = 3.0; // the rounding of two lattice nodes to micrometres moves their distance by less
+const double kLatticeToleranceUm = 3.0; // the rounding of two lattice nodes to micrometers moves their distance by less
 
 // The fill patterns a vector run draws (ADR 0025). kVectorNone is the pattern of a photographic request.
 enum VectorPattern { kVectorNone, kVectorHatching, kVectorTriangulation, kVectorPolygonal, kVectorEulerian };
@@ -823,7 +823,7 @@ std::vector<placement::Nail> nails_of(const std::vector<NailGeometry> &geometry)
     return nails;
 }
 
-// Distance of two nail centres, rounded half up to whole micrometres (research R-13).
+// Distance of two nail centers, rounded half up to whole micrometers (research R-13).
 std::int64_t distance_um(const placement::Nail &a, const placement::Nail &b) {
     const double dx = static_cast<double>(a.x_um - b.x_um), dy = static_cast<double>(a.y_um - b.y_um);
     return static_cast<std::int64_t>(std::floor(::hypot(dx, dy) + 0.5));
@@ -854,7 +854,7 @@ std::size_t edge_shape_of(const std::vector<VectorShape> &shapes, const placemen
 // candidate. The candidates are taken in generator order and each one is treated alone. A candidate
 // stands for the layout nail at its exact coordinates when there is one (nails at equal coordinates
 // are one nail, research R-13). A candidate closer than `min_distance_um` (the distance rounded to
-// whole micrometres, as the check of the strings reads it) to a layout nail, or to the support
+// whole micrometers, as the check of the strings reads it) to a layout nail, or to the support
 // `outline` (nails_clear_of_edge), is refused. The others are added, or they stand for the added
 // nail at their coordinates. `layout` holds the nails of the layout, which are never changed.
 // Deterministic: the layout is searched by x then index, with no hash container and no pointer
@@ -1111,7 +1111,7 @@ std::vector<std::size_t> hatching_members(const std::vector<NailGeometry> &geome
 }
 
 // Groups the nails at the positions `members` of `nails` by their position across the lines of a hatching motif (two
-// nails of one line differ by a micrometre or two, two lines by the step), sorts each group along the line and takes the
+// nails of one line differ by a micrometer or two, two lines by the step), sorts each group along the line and takes the
 // nails two by two: each pair is a part (research R-05). The two end nails of a part come as a pair on a line of the
 // motif. The nails outside `members` take no part. Used for the members of a motif layout and for all the candidates of
 // a contour run.
@@ -1441,7 +1441,7 @@ std::int64_t floor_div(std::int64_t a, std::int64_t b) {
 }
 
 // Takes one string layer from each pixel of the shape that the string from a to b crosses (research D4): the pixels
-// whose centre lies within half a string diameter e of the segment. The canvas is the one of the run, row by row.
+// whose center lies within half a string diameter e of the segment. The canvas is the one of the run, row by row.
 void subtract_string(std::vector<std::int64_t> &residual, const std::vector<bool> &mask, const GreedyCanvas &canvas,
                      std::int64_t e, const Point &a, const Point &b) {
     const std::int64_t width = canvas.width, height = canvas.height, pixel = canvas.pixel_um;
@@ -1453,14 +1453,14 @@ void subtract_string(std::vector<std::int64_t> &residual, const std::vector<bool
     const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y);
     const double len = ::hypot(dx, dy);
     for (std::int64_t iy = y0; iy <= y1; ++iy) {
-        const std::int64_t cy = 2 * oy + (2 * iy + 1) * pixel; // doubled micrometres, as covers_pixel reads them
+        const std::int64_t cy = 2 * oy + (2 * iy + 1) * pixel; // doubled micrometers, as covers_pixel reads them
         const double yc = static_cast<double>(cy) / 2.0;
         std::int64_t xa = x0, xb = x1;
         if (dy == 0.0) {
             if (std::fabs(yc - static_cast<double>(a.y)) > static_cast<double>(e))
                 continue;
         } else {
-            // The centres within e / 2 of the line of the segment lie in this band of the row, widened by a pixel.
+            // The centers within e / 2 of the line of the segment lie in this band of the row, widened by a pixel.
             const double xl = static_cast<double>(a.x) + (yc - static_cast<double>(a.y)) * dx / dy;
             const double half = (static_cast<double>(e) / 2.0) * len / std::fabs(dy) + static_cast<double>(pixel);
             const double lo = std::floor((xl - half - static_cast<double>(ox)) / static_cast<double>(pixel)) - 1.0;
@@ -1488,14 +1488,14 @@ struct Job::Impl {
     std::uint32_t spool_id;
     Weaving weaving;                           // how the spools are woven (the strategy of the request)
     std::vector<std::uint32_t> spool_ids;      // the spools of the request, in request order
-    std::vector<std::int64_t> spool_length_um; // the string drawn on each spool, micrometres, in request order
+    std::vector<std::int64_t> spool_length_um; // the string drawn on each spool, micrometers, in request order
     std::uint64_t line_count;
     std::uint32_t level;
     std::uint32_t canvas_w;
     std::uint32_t canvas_h;
     std::vector<std::uint32_t> nail_ids; // identifier of each nail index
     std::unique_ptr<AdmissibilityTable> table;
-    RegionGeometry region; // the frame outline and exclusions, micrometres (research D6)
+    RegionGeometry region; // the frame outline and exclusions, micrometers (research D6)
     Grid grid;             // the canvas grid of the run
     GreedyInput input;                     // canvas, table, nails and string of the run, moved into search at the first run
     std::unique_ptr<LineSearch> search;    // the run, kept between the advance calls (research D8)
@@ -1532,7 +1532,7 @@ struct Job::Impl {
     std::uint64_t v_left_out = 0;           // pattern strings left out for a missing end nail (FR-008)
     std::vector<VectorStep> v_steps;        // the strings drawn so far
     Rotation v_rotation = kClockwise;       // the rotation the string reached its last nail with
-    std::int64_t v_length_um = 0;           // the length of the strings drawn, micrometres
+    std::int64_t v_length_um = 0;           // the length of the strings drawn, micrometers
     bool v_contour_run = false;             // a contour layout run, which adds the nails the pattern needs (FR-019 b)
     ContourCandidates v_contour;            // its candidates and the nails it added, empty unless v_contour_run
 
@@ -1747,7 +1747,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         Adjustments adjustments = adjustments_of(adj);
         adjustments.solid = image_type_is_solid(image_entry);
         const json::Value *rules = checked.anchored ? &checked.anchored_rules : nullptr;
-        // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
+        // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometer). Every
         // step of the job uses it, so the nail spacing, the admissibility and the canvas use it.
         // shortcut: all spools use the first spool's diameter and opacity, per-spool values needed when spools differ
         const double diameter_mm = spool->spool.diameter_mm;
@@ -1829,15 +1829,15 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
         const ImageWindow window = frame_window(tw, th, width_um, height_um);
-        // The support colour: the target is composited over it, for one spool and for several (canvas.hpp).
+        // The support color: the target is composited over it, for one spool and for several (canvas.hpp).
         std::uint8_t background[3];
         background_rgb_of(frame->frame.background, background);
         std::vector<std::uint8_t> alpha;
         const std::vector<std::uint8_t> luma =
             luma_of_target(target, tw, th, window, adjustments, background, alpha);
         if (rq.spools.size() > 1) {
-            // Several spools: the search separates the colours, with one residual per channel, so the luma layers
-            // stay unused by the run (colour separation).
+            // Several spools: the search separates the colors, with one residual per channel, so the luma layers
+            // stay unused by the run (color separation).
             target_absorbance_planes(adjusted_target(target, tw, th, adjustments), tw, window, background,
                                      adjustments.solid, size.nx, size.ny, canvas.target_absorbance);
         } else {
@@ -1897,7 +1897,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             }
         } else {
             s.layout_nail_count = nails_table.size();
-            // The nails of the layout in micrometres (research D6, D7).
+            // The nails of the layout in micrometers (research D6, D7).
             std::vector<NailGeometry> nails;
             std::vector<Point> centres;
             nails.reserve(nails_table.size());
@@ -2369,7 +2369,7 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.EndObject();
     w.EndArray();
     // Every spool of the request, in request order. The length is research D10: the length used, rounded up to the
-    // millimetre (the length is a whole number of micrometres).
+    // millimeter (the length is a whole number of micrometers).
     w.Key("spools");
     w.StartArray();
     for (std::size_t k = 0; k < s.spool_ids.size(); ++k) {

@@ -1,7 +1,7 @@
 // Path computation, project checks (spec 006): see check.hpp.
 //
 // The rules are checked in the order of the request table of data-model.md. The compute.json entry is read here
-// (jobs::validate, ADR 0029) and its normalised document is kept for the job.
+// (jobs::validate, ADR 0029) and its normalized document is kept for the job.
 #include "path/check.hpp"
 
 #include <cstring>
@@ -47,8 +47,8 @@ std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *r
     return LOOMORA_ERR_INVALID_ITEM;
 }
 
-// The compute.json entry of the project, checked and normalised by the jobs module (ADR 0029),
-// parsed into doc. Returns the normalised text. The reader does not validate this entry. A
+// The compute.json entry of the project, checked and normalized by the jobs module (ADR 0029),
+// parsed into doc. Returns the normalized text. The reader does not validate this entry. A
 // FormatError is thrown when the entry is wrong.
 std::string read_compute(const format::ProjectReader &project, json::Document &doc) {
     auto entry = project.find_entry(jobs::kEntryName);
@@ -105,7 +105,7 @@ const json::Value *member(const json::Value &object, const char *name) {
     return it == object.MemberEnd() ? nullptr : &it->value;
 }
 
-// layouts.<lid>.min_distance_mm of the normalised compute.json (the single home of the minimum step, ADR 0029).
+// layouts.<lid>.min_distance_mm of the normalized compute.json (the single home of the minimum step, ADR 0029).
 double min_distance_of(const json::Document &doc, std::uint32_t layout) {
     const json::Value *layouts = member(doc, "layouts");
     const json::Value *entry = layouts != nullptr ? member(*layouts, json::dec(layout).c_str()) : nullptr;
@@ -115,7 +115,7 @@ double min_distance_of(const json::Document &doc, std::uint32_t layout) {
     return value->GetDouble();
 }
 
-// The anchored set of a String (strings.<id>.anchored of the normalised compute.json): its id, or
+// The anchored set of a String (strings.<id>.anchored of the normalized compute.json): its id, or
 // null when the String names none.
 const json::Value *anchored_set_of(const json::Document &doc, std::uint32_t string_id) {
     const json::Value *strings = member(doc, "strings");
@@ -124,7 +124,7 @@ const json::Value *anchored_set_of(const json::Document &doc, std::uint32_t stri
     return entry != nullptr ? member(*entry, "anchored") : nullptr;
 }
 
-// True when the image is solid shapes (images.<id>.adjustments.type of the normalised
+// True when the image is solid shapes (images.<id>.adjustments.type of the normalized
 // compute.json).
 bool is_solid_image(const json::Document &doc, std::uint32_t image) {
     const json::Value *images = member(doc, "images");
@@ -136,7 +136,7 @@ bool is_solid_image(const json::Document &doc, std::uint32_t image) {
            std::strcmp(type->GetString(), "solid_shapes") == 0;
 }
 
-// The number of the member `name` of `object`. jobs::validate has checked the normalised
+// The number of the member `name` of `object`. jobs::validate has checked the normalized
 // compute.json, so a missing member is a FormatError.
 double number_member(const json::Value &object, const char *name) {
     const json::Value *value = member(object, name);
@@ -185,8 +185,8 @@ void add_copy(json::Document &object, const char *name, const json::Value &value
     object.AddMember(key, copy, object.GetAllocator());
 }
 
-// True when the centre (x, y) of a nail lies inside the support, or at most `tolerance` beyond its
-// edge: the centre test of the nails-within-frame rule of the format (composition/fit.hpp). The disc
+// True when the center (x, y) of a nail lies inside the support, or at most `tolerance` beyond its
+// edge: the center test of the nails-within-frame rule of the format (composition/fit.hpp). The disc
 // of the nail may cross the edge.
 bool inside_support(const format::Polygon &outline, double x, double y, double tolerance) {
     return outline.contains(x, y) || outline.near_boundary(x, y, tolerance);
@@ -384,7 +384,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             // At least 2 of them, and the start nail among them.
             if (out->nails.size() < 2)
                 return refuse(msg, cap, given ? "nails" : "layout", "at least 2 nails are needed");
-            // The layout nails are stored relative to the support centre (research D1, D6): the
+            // The layout nails are stored relative to the support center (research D1, D6): the
             // offset of the layout moves them to their place on the support. The nails of the
             // request are already on the support.
             if (out->has_string && !given) {
@@ -393,7 +393,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
                     out->nails.y[i] += layout->layout.y_mm;
                 }
             }
-            // The centre of each nail must lie inside the support (FR-011), as the format requires
+            // The center of each nail must lie inside the support (FR-011), as the format requires
             // of a layout on its frame. The nails of the request and of a String get the same
             // check: no layout check covers them.
             if (out->has_string || given) {
@@ -424,7 +424,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         out->min_distance_mm = out->anchored ? number_member(*rules, "min_distance_mm")
                                              : min_distance_of(out->compute, out->layout);
 
-        // The string is the diameter of the spool of the job (research D15), at least 1 micrometre. The request's
+        // The string is the diameter of the spool of the job (research D15), at least 1 micrometer. The request's
         // string_diameter_mm is range-checked by the request and not used.
         if (mm_to_um(spool->spool.diameter_mm) < 1)
             return refuse(msg, cap, "string_diameter_mm", "the string diameter is too small");

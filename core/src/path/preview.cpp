@@ -16,10 +16,10 @@ namespace path {
 
 namespace {
 
-// The colour of a nail: an opaque grey disc. The strings are drawn over it (preview.hpp, the drawing rule).
+// The color of a nail: an opaque gray disc. The strings are drawn over it (preview.hpp, the drawing rule).
 const std::uint8_t kNailRgb[3] = {128, 128, 128};
 
-// The pixel that holds a point `mm_from_edge` millimetres from the edge of the box, clamped to the drawing.
+// The pixel that holds a point `mm_from_edge` millimeters from the edge of the box, clamped to the drawing.
 std::int64_t pixel_of(double mm_from_edge, double scale, std::int64_t size) {
     const double p = std::floor(mm_from_edge * scale);
     if (p < 0.0)
@@ -58,7 +58,7 @@ template <class Plot> void draw_line(std::int64_t x0, std::int64_t y0, std::int6
     }
 }
 
-// The inks of the drawing: `inks`, or the spool colour spool_rgb as the one ink when `inks` is empty.
+// The inks of the drawing: `inks`, or the spool color spool_rgb as the one ink when `inks` is empty.
 std::vector<PreviewInk> inks_of(const PreviewInput &input) {
     if (!input.inks.empty())
         return input.inks;
@@ -69,8 +69,8 @@ std::vector<PreviewInk> inks_of(const PreviewInput &input) {
 }
 
 // The string between two consecutive steps (research D5): the tangent of their effective circles, radius R + e / 2
-// in micrometres as the job computes it, read on the side of each rotation. A pair without a tangent (not produced
-// by a job) gives the segment between the two nail centres.
+// in micrometers as the job computes it, read on the side of each rotation. A pair without a tangent (not produced
+// by a job) gives the segment between the two nail centers.
 PreviewSegment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
     const std::int64_t half_e = mm_to_um(string_diameter_mm) / 2;
     const Circle c_from = {{mm_to_um(from.nail.x), mm_to_um(from.nail.y)}, mm_to_um(from.nail.radius) + half_e};
@@ -116,8 +116,8 @@ std::vector<std::vector<std::uint32_t> > layers_of(const PreviewInput &input, st
     return layers;
 }
 
-// The nail flag of each pixel of a width by height grid over the frame box: 1 when the pixel centre lies within the radius
-// of a nail centre, else 0. Each nail is tested on the pixels of its box only.
+// The nail flag of each pixel of a width by height grid over the frame box: 1 when the pixel center lies within the radius
+// of a nail center, else 0. Each nail is tested on the pixels of its box only.
 std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
     const std::int64_t w = width;
     const std::int64_t h = height;
@@ -125,7 +125,7 @@ std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t widt
     const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
     std::vector<std::uint8_t> on(static_cast<std::size_t>(w * h), 0u);
     for (const PreviewPoint &nail : input.nails) {
-        // The nail centre in millimetres from the left and from the top edge of the box.
+        // The nail center in millimeters from the left and from the top edge of the box.
         const double left = nail.x + input.half_width_mm;
         const double top = input.half_height_mm - nail.y;
         const std::int64_t x_first = pixel_of(left - nail.radius, scale_x, w);
@@ -134,7 +134,7 @@ std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t widt
         const std::int64_t y_last = pixel_of(top + nail.radius, scale_y, h);
         for (std::int64_t y = y_first; y <= y_last; ++y) {
             for (std::int64_t x = x_first; x <= x_last; ++x) {
-                // The pixel centre, in millimetres from the nail centre.
+                // The pixel center, in millimeters from the nail center.
                 const double dx = (static_cast<double>(x) + 0.5) / scale_x - left;
                 const double dy = (static_cast<double>(y) + 0.5) / scale_y - top;
                 if (dx * dx + dy * dy <= nail.radius * nail.radius)
@@ -147,7 +147,7 @@ std::vector<std::uint8_t> nails_of(const PreviewInput &input, std::uint32_t widt
 
 // The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel covers grid pixels, and
 // is the grid pixel itself when the sizes are equal. The grid is at least as large as the output. The rule is the one of
-// PreviewInput: a grid pixel is under the nail colour on a nail pixel and under the support colour elsewhere, and keeps
+// PreviewInput: a grid pixel is under the nail color on a nail pixel and under the support color elsewhere, and keeps
 // T_c = exp(-sum_s n_s d_s,c) of it. A channel of an output pixel is the mean over its grid pixels of under * T_c,
 // rounded half up.
 PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,

@@ -743,7 +743,7 @@ DeviceStatus D3D12Device::Impl::submit_and_wait() {
     ID3D12CommandList *lists[] = {list.get()};
     queue->ExecuteCommandLists(1, lists);
     const std::uint64_t value = fence_value + 1;
-    status = check_submission(queue->Signal(fence.get(), value), "Signalling the fence");
+    status = check_submission(queue->Signal(fence.get(), value), "Signaling the fence");
     if (!status.ok) {
         return status;
     }

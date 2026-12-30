@@ -1,5 +1,5 @@
 // Path computation, preview (spec 006, FR-008, research D4, D10): the RGBA8 drawing of the string on the support
-// colour, in the spool colour, over the nails in grey, with the longer side at most max_side pixels, rasterised with
+// color, in the spool color, over the nails in gray, with the longer side at most max_side pixels, rasterized with
 // integer lines. The input is the minimal set the drawing needs (the nail and the rotation of each step, the nails,
 // the string diameter and the frame box), so the drawing does not depend on the job (T051).
 #ifndef LOOMORA_PATH_PREVIEW_HPP
@@ -14,7 +14,7 @@
 namespace loomora {
 namespace path {
 
-// A nail in millimetres: the frame centre is the origin, X to the right, Y up (requirements §4). The radius is half
+// A nail in millimeters: the frame center is the origin, X to the right, Y up (requirements §4). The radius is half
 // the nail diameter.
 struct PreviewPoint {
     double x;
@@ -30,7 +30,7 @@ struct PreviewVisit {
     std::size_t spool = 0;
 };
 
-// The colour of one ink, a spool colour of the drawing (PreviewInput::inks).
+// The color of one ink, a spool color of the drawing (PreviewInput::inks).
 struct PreviewInk {
     std::uint8_t rgb[3];
 };
@@ -39,17 +39,17 @@ struct PreviewInk {
 // circles (radius nail radius + string_diameter_mm / 2), on the side given by the rotation of each step. `visits`
 // holds the steps in order (visits[0] is the start). `nails` holds every nail of the job, each drawn as a disc of its
 // radius. Empty means no nail. The frame bounding box fills the drawing; `alpha` is the coverage of one layer of string
-// (the opacity of the spool, research D4), 0 to 1. `background_rgb` is the support colour: the paper the drawing starts
+// (the opacity of the spool, research D4), 0 to 1. `background_rgb` is the support color: the paper the drawing starts
 // from.
 //
-// The drawing rule, for each pixel of the grid (see make_preview). A nail is an opaque grey disc, 128 in each channel. A
-// pixel is on a nail when its centre lies within the radius of a nail centre. What lies under a string is the nail colour
-// on a nail pixel and the support colour elsewhere. Each layer of ink s takes its absorbance d_s,c in channel c
+// The drawing rule, for each pixel of the grid (see make_preview). A nail is an opaque gray disc, 128 in each channel. A
+// pixel is on a nail when its center lies within the radius of a nail center. What lies under a string is the nail color
+// on a nail pixel and the support color elsewhere. Each layer of ink s takes its absorbance d_s,c in channel c
 // (ink_absorbance_q32, canvas.hpp): a pixel crossed by n_s layers of each ink keeps T_c = exp(-sum_s n_s d_s,c) of what
 // lies under it, and its channel is under * T_c, rounded half up. A pixel that no string and no nail covers keeps the
-// support colour.
+// support color.
 //
-// `inks` holds one colour per spool, in weaving order. Without it, spool_rgb is the one ink. The rule above is the same
+// `inks` holds one color per spool, in weaving order. Without it, spool_rgb is the one ink. The rule above is the same
 // for one ink and for several.
 struct PreviewInput {
     std::vector<PreviewVisit> visits;
@@ -61,10 +61,10 @@ struct PreviewInput {
     // it covers (make_preview). Zero, or a canvas that is not larger than the drawing, gives the drawing at its own size.
     std::uint32_t canvas_width = 0;
     std::uint32_t canvas_height = 0;
-    std::uint8_t spool_rgb[3]; // the spool colour, the one ink when inks is empty
+    std::uint8_t spool_rgb[3]; // the spool color, the one ink when inks is empty
     std::uint8_t background_rgb[3];
     double alpha;
-    // The colour of each spool in weaving order. Empty: spool_rgb is the one ink.
+    // The color of each spool in weaving order. Empty: spool_rgb is the one ink.
     std::vector<PreviewInk> inks;
 };
 
@@ -75,7 +75,7 @@ struct PreviewImage {
     std::vector<std::uint8_t> rgba;
 };
 
-// One piece of the string in millimetres, in the frame of the support (the centre is the origin, X to the right, Y up):
+// One piece of the string in millimeters, in the frame of the support (the center is the origin, X to the right, Y up):
 // from (ax, ay), where the string leaves the effective circle of the first nail, to (bx, by), where it reaches the second.
 struct PreviewSegment {
     double ax;
@@ -86,7 +86,7 @@ struct PreviewSegment {
 };
 
 // The string of the drawing: one segment per pair of consecutive visits, in visit order, as PreviewInput defines it. A pair
-// without a tangent gives the segment between the two nail centres. Fewer than two visits give no segment.
+// without a tangent gives the segment between the two nail centers. Fewer than two visits give no segment.
 std::vector<PreviewSegment> string_segments(const PreviewInput &input);
 
 // The drawing with its longer side equal to max_side pixels (at least 1; a zero is taken as 1) and the other side

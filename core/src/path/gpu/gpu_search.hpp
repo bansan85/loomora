@@ -46,7 +46,7 @@ class GpuSearch : public LineSearch {
     // The records so far: the start first, then one per line, as GreedySearch::steps.
     const std::vector<GreedyStep> &steps() const override;
     std::size_t lines() const override;
-    double length_um() const override;     // string used, micrometres
+    double length_um() const override;     // string used, micrometers
     double error_percent() const override; // transmittance error, percent
 
     // Number of batches submitted to the GPU so far. Each batch is one wait of the CPU (research

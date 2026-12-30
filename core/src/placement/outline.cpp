@@ -17,7 +17,7 @@ namespace placement {
 
 namespace {
 
-// Length in millimetres of the segment from a to b. The operations are those of closed_arc_length and
+// Length in millimeters of the segment from a to b. The operations are those of closed_arc_length and
 // open_arc_length, in the same order, so the walk over the segments ends exactly at the length of the chain.
 double segment_length(const Point &a, const Point &b) {
     const double dx = b.x - a.x;
@@ -26,7 +26,7 @@ double segment_length(const Point &a, const Point &b) {
 }
 
 // Edge mass (research R6): rho = (51 + 2 w) / 510, the integer form of alpha + w / 255 with alpha = 1/10. A
-// sample's mass is its length in micrometres times (51 + 2 w), in units of 1/510 of the mass density.
+// sample's mass is its length in micrometers times (51 + 2 w), in units of 1/510 of the mass density.
 const std::int64_t kRhoBase = 51;
 const std::int64_t kRhoPerWeight = 2;
 
@@ -37,7 +37,7 @@ const std::int64_t kMaxSamples = 1000000;
 // The outline weight reads the pixels within Euclidean distance 2 px: dx * dx + dy * dy <= 4.
 const std::int64_t kWeightRadiusSq = 4;
 
-// A contour in micrometres: the vertices (the millimetre coordinates times 1000) and the length of each segment,
+// A contour in micrometers: the vertices (the millimeter coordinates times 1000) and the length of each segment,
 // segment i joining vertex i to vertex (i + 1) % size. Built once per contour.
 struct PathUm {
     std::vector<double> x;
@@ -68,11 +68,11 @@ PathUm path_of(const std::vector<Point> &polygon) {
 // segment only moves forward.
 struct Cursor {
     std::size_t seg;
-    double seg_start; // arc length of the start of segment seg, micrometres
+    double seg_start; // arc length of the start of segment seg, micrometers
     Cursor() : seg(0), seg_start(0.0) {}
 };
 
-// The point at arc length s (micrometres) of the path, in micrometres. A vertex belongs to the segment it
+// The point at arc length s (micrometers) of the path, in micrometers. A vertex belongs to the segment it
 // starts; a zero-length segment has no interior point and its start is used.
 void point_at(const PathUm &path, Cursor &cursor, double s, double &x, double &y) {
     const std::size_t m = path.x.size();
@@ -92,7 +92,7 @@ void point_at(const PathUm &path, Cursor &cursor, double s, double &x, double &y
     y = path.y[a] + (path.y[b] - path.y[a]) * t;
 }
 
-// Rounds micrometres to the nearest whole micrometre, ties away from zero (research R4, rule 4).
+// Rounds micrometers to the nearest whole micrometer, ties away from zero (research R4, rule 4).
 std::int64_t round_um(double um) {
     const bool negative = um < 0.0;
     const double magnitude = negative ? -um : um;
@@ -103,12 +103,12 @@ std::int64_t round_um(double um) {
     return negative ? -whole : whole;
 }
 
-// The length of a contour, rounded to the micrometre, as the outline placement counts it.
+// The length of a contour, rounded to the micrometer, as the outline placement counts it.
 std::int64_t length_um_of(const std::vector<Point> &polygon) {
     return round_to_um(closed_arc_length(polygon));
 }
 
-// The bounding box of a polygon in micrometres.
+// The bounding box of a polygon in micrometers.
 struct BoxUm {
     double x0;
     double y0;
@@ -176,14 +176,14 @@ std::uint32_t weight_at(const std::vector<std::uint8_t> &edges, std::uint32_t wi
     return best;
 }
 
-// Length in micrometres of sample j of a contour of the given length, sampled with the given step: the last
+// Length in micrometers of sample j of a contour of the given length, sampled with the given step: the last
 // sample ends at the perimeter.
 std::int64_t sample_length(std::int64_t length_um, std::int64_t step_um, std::size_t j) {
     const std::int64_t rest = length_um - static_cast<std::int64_t>(j) * step_um;
     return rest < step_um ? rest : step_um;
 }
 
-// The mass of a sample in units of micrometres times (51 + 2 w).
+// The mass of a sample in units of micrometers times (51 + 2 w).
 std::int64_t rho_units(std::uint32_t weight) {
     return kRhoBase + kRhoPerWeight * static_cast<std::int64_t>(weight);
 }
@@ -204,7 +204,7 @@ struct Corner {
 
 // One nail of a contour under the corner rule: a corner (its vertex), or a fill nail (vertex 0, not used).
 struct Target {
-    double arc_um;      // arc length from vertex 0, in micrometres, in [0, length)
+    double arc_um;      // arc length from vertex 0, in micrometers, in [0, length)
     bool corner;
     std::size_t vertex;
 };
@@ -213,7 +213,7 @@ bool same_point(const Point &a, const Point &b) { return a.x == b.x && a.y == b.
 
 // The sharp corners of a closed polygon, in contour order. A vertex is a corner when the polygon turns at it by more
 // than the corner angle: dot >= 0 and kCos2Den dot^2 >= kCos2Num |a|^2 |b|^2, with a the segment into the vertex and b
-// the segment out of it. The segments join the neighbouring vertices, because a vector polygon has no pixel arm, and a
+// the segment out of it. The segments join the neighboring vertices, because a vector polygon has no pixel arm, and a
 // repeated vertex is skipped, since its segment has no direction.
 std::vector<Corner> corners_of(const std::vector<Point> &polygon) {
     std::vector<std::size_t> vertex;
@@ -301,7 +301,7 @@ std::vector<PointUm> place_with_corners(const std::vector<Point> &polygon, std::
         corners = strongest_corners(corners, n);
 
     const PathUm path = path_of(polygon);
-    // arc[i] is the arc length of vertex i from vertex 0, in micrometres. The last segment closes the contour.
+    // arc[i] is the arc length of vertex i from vertex 0, in micrometers. The last segment closes the contour.
     std::vector<double> arc(polygon.size(), 0.0);
     for (std::size_t i = 1; i < polygon.size(); ++i)
         arc[i] = arc[i - 1] + path.seg_len[i - 1];
@@ -423,7 +423,7 @@ std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
     if (n == 0 || total <= 0)
         return share;
 
-    // n * L_i stays in 64 bits: n is at most 100,000 and one contour is at most about 1.4e12 micrometres
+    // n * L_i stays in 64 bits: n is at most 100,000 and one contour is at most about 1.4e12 micrometers
     // (100,000 segments of at most a 10 m frame diagonal).
     std::vector<std::int64_t> remainder(m, 0);
     std::uint64_t given = 0;
@@ -471,7 +471,7 @@ Reason place_outline(Context &ctx) {
 
     const std::vector<std::uint32_t> shares = allocate_by_length(params.count, lengths);
 
-    // The minimum distance in micrometres, at least 1 as in the distance grid.
+    // The minimum distance in micrometers, at least 1 as in the distance grid.
     std::int64_t min_um = round_to_um(params.min_distance_mm);
     if (min_um < 1)
         min_um = 1;
@@ -487,7 +487,7 @@ Reason place_outline(Context &ctx) {
         const std::vector<PointUm> positions = place_with_corners(*contours[i], wanted);
         for (std::size_t k = 0; k < positions.size(); ++k) {
             if (!ctx.attempt())
-                return kNone; // cancelled: the run leaves no result, so no reason is kept
+                return kNone; // canceled: the run leaves no result, so no reason is kept
             if (ctx.accepts(positions[k].x, positions[k].y))
                 ctx.add_nail(kinds[i], positions[k].x, positions[k].y);
         }
@@ -542,7 +542,7 @@ std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::
     if (n == 0 || contour.size() < 2 || length_um <= 0 || step_um < 1 || weights.empty())
         return nails;
 
-    // cumulative[j] is the mass before sample j, in the units of mass_of (micrometres times 51 + 2 w).
+    // cumulative[j] is the mass before sample j, in the units of mass_of (micrometers times 51 + 2 w).
     std::vector<std::int64_t> cumulative(weights.size() + 1, 0);
     for (std::size_t j = 0; j < weights.size(); ++j)
         cumulative[j + 1] = cumulative[j] + sample_length(length_um, step_um, j) * rho_units(weights[j]);
@@ -550,7 +550,7 @@ std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::
 
     // Nail k sits at the mass total (2k + 1) / (2n). With twice_n = 2n and total = whole * twice_n + rest, that
     // mass is target + fraction / twice_n, where target and fraction are integers: no rounding before the end.
-    // Every product stays below 2^63 for a contour of up to about 10^12 micrometres.
+    // Every product stays below 2^63 for a contour of up to about 10^12 micrometers.
     const std::int64_t twice_n = 2 * static_cast<std::int64_t>(n);
     const std::int64_t whole = total / twice_n;
     const std::int64_t rest = total % twice_n;
@@ -567,7 +567,7 @@ std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::
             ++j;
 
         // The target lies in sample j, after (target - cumulative[j] + fraction / twice_n) mass units. A
-        // micrometre of sample j carries rho_units(w_j) mass units, so the offset along it is the quotient
+        // micrometer of sample j carries rho_units(w_j) mass units, so the offset along it is the quotient
         // below, an exact rational whose whole part is added to the start of the sample.
         const std::int64_t inside = target - cumulative[j];
         const std::int64_t denominator = twice_n * rho_units(weights[j]);

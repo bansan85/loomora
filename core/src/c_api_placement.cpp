@@ -180,7 +180,7 @@ void name_rule(const loomora_editor *e, const lp::Params &params) {
     }
 }
 
-// A finite point of an outline or an exclusion, in millimetres, each coordinate within kMaxFrameCoordinateMm
+// A finite point of an outline or an exclusion, in millimeters, each coordinate within kMaxFrameCoordinateMm
 // (research R5).
 lp::Point point_of(const loomora_point &p, const char *field) {
     if (!std::isfinite(p.x) || !std::isfinite(p.y))
@@ -249,7 +249,7 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
 }
 
 // Moves the support into the frame of the nails of the layout: the nails are stored relative to the
-// centre of the layout, so the outline, the exclusions and the centre of the support shift by minus
+// center of the layout, so the outline, the exclusions and the center of the support shift by minus
 // the offset of the layout (spec 007, research D7). The offset is the one the run gives
 // (layout_offset of params_json, for a set that is not stored yet or that changed); without it, the
 // stored offset of the layout, and no shift when the editor does not hold the layout.
@@ -734,13 +734,13 @@ lp::Geometry solid_geometry_of(const uint8_t *gray, uint32_t gray_width, uint32_
     return geometry;
 }
 
-// The points and rings of loomora_placement_solid_shapes, in millimetres.
+// The points and rings of loomora_placement_solid_shapes, in millimeters.
 struct SolidRings {
     std::vector<loomora_point> points;
     std::vector<loomora_solid_ring> rings;
 };
 
-// Appends a ring of the trace with its kind and its points in millimetres (micrometres divided by
+// Appends a ring of the trace with its kind and its points in millimeters (micrometers divided by
 // 1000). Throws the refusal (LOOMORA_ERR_INVALID) when the rings would hold more than
 // lp::kMaxSolidVertices points in all.
 void append_ring(const lpath::Polygon &ring, int32_t kind, SolidRings &solids) {
@@ -941,7 +941,7 @@ int loomora_fill_check(const char *image_type, const char *fill, char *reason, s
 }
 
 // The solid shapes of a gray raster (loomora_placement.h): the rings of the motif run's tracer, in
-// millimetres. A try / catch wraps the call, so no exception crosses it.
+// millimeters. A try / catch wraps the call, so no exception crosses it.
 int32_t loomora_placement_solid_shapes(const uint8_t *gray, uint32_t gray_width,
                                        uint32_t gray_height, size_t gray_len, double width_mm,
                                        double height_mm, loomora_point *points, size_t cap_points,

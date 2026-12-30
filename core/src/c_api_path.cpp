@@ -61,11 +61,11 @@ struct loomora_path_job {
     loomora::path::Request request;                              // the request as parsed at create (D14)
     bool vector_mode;                                            // the request names "mode":"vector" (spec 010)
     std::uint32_t start_nail = 0; // the request's start nail, else the first nail
-    double frame_half_width_mm;                                  // the frame box, centre at the origin
+    double frame_half_width_mm;                                  // the frame box, center at the origin
     double frame_half_height_mm;
     double opacity;                                              // the spool's opacity (D15)
-    std::uint8_t spool_rgb[3];                                   // the colour of the spool
-    std::uint8_t background_rgb[3];                              // the support colour: the paper of the drawing
+    std::uint8_t spool_rgb[3];                                   // the color of the spool
+    std::uint8_t background_rgb[3];                              // the support color: the paper of the drawing
     std::map<std::uint32_t, loomora::path::PreviewPoint> nails;  // nail id to position in mm
     std::vector<loomora::path::PreviewPoint> layout_nails;       // the nails of the layout in table order, in mm
     double added_nail_radius_mm;                                 // the radius of the nails a vector run added
@@ -483,7 +483,7 @@ int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loo
     return 0;
 }
 
-// The spool colour "#rrggbb" as three bytes (black when the text is not that form).
+// The spool color "#rrggbb" as three bytes (black when the text is not that form).
 void rgb_of(const std::string &hex, std::uint8_t rgb[3]) {
     rgb[0] = rgb[1] = rgb[2] = 0;
     if (hex.size() != 7)
@@ -534,7 +534,7 @@ loomora::path::PreviewPoint step_nail_of(const loomora_path_job &h,
 }
 
 // The input of the drawing: the nail and the rotation of each step, in order, the nails of the run, the string
-// diameter, the frame box, the canvas of the job, the spool colour, the support colour and the opacity.
+// diameter, the frame box, the canvas of the job, the spool color, the support color and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
@@ -558,7 +558,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
     std::memcpy(in.background_rgb, h.background_rgb, sizeof in.background_rgb);
     in.alpha = h.opacity;
-    // Two or more spools: the colour of each, in request order, for the mixed drawing.
+    // Two or more spools: the color of each, in request order, for the mixed drawing.
     if (h.job->source().spool_colors.size() > 1) {
         for (const std::string &hex : h.job->source().spool_colors) {
             loomora::path::PreviewInk ink = loomora::path::PreviewInk();
@@ -702,8 +702,8 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
     return 0;
 }
 
-// What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometres,
-// the string diameter in micrometres, the nail count of the job, and the string layers K = max_layers_q8(opacity) + 1
+// What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometers,
+// the string diameter in micrometers, the nail count of the job, and the string layers K = max_layers_q8(opacity) + 1
 // (data-model, Memory estimate).
 struct JobGeometry {
     std::int64_t width_um;

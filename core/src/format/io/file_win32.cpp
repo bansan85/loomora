@@ -198,7 +198,7 @@ bool final_path_of_file(FinalPathFn final_path, const std::wstring &path, std::w
     return ok;
 }
 
-// `path` as an absolute path in the `\\?\` form (which Win32 does not normalise: no "." or "..").
+// `path` as an absolute path in the `\\?\` form (which Win32 does not normalize: no "." or "..").
 bool long_absolute(const std::wstring &path, std::wstring &out) {
     if (path.compare(0, 4, L"\\\\?\\") == 0) {
         out = path;

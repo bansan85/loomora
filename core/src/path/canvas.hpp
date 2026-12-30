@@ -1,5 +1,5 @@
 // Path computation, canvas (spec 006): the canvas size per resolution level, the RGBA8 to luma conversion,
-// the box resampling, the support colour, the string layers each pixel needs (the layer model of ADR 0039, in
+// the box resampling, the support color, the string layers each pixel needs (the layer model of ADR 0039, in
 // integers) the region mask of the frame and the outline mask of the nails (research D2, D9).
 // The declarations used by the path tests are here; the definitions come with the implementation (T037).
 #ifndef LOOMORA_PATH_CANVAS_HPP
@@ -17,14 +17,14 @@ namespace path {
 // Resolution level (requirements §6.1, research D2): 1, 2 and 0.5 pixels per string diameter.
 enum Resolution { kStandard, kHighQuality, kLowMemory };
 
-// Canvas size in pixels, and the pixel size in micrometres (pixel = string diameter / pixels per string).
+// Canvas size in pixels, and the pixel size in micrometers (pixel = string diameter / pixels per string).
 struct CanvasSize {
     std::uint32_t nx;
     std::uint32_t ny;
     std::int64_t pixel_um;
 };
 
-// Canvas of a frame bounding box of width_um by height_um micrometres: Nx = ceil(width / pixel), likewise Ny
+// Canvas of a frame bounding box of width_um by height_um micrometers: Nx = ceil(width / pixel), likewise Ny
 // (research D2, data-model "Memory estimate").
 CanvasSize canvas_size(std::int64_t width_um, std::int64_t height_um, std::int64_t string_diameter_um,
                        Resolution level);
@@ -42,8 +42,8 @@ struct ImageWindow {
     std::uint32_t h;
 };
 
-// The part of an image of tw by th pixels that fills a frame box of width_um by height_um micrometres without
-// distortion: the largest rectangle of the box's proportions, centred on the image. The rest of the image lies
+// The part of an image of tw by th pixels that fills a frame box of width_um by height_um micrometers without
+// distortion: the largest rectangle of the box's proportions, centered on the image. The rest of the image lies
 // outside the box, and is ignored as the parts outside the support are. Each side is at least 1 pixel.
 ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um);
 
@@ -51,16 +51,16 @@ ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.
 std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 
-// One channel over the support colour (straight alpha): c a / 255 + b (255 - a) / 255, rounded to the nearest integer,
+// One channel over the support color (straight alpha): c a / 255 + b (255 - a) / 255, rounded to the nearest integer,
 // where c is the channel of the pixel, a its alpha and b the channel of the support.
 std::uint8_t composite_channel(std::uint8_t c, std::uint8_t alpha, std::uint8_t background);
 
-// Luma of an RGBA8 pixel over the support colour (straight alpha, 4 bytes read): each channel is composite_channel over
-// background[k], then luma_of. A transparent pixel is the support colour. Pre: background has three values.
+// Luma of an RGBA8 pixel over the support color (straight alpha, 4 bytes read): each channel is composite_channel over
+// background[k], then luma_of. A transparent pixel is the support color. Pre: background has three values.
 std::uint8_t luma_over(const std::uint8_t *rgba, const std::uint8_t background[3]);
 
-// The support colour: the RGB of frame.background ("#rrggbb"). A text that is not that form gives white (the frame is
-// validated by the caller). The support is the paper of the drawing: the canvas colour (research D2, requirements
+// The support color: the RGB of frame.background ("#rrggbb"). A text that is not that form gives white (the frame is
+// validated by the caller). The support is the paper of the drawing: the canvas color (research D2, requirements
 // §4.2).
 void background_rgb_of(const std::string &background, std::uint8_t rgb[3]);
 
@@ -110,7 +110,7 @@ std::uint64_t target_absorbance_q32(std::uint8_t channel, bool solid);
 double vector_residual_percent(const std::vector<std::int64_t> &target, const std::vector<std::int64_t> &residual,
                                const std::vector<bool> &mask, double transparency);
 
-// A closed polygon in integer micrometres (the first point is not repeated), and a region as the polygon library
+// A closed polygon in integer micrometers (the first point is not repeated), and a region as the polygon library
 // returns it: outer contours and holes, filled with the nonzero rule (research D2, D17).
 typedef std::vector<Point> Polygon;
 typedef std::vector<Polygon> Region;
@@ -119,8 +119,8 @@ typedef std::vector<Polygon> Region;
 // port (research D2, D6).
 Region allowed_region(const Polygon &outline, const Region &exclusions);
 
-// The grid of a canvas: the position of the top-left corner of pixel (0, 0) in micrometres, the pixel size, and
-// the size in pixels. The centre of pixel (x, y) is at (left + (x + 1/2) pixel, top + (y + 1/2) pixel).
+// The grid of a canvas: the position of the top-left corner of pixel (0, 0) in micrometers, the pixel size, and
+// the size in pixels. The center of pixel (x, y) is at (left + (x + 1/2) pixel, top + (y + 1/2) pixel).
 struct Grid {
     std::int64_t left_um;
     std::int64_t top_um;
@@ -129,16 +129,16 @@ struct Grid {
     std::uint32_t ny;
 };
 
-// The mask of a region on a grid (research D2): true where the pixel centre lies inside the region, found by a
+// The mask of a region on a grid (research D2): true where the pixel center lies inside the region, found by a
 // scanline fill. The result has nx * ny entries, row by row: index y * nx + x.
 std::vector<bool> region_mask(const Region &region, const Grid &grid);
 
-// The convex hull of points in integer micrometres, counter-clockwise from the lowest then leftmost point, without the
+// The convex hull of points in integer micrometers, counter-clockwise from the lowest then leftmost point, without the
 // points on its edges. Duplicate points are merged; collinear points give their two end points.
 Polygon convex_hull(const std::vector<Point> &points);
 
-// The mask of the outline of the nails (the convex hull of their centres) on a grid: true where the pixel centre lies
-// inside the hull or within half a string diameter of one of its edges, the centres a string on the outline can cover.
+// The mask of the outline of the nails (the convex hull of their centers) on a grid: true where the pixel center lies
+// inside the hull or within half a string diameter of one of its edges, the centers a string on the outline can cover.
 // The layout is that of region_mask. A hull of fewer than three points has no inside, only its edges.
 std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t string_diameter_um, const Grid &grid);
 

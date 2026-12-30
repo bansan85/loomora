@@ -61,7 +61,7 @@ struct Spec {
     Spec();
 };
 
-// A shape placed in the frame: the centre of its box, from the centre of the outline.
+// A shape placed in the frame: the center of its box, from the center of the outline.
 struct Placed {
     Spec spec;
     double x_mm, y_mm;
@@ -91,7 +91,7 @@ Spec parse_spec(const rapidjson::Value &object, const std::string &prefix);
 // The members of a whole frame: parse_spec of the root, "name", "background", "exclusions".
 FrameParams parse_frame(const rapidjson::Value &root);
 
-// The closed polyline of a shape, centred at the origin, y up, rounded to 1e-6 mm, without a repeated
+// The closed polyline of a shape, centered at the origin, y up, rounded to 1e-6 mm, without a repeated
 // point. Throws FormatError when the outline is degenerate (a free silhouette without area); `prefix` is the
 // prefix of the field names in the message ("exclusions[1]").
 std::vector<Point> resolve(const Spec &spec, const std::string &prefix = std::string());

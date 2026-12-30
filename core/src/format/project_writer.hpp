@@ -19,7 +19,7 @@
 // the warnings of FR-025 (`warn.count`) in `report`.
 //
 // Failures leave the previous file intact: a file target is written as a temporary file and
-// replaced by an atomic rename only after everything was written and flushed. A cancelled progress
+// replaced by an atomic rename only after everything was written and flushed. A canceled progress
 // callback (about every 4 MiB, plus once at the end) is FormatError(LOOMORA_ERR_CANCELLED).
 #ifndef LOOMORA_FORMAT_PROJECT_WRITER_HPP
 #define LOOMORA_FORMAT_PROJECT_WRITER_HPP

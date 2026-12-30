@@ -1,4 +1,4 @@
-// Validation and normalisation of the compute parameters entry compute.json (ADR 0029, spec 004,
+// Validation and normalization of the compute parameters entry compute.json (ADR 0029, spec 004,
 // T016). The frozen schema, the closed token lists and the practical maxima are in ADR 0025. The
 // Strings are in spec 014, data-model.md, and ADR 0035. The module is independent of the editor:
 // the caller gives the ids of the items that exist. No exception other than FormatError leaves
@@ -40,7 +40,7 @@ struct ItemIds {
     std::map<std::uint32_t, std::uint32_t> anchored_image; // anchored set id -> the image it belongs to
 };
 
-// Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members
+// Checks the UTF-8 JSON text `json` against the schema and returns it normalized: compact, members
 // in their input order, unknown members kept, except the members of the closed objects (the
 // placement and the geometry of a String, an anchored set, and the parameter objects
 // of a fill). The members an entry saved before ADR 0028 lacks get the defaults of the page, added

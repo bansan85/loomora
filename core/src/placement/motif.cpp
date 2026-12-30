@@ -33,9 +33,9 @@ const double kAngleMaxDeg = 180.0;
 const double kLengthMinMm = 1.0;
 const double kLengthMaxMm = 100.0;
 
-// A number is a whole count of micrometres when it lies this close to one, once scaled to
-// micrometres. The slack absorbs the error of the double nearest to a decimal text.
-const double kMicrometreSlack = 1e-7;
+// A number is a whole count of micrometers when it lies this close to one, once scaled to
+// micrometers. The slack absorbs the error of the double nearest to a decimal text.
+const double kMicrometerSlack = 1e-7;
 
 // Sets the refusal and returns false, so a check can write `return refuse(...)`.
 bool refuse(Refusal &refusal, RefusalCode code, const std::string &reason) {
@@ -62,7 +62,7 @@ std::string format_count(std::size_t value) {
     return out.str();
 }
 
-// A length in micrometres as millimetres with no trailing zero: 5000 gives "5", 1500 gives "1.5".
+// A length in micrometers as millimeters with no trailing zero: 5000 gives "5", 1500 gives "1.5".
 std::string format_mm(std::int64_t um) {
     std::string text;
     std::uint64_t magnitude =
@@ -116,7 +116,7 @@ const char *shape_token(PolygonShape shape) {
     return "";
 }
 
-// Rounds a length in mm to integer micrometres, to the nearest, once (research R-13). The value is
+// Rounds a length in mm to integer micrometers, to the nearest, once (research R-13). The value is
 // in the range 1 to 100 mm when this is called.
 std::int64_t mm_to_um(double mm) { return static_cast<std::int64_t>(std::floor(mm * 1000.0 + 0.5)); }
 
@@ -179,7 +179,7 @@ bool read_number(const rapidjson::Value &params, const char *pattern, const char
                           ") is outside the range " + range);
     if (whole_um) {
         const double scaled = number * 1000.0;
-        if (std::fabs(scaled - std::floor(scaled + 0.5)) > kMicrometreSlack)
+        if (std::fabs(scaled - std::floor(scaled + 0.5)) > kMicrometerSlack)
             return refuse(refusal, RefusalCode::kTooManyDecimals,
                           member + " has more than 3 decimals");
     }
@@ -187,7 +187,7 @@ bool read_number(const rapidjson::Value &params, const char *pattern, const char
     return true;
 }
 
-// Reads a length member in mm and converts it to micrometres.
+// Reads a length member in mm and converts it to micrometers.
 bool read_length(const rapidjson::Value &params, const char *pattern, const char *key,
                  std::int64_t fallback_um, std::int64_t &out_um, Refusal &refusal) {
     double mm = 0.0;
@@ -575,7 +575,7 @@ bool check_start_nail(std::size_t start, std::size_t nail_count, Refusal &refusa
 
 namespace {
 
-// A closed outline cycle in micrometres (the Point type of geometry.hpp, holding micrometres here).
+// A closed outline cycle in micrometers (the Point type of geometry.hpp, holding micrometers here).
 typedef std::vector<Point> Cycle;
 
 // The seed of the Poisson disk of the triangulation (research R-14). It is a fixed constant: the
@@ -586,18 +586,18 @@ const std::uint64_t kTriangulationSeed = 0x4C6F6F6D6F726131ULL;
 // of the Delaunay refinement: four times the count limit of the placement).
 const double kMaxMotifNails = 4.0 * static_cast<double>(kMaxCount);
 
-// Contact with the outline: a point within this many micrometres of a side counts as on it (R-13).
+// Contact with the outline: a point within this many micrometers of a side counts as on it (R-13).
 const double kOutlineToleranceUm = 1.0;
 // The margin added to the spacing around the box of an image with several outer rings, for the
-// layout box of the triangulation, so that no ring comes within a micrometre of it.
+// layout box of the triangulation, so that no ring comes within a micrometer of it.
 const double kTriangulationMarginUm = 1000.0;
 
-// Micrometres in a millimetre.
+// Micrometers in a millimeter.
 const double kUmPerMm = 1000.0;
 
 const double kPi = 3.14159265358979323846;
 
-// The bounding box of a cycle, in micrometres.
+// The bounding box of a cycle, in micrometers.
 struct Box {
     double min_x;
     double min_y;
@@ -605,13 +605,13 @@ struct Box {
     double max_y;
 };
 
-// Rounds a value in micrometres to the nearest integer micrometre, ties away from zero (R-13).
+// Rounds a value in micrometers to the nearest integer micrometer, ties away from zero (R-13).
 std::int64_t round_um_value(double um) {
     return um < 0.0 ? -static_cast<std::int64_t>(std::floor(-um + 0.5))
                     : static_cast<std::int64_t>(std::floor(um + 0.5));
 }
 
-// The length of the segment ab in whole micrometres, computed from the rounded ends.
+// The length of the segment ab in whole micrometers, computed from the rounded ends.
 std::int64_t segment_length_um(std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t by) {
     const double dx = static_cast<double>(bx - ax);
     const double dy = static_cast<double>(by - ay);
@@ -632,7 +632,7 @@ bool nearer_than(std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t
     return dx * dx + dy * dy < limit * limit;
 }
 
-// True when a coordinate in millimetres is finite and within the frame limit.
+// True when a coordinate in millimeters is finite and within the frame limit.
 bool coordinate_ok(double mm) {
     return mm >= -kMaxFrameCoordinateMm && mm <= kMaxFrameCoordinateMm; // false for NaN
 }
@@ -647,7 +647,7 @@ bool cycle_ok(const std::vector<Point> &cycle) {
     return true;
 }
 
-// The rings of an image in micrometres: every outer ring first, in their order, then every hole in
+// The rings of an image in micrometers: every outer ring first, in their order, then every hole in
 // its order. `outer_count` is the number of outer rings, so cycles[0 .. outer_count - 1] are the
 // outer rings and the others are the holes.
 struct Image {
@@ -665,7 +665,7 @@ Cycle cycle_um(const std::vector<Point> &ring) {
     return cycle;
 }
 
-// The rings of a shape in micrometres. False when there is no outer ring, or when an outer ring or
+// The rings of a shape in micrometers. False when there is no outer ring, or when an outer ring or
 // a hole is not usable.
 bool image_of(const SolidShape &shape, Image &image) {
     if (shape.outers.empty())
@@ -724,7 +724,7 @@ bool within_nail_bound(double estimate, Refusal &refusal) {
                           refusal);
 }
 
-// The nail list of a placement. A nail at an equal micrometre position is the same nail (R-13), and
+// The nail list of a placement. A nail at an equal micrometer position is the same nail (R-13), and
 // the nails are numbered in the order they are first added. The ordered map keeps it deterministic.
 class NailTable {
 public:
@@ -767,7 +767,7 @@ void line_direction(double angle_deg, double &dx, double &dy) {
     }
 }
 
-// The offset of line k of n along the normal: (k - (n - 1) / 2) * step from the centre c (R-03).
+// The offset of line k of n along the normal: (k - (n - 1) / 2) * step from the center c (R-03).
 double line_offset(double c, double step, std::size_t n, std::size_t k) {
     return c + (static_cast<double>(k) - (static_cast<double>(n) - 1.0) / 2.0) * step;
 }
@@ -809,7 +809,7 @@ bool place_hatching(const Image &image, const HatchingParams &params,
     const double nx = -dy;
     const double ny = dx;
 
-    // The bounding box of all the outer rings projected on the normal: width W and centre c (R-03).
+    // The bounding box of all the outer rings projected on the normal: width W and center c (R-03).
     const Box box = outer_box_of(image);
     const double corners[4][2] = {{box.min_x, box.min_y},
                                   {box.max_x, box.min_y},
@@ -881,7 +881,7 @@ bool place_hatching(const Image &image, const HatchingParams &params,
 // The nails of one outline cycle at the spacing: every corner, and on a side of length L the points
 // that cut it into floor(L / spacing) equal parts. Each part is at least the spacing long, so the
 // minimum-distance rule of the refinement never drops a nail of a side. A side shorter than the
-// spacing has no point of its own. The points are in millimetres, as the refinement takes them.
+// spacing has no point of its own. The points are in millimeters, as the refinement takes them.
 std::vector<Point> outline_points(const Cycle &cycle, double spacing_um) {
     std::vector<Point> points;
     for (std::size_t i = 0; i < cycle.size(); ++i) {
@@ -900,7 +900,7 @@ std::vector<Point> outline_points(const Cycle &cycle, double spacing_um) {
     return points;
 }
 
-// The distance in micrometres from (px, py) to the segment ab. `along` receives the position of the
+// The distance in micrometers from (px, py) to the segment ab. `along` receives the position of the
 // nearest point on the segment, from 0 at a to 1 at b.
 double distance_to_side(double px, double py, const Point &a, const Point &b, double &along) {
     const double ex = b.x - a.x;
@@ -966,7 +966,7 @@ void add_cycle_edges(const Cycle &cycle, const std::vector<Nail> &nails,
     }
 }
 
-// The outline cycle in whole micrometres, as the contour mode of the refinement reads a loop.
+// The outline cycle in whole micrometers, as the contour mode of the refinement reads a loop.
 std::vector<PointUm> loop_um(const Cycle &cycle, double spacing_um) {
     const std::vector<Point> points = outline_points(cycle, spacing_um);
     std::vector<PointUm> loop;
@@ -1062,7 +1062,7 @@ bool place_triangulation(const Image &image, const TriangulationParams &params,
 
 // ---- Eulerian path: the outline nails ----
 
-// The nails of one outline cycle in whole micrometres, thinned to `threshold_um`. A nail is kept
+// The nails of one outline cycle in whole micrometers, thinned to `threshold_um`. A nail is kept
 // when it is not nearer than the threshold to the last kept nail. The last kept nail is dropped
 // while it is nearer than the threshold to the first one, so the closing pair is kept apart too.
 std::vector<PointUm> thin_cycle(const std::vector<PointUm> &loop, std::int64_t threshold_um) {
@@ -1155,7 +1155,7 @@ private:
 
 // The nodes and edges of a lattice, limited to the box of the outer outline. A node is created the
 // first time an edge needs it, so the numbering follows the order of the edges. Nodes at an equal
-// micrometre position are one node, and an edge appears once.
+// micrometer position are one node, and an edge appears once.
 class LatticeBuilder {
 public:
     explicit LatticeBuilder(const Box &box)
@@ -1164,7 +1164,7 @@ public:
           max_x_(round_um_value(std::ceil(box.max_x)) + 1),
           max_y_(round_um_value(std::ceil(box.max_y)) + 1) {}
 
-    // Adds the edge between two positions given in micrometres, each rounded once here. An end
+    // Adds the edge between two positions given in micrometers, each rounded once here. An end
     // outside the box of the outline cannot lie in the shape, so such an edge is left out.
     void add_edge(double x0, double y0, double x1, double y1) {
         const std::int64_t ax = round_um_value(x0);
@@ -1205,7 +1205,7 @@ void index_range(double lo, double hi, double c, double unit, std::int64_t &firs
     last = static_cast<std::int64_t>(std::floor((hi - c) / unit));
 }
 
-// Squares: nodes at (i s, j s) from the centre, edges to (i + 1, j) and (i, j + 1).
+// Squares: nodes at (i s, j s) from the center, edges to (i + 1, j) and (i, j + 1).
 void build_squares(const Box &box, double cx, double cy, double s, LatticeBuilder &lattice) {
     std::int64_t i0 = 0, i1 = 0, j0 = 0, j1 = 0;
     index_range(box.min_x - 1.0, box.max_x + 1.0, cx, s, i0, i1);
@@ -1220,7 +1220,7 @@ void build_squares(const Box &box, double cx, double cy, double s, LatticeBuilde
     }
 }
 
-// Diamonds: the basis (a, a) and (-a, a), with a = s / sqrt(2) rounded to a whole micrometre. In
+// Diamonds: the basis (a, a) and (-a, a), with a = s / sqrt(2) rounded to a whole micrometer. In
 // the coordinates (u, v) of the nodes (u a, v a), the nodes are the pairs with u + v even, and the
 // edges go to (u + 1, v + 1) and (u - 1, v + 1). The rounded basis keeps every edge within 1 um of
 // s.
@@ -1242,8 +1242,8 @@ void build_diamonds(const Box &box, double cx, double cy, double s, LatticeBuild
     }
 }
 
-// Honeycomb: hexagons of edge s with a horizontal top side, the centre of one hexagon at the centre
-// of the box. The hexagon (i, j) has its centre at (1.5 s i, h (i + 2 j)) with h = s sqrt(3) / 2.
+// Honeycomb: hexagons of edge s with a horizontal top side, the center of one hexagon at the center
+// of the box. The hexagon (i, j) has its center at (1.5 s i, h (i + 2 j)) with h = s sqrt(3) / 2.
 // Its corners are given by kCorner as twice the x offset in units of s / 2 and the y offset in
 // units of h. A corner shared by two hexagons gets the same numbers from both, so it is one node.
 void build_honeycomb(const Box &box, double cx, double cy, double s, LatticeBuilder &lattice) {

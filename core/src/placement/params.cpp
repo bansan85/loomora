@@ -171,7 +171,7 @@ Params parse_params(const char *json, std::size_t len) {
     }
     object_at(doc, "params_json");
 
-    // Value-initialised: every member that a placement does not use is zero, except
+    // Value-initialized: every member that a placement does not use is zero, except
     // support_edge_rule (true).
     Params p = Params();
 

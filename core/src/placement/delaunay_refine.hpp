@@ -2,11 +2,11 @@
 // a wrapper of Triangle 1.6 (third_party/triangle). The initial points are drawn by Poisson disk
 // outside the exclusion zones, at the variable radius of rule R7 (the density field at 100 %);
 // their Delaunay triangulation is refined by Triangle
-// (circumcentre insertion, minimum angle 20 degrees, a size criterion given by the caller); the vertices of
+// (circumcenter insertion, minimum angle 20 degrees, a size criterion given by the caller); the vertices of
 // the refined triangulation that lie inside the support and outside the zones are the nails, and a vertex
 // closer than s to a kept nail is dropped. The triangulation is an intermediate: it is never stored.
-// All the positions are integer micrometres (research R4, rule 4); the caller gives the frame and the
-// outline in millimetres, converted here. The input is checked before Triangle is called (checks C1 to
+// All the positions are integer micrometers (research R4, rule 4); the caller gives the frame and the
+// outline in millimeters, converted here. The input is checked before Triangle is called (checks C1 to
 // C6 of tasks.md, decision D5), so that the exit() of Triangle is not reached for an accepted input.
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_DELAUNAY_REFINE_HPP
@@ -25,7 +25,7 @@
 namespace loomora {
 namespace placement {
 
-// The input of the refinement. The frame is the bounding box of the frame, in millimetres, centred on its centre
+// The input of the refinement. The frame is the bounding box of the frame, in millimeters, centered on its center
 // (the origin, as for the density placement). The outline is a closed polygon and
 // the exclusions are closed polygons inside it (the frame validator of spec 002 checks it; the checks here repeat
 // what Triangle needs).
@@ -33,7 +33,7 @@ struct DelaunayInput {
     FrameBox frame;
     std::vector<Point> outline;
     std::vector<std::vector<Point>> exclusions;
-    // The spacing s, in micrometres: the minimum distance between two nails, the base radius of
+    // The spacing s, in micrometers: the minimum distance between two nails, the base radius of
     // the initial Poisson disk (rule R7), and the smallest edge of the refined triangulation
     // (research R8). At least 2.
     std::int64_t spacing_um;
@@ -41,12 +41,12 @@ struct DelaunayInput {
     // get the radius s * clamp(sqrt(rho_max / rho), 1, 4) and are drawn where rho > 0. NULL gives
     // the constant radius s and a uniform sampling of the frame. The field must outlive the call.
     const DensityField *density = NULL;
-    // The squared target edge length h(p)^2 at a point, in square micrometres (research R8: h = s / sqrt(rho),
+    // The squared target edge length h(p)^2 at a point, in square micrometers (research R8: h = s / sqrt(rho),
     // capped at 4 s, so h^2 = min(s^2 / rho, 16 s^2)). Called on the centroid of each triangle that Triangle
     // examines. Must return a finite value of at least s^2 on the initial points (checked).
     std::function<double(double x_um, double y_um)> target_squared_um2;
     // Contour mode (ADR 0036): when contour_domain is set, the nails lie in the solid shape.
-    // shape_loops are the outlines of the shape, in micrometres, in the frame of this input (the
+    // shape_loops are the outlines of the shape, in micrometers, in the frame of this input (the
     // outer contours and the holes, in any order), each one closed or an open chain. shape_inside
     // tells whether a point lies in the shape (required then). The sides of the loops that lie in
     // the layout and keep their distance from the layout and from each other are constraint
@@ -56,7 +56,7 @@ struct DelaunayInput {
     bool contour_domain = false;
     std::vector<ShapeLoop> shape_loops;
     std::function<bool(const PointUm &)> shape_inside;
-    // False drops the vertices on the outer ring from the nails, within 1 micrometre. They still
+    // False drops the vertices on the outer ring from the nails, within 1 micrometer. They still
     // constrain the triangulation, so the interior keeps its triangles, and they take no place in
     // the minimum distance either. Only the outer ring: the contours of the exclusion zones stay
     // nails.
@@ -74,7 +74,7 @@ struct DelaunayResult {
     std::vector<PointUm> nails;
     std::uint32_t dropped_min_distance;
     // The sides of the solid shape (contour mode, ADR 0036) that lie in the layout and that were not kept as constraints
-    // (they touch a kept side or come within 1 micrometre of it). Zero without the contour mode.
+    // (they touch a kept side or come within 1 micrometer of it). Zero without the contour mode.
     std::uint64_t dropped_constraint_sides;
 };
 

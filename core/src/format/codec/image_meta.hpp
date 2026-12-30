@@ -6,7 +6,7 @@
 //
 // What is kept (everything else is dropped; the allow-list is deliberately strict):
 //   PNG   every critical chunk (IHDR, PLTE, IDAT, IEND and any other upper-case first letter), and
-//         the colour and pixel-interpretation chunks tRNS, gAMA, cHRM, sRGB, iCCP, sBIT, cICP,
+//         the color and pixel-interpretation chunks tRNS, gAMA, cHRM, sRGB, iCCP, sBIT, cICP,
 //         mDCV, cLLI, pHYs, bKGD, hIST, sPLT and the APNG chunks acTL, fcTL, fdAT. Dropped: eXIf,
 //         tEXt, zTXt, iTXt (XMP, GPS and any text), tIME, and every other ancillary chunk.
 //   JPEG  SOI, EOI, every non-APPn, non-COM marker segment with its entropy-coded data (DQT, DHT,

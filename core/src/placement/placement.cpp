@@ -39,8 +39,8 @@ void append_nailing_area(std::string &json, bool &first, bool selected, const ch
     json += loomora::internal::decimal(count);
 }
 
-// Millimetres of a value in micrometres, in decimal: 10000 gives "10.0" and 10125 gives "10.125".
-// The spacing is an integer number of micrometres, so the text is exact.
+// Millimeters of a value in micrometers, in decimal: 10000 gives "10.0" and 10125 gives "10.125".
+// The spacing is an integer number of micrometers, so the text is exact.
 std::string format_mm(std::int64_t um) {
     std::string text;
     if (um < 0) {
@@ -79,9 +79,9 @@ double interior_area_mm2(const Geometry &geometry) {
     return area > 0.0 ? area : 0.0;
 }
 
-// Mean of rho over the cells of the working grid whose centre lies in the interior nailing area (0
-// when none does). The cells are laid over the frame of the support, so their centres are shifted
-// by the centre of that frame.
+// Mean of rho over the cells of the working grid whose center lies in the interior nailing area (0
+// when none does). The cells are laid over the frame of the support, so their centers are shifted
+// by the center of that frame.
 double interior_mean_rho(const DensityField &field, const Geometry &support) {
     double sum = 0.0;
     std::uint64_t cells = 0;
@@ -160,7 +160,7 @@ Reason place_density(Context &ctx) {
                                                                area, mean, hooks);
     for (std::size_t i = 0; i < contour.contours.size(); ++i) {
         if (contour.contours[i].end == DensityEnd::kCancelled)
-            return kNone; // cancelled: the run leaves no result, so no reason is kept
+            return kNone; // canceled: the run leaves no result, so no reason is kept
     }
 
     DensityEnd interior_end = DensityEnd::kCount;
@@ -181,7 +181,7 @@ Reason place_density(Context &ctx) {
             break;
         }
         if (result.end == DensityEnd::kCancelled)
-            return kNone; // cancelled: no reason is kept
+            return kNone; // canceled: no reason is kept
         interior_end = result.end;
     }
 
@@ -215,7 +215,7 @@ Reason place_mesh(Context &ctx) {
     const std::int64_t requested_um = ctx.spacing_um();
     const MeshPlacement mesh = mesh_placement(params, ctx.geometry(), requested_um, min_um, attempt);
     if (mesh.cancelled)
-        return kNone; // cancelled: no reason is kept
+        return kNone; // canceled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
     ctx.set_dropped_constraint_sides(mesh.dropped_constraint_sides);
     for (std::size_t i = 0; i < mesh.nails.size(); ++i)
@@ -234,7 +234,7 @@ const std::int64_t kFillSamples = 200000;
 // The passes of the outline fill: a pass places the nails that the previous one left, in the gaps they left.
 const int kFillPasses = 3;
 
-// Arc length table of a closed polygon, in millimetres: entry i is the length from the first vertex to vertex i, and the
+// Arc length table of a closed polygon, in millimeters: entry i is the length from the first vertex to vertex i, and the
 // last entry is the whole length (the closing side included).
 std::vector<double> arc_table(const std::vector<Point> &polygon) {
     const std::size_t m = polygon.size();
@@ -249,7 +249,7 @@ std::vector<double> arc_table(const std::vector<Point> &polygon) {
     return arc;
 }
 
-// The point of a closed polygon at an arc position in millimetres (taken modulo the whole length), in micrometres.
+// The point of a closed polygon at an arc position in millimeters (taken modulo the whole length), in micrometers.
 PointUm point_at_arc(const std::vector<Point> &polygon, const std::vector<double> &arc, double s_mm) {
     const std::size_t m = polygon.size();
     const double total = arc[m];
@@ -285,7 +285,7 @@ PointUm point_at_arc(const std::vector<Point> &polygon, const std::vector<double
 // chain keeps half a step between that end and its nearest nail (FR-002b). The caller checks each
 // position before it keeps it. dropped_outside is set when a sample lies outside the layout,
 // refused_distance when fewer positions than wanted are given and the minimum distance, to a nail
-// or to the support edge, blocks a sample; cancelled when the run is cancelled.
+// or to the support edge, blocks a sample; canceled when the run is canceled.
 std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, double half_pixel_mm,
                                     const std::vector<Point> &polygon, bool open,
                                     std::uint32_t wanted, std::int64_t min_um,
@@ -328,7 +328,7 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
         return open ? place_on_open_chain(polygon, wanted, min_um)
                     : place_on_contour(polygon, wanted);
 
-    // The free arcs: the runs of free samples, as arc positions in micrometres. The walk of a loop
+    // The free arcs: the runs of free samples, as arc positions in micrometers. The walk of a loop
     // starts at a blocked sample, so a run never wraps around it; the positions of a run that
     // crosses the start of the loop go past the length. The walk of an open chain goes from its
     // first end to its last one. The walk of both closes the last run.
@@ -414,7 +414,7 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
 }
 
 // The parts of a closed polygon inside the nailing area of the layout (Clipper2 intersection in
-// micrometres), each part as a polygon in millimetres; none when they do not meet. The nails of the
+// micrometers), each part as a polygon in millimeters; none when they do not meet. The nails of the
 // outline fill are spread on these parts, so the outline outside the nailing area takes no nail and
 // the nailing area's own boundary takes the nails where the outline leaves it.
 std::vector<std::vector<Point>>
@@ -504,7 +504,7 @@ Reason place_singular(Context &ctx) {
     std::vector<SingularPoint> inside;
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         if (!ctx.attempt())
-            return kNone; // cancelled: no reason is kept
+            return kNone; // canceled: no reason is kept
         if (layout_kind(support, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
             dropped_outside = true;
         else if (!ctx.clear_of_edge(candidates[i].x_um, candidates[i].y_um))
@@ -602,7 +602,7 @@ Reason place_singular(Context &ctx) {
 }
 
 // The outline of the support clipped to the nailing area of the layout (Clipper2 intersection, in
-// micrometres): the nails are placed inside the nailing area from the start, so
+// micrometers): the nails are placed inside the nailing area from the start, so
 // the nails a method counts are the nails it keeps. A nailing area that cuts the outline into
 // several parts keeps the largest one; an empty result when they do not meet.
 std::vector<Point>
@@ -744,7 +744,7 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
     Result result = Result();
     result.cancelled = !tracker.finish();
     if (result.cancelled)
-        return result; // no nails and no report: a cancelled run leaves no result
+        return result; // no nails and no report: a canceled run leaves no result
 
     result.nails = ctx.nails();
     // The nailing area of the layout: a nail outside it is dropped, and says so when nothing else
@@ -805,7 +805,7 @@ std::vector<loomora_nail> to_records(const Result &result, double diameter_mm) {
         record.id = static_cast<std::uint32_t>(i + 1);
         record.kind = nail.kind;
         record.flags = 0;
-        // The only place where micrometres become millimetres: k / 1000 is the nearest double.
+        // The only place where micrometers become millimeters: k / 1000 is the nearest double.
         record.x = static_cast<double>(nail.x_um) / 1000.0;
         record.y = static_cast<double>(nail.y_um) / 1000.0;
         record.diameter = diameter_mm;

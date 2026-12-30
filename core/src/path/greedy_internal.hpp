@@ -25,7 +25,7 @@ struct Candidate {
     Rotation rotation;   // arrival rotation
     Point leave;         // rounded departure point, on the owning nail
     Point arrive;        // rounded arrival point
-    double length;       // unrounded tangent length, micrometres
+    double length;       // unrounded tangent length, micrometers
     double leave_angle;  // angle of the departure normal
     double arrive_angle; // angle of the arrival normal
 };
@@ -46,9 +46,9 @@ struct ErrorSum {
     std::uint64_t count;
 };
 
-// True when the centre (cx, cy) lies within e / 2 of the segment (ax, ay)-(bx, by) (research D4).
-// All four points and the centre are doubled micrometres, so the centre of a pixel is a whole
-// number. e is the string diameter in micrometres. Exact in integers. Pure.
+// True when the center (cx, cy) lies within e / 2 of the segment (ax, ay)-(bx, by) (research D4).
+// All four points and the center are doubled micrometers, so the center of a pixel is a whole
+// number. e is the string diameter in micrometers. Exact in integers. Pure.
 bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay,
                   std::int64_t bx, std::int64_t by, std::int64_t e);
 
@@ -59,7 +59,7 @@ bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_
 bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, std::size_t j,
                         Rotation rj, Candidate &out);
 
-// Length of the step from the string state to the candidate, in whole micrometres (research D5):
+// Length of the step from the string state to the candidate, in whole micrometers (research D5):
 // the arc around the current nail from the arrival point to the departure point, then the tangent.
 // Pure.
 std::int64_t step_length_um(const GreedyInput &input, const StringState &state, const Candidate &c);
@@ -67,14 +67,14 @@ std::int64_t step_length_um(const GreedyInput &input, const StringState &state, 
 // Gain of the candidate on the residual of the canvas: the decrease of the sum of squared residuals
 // when one layer is taken from each masked pixel the segment covers (research D1, D4), in units of
 // (1/256 layer)^2. The canvas holds width * height entries in residual and mask, and
-// string_diameter is in micrometres. Pure.
+// string_diameter is in micrometers. Pure.
 std::int64_t segment_gain(const GreedyCanvas &canvas, std::int64_t string_diameter,
                           const Candidate &c);
 
 // |exp(-target) - exp(-placed)| in Q32 for one channel of a pixel, with placed = target - residual:
-// the transmittance gap of the colour model (colour separation). Both absorbances are clamped to
+// the transmittance gap of the color model (color separation). Both absorbances are clamped to
 // [0, 32] first, the range of exp_neg_q32. Pure.
-std::uint64_t colour_gap_q32(std::int64_t target, std::int64_t residual);
+std::uint64_t color_gap_q32(std::int64_t target, std::int64_t residual);
 
 // 100 times sum / count in Q32 percent, rounded to the nearest unit. Precondition: count >= 1 and
 // count <= 2^31. Pure.

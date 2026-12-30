@@ -43,19 +43,19 @@ DensityField density_field(const Raster &image, double density_percent);
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
 
-// The bounding box of the frame, in millimetres, centred on (centre_x_mm, centre_y_mm), which is
+// The bounding box of the frame, in millimeters, centered on (centre_x_mm, centre_y_mm), which is
 // the origin. The working grid of the field covers it: cell (column, row) spans the box in
-// equal parts, row 0 at the top (cell_centre, raster.hpp, shifted by the centre).
+// equal parts, row 0 at the top (cell_centre, raster.hpp, shifted by the center).
 struct FrameBox {
-    FrameBox(double width = 0.0, double height = 0.0, double centre_x = 0.0, double centre_y = 0.0)
-        : width_mm(width), height_mm(height), centre_x_mm(centre_x), centre_y_mm(centre_y) {}
+    FrameBox(double width = 0.0, double height = 0.0, double center_x = 0.0, double center_y = 0.0)
+        : width_mm(width), height_mm(height), centre_x_mm(center_x), centre_y_mm(center_y) {}
     double width_mm;
     double height_mm;
     double centre_x_mm;
     double centre_y_mm;
 };
 
-// The rho of the working-grid cell that holds a micrometre position (the cell of the density placement, so the
+// The rho of the working-grid cell that holds a micrometer position (the cell of the density placement, so the
 // mesh sizes of T064 read the field where the method samples it). 0 when the field does not match its size.
 double density_at(const DensityField &field, const FrameBox &frame, const PointUm &p);
 
@@ -88,7 +88,7 @@ struct DensityResult {
 
 // Blue noise, best-candidate (research R7). One iteration draws 16 candidates from the cumulative
 // distribution of rho (one draw for the cell, one for x and one for y inside it), rounds each to the
-// micrometre, discards those that hooks.accepts refuses or that lie on a cell of rho 0, and adds the survivor
+// micrometer, discards those that hooks.accepts refuses or that lie on a cell of rho 0, and adds the survivor
 // with the largest squared distance to its nearest nail of this run, times rho (the first one on a tie). Stops
 // at count nails, after 50 consecutive iterations without a nail (kNoRoom), or when attempt() returns false.
 DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
@@ -160,13 +160,13 @@ struct ContourPlacement {
 // nailing area index; the contours come first, the interior is the last nailing area). A contour
 // gets at most floor(L / d_min) nails: the count above is dropped, not moved to another nailing
 // area. Each nail is kept when hooks.accepts takes it, in generation order (one attempt per nail
-// left after the cap). The ratios are computed from integer micrometres (a ratio of two lengths is
+// left after the cap). The ratios are computed from integer micrometers (a ratio of two lengths is
 // a number of spacings); the masses, the means and the shares are doubles, with + - * / only.
 //   field: rho on the working grid of the image.
-//   frame: the frame box the grid covers, in millimetres.
-//   d_min_um: the minimum distance between two nails of the run, in micrometres (at least 1).
+//   frame: the frame box the grid covers, in millimeters.
+//   d_min_um: the minimum distance between two nails of the run, in micrometers (at least 1).
 //   count: the nails requested for the whole density placement, contours and interior together.
-//   contours: the selected contours, closed polygons in millimetres (frame convention); fewer than
+//   contours: the selected contours, closed polygons in millimeters (frame convention); fewer than
 //   two
 //     vertices gives a contour of no length.
 //   interior_area_mm2: area of the interior nailing area (support minus exclusions) in mm2; 0 when

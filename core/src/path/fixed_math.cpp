@@ -1,4 +1,4 @@
-// Path computation, fixed-point maths (spec 006): see fixed_math.hpp.
+// Path computation, fixed-point math (spec 006): see fixed_math.hpp.
 #include "path/fixed_math.hpp"
 
 #include <cstdint>
@@ -44,7 +44,7 @@ std::int64_t ln_q32(std::uint64_t x_q32) {
     // A zero is taken as the smallest positive value, 2^-32.
     if (x_q32 == 0)
         x_q32 = 1;
-    // Normalise: m = x 2^e in [1, 2), so that m in Q32 (x_q32 << e) lies in [2^32, 2^33). e is at most 32.
+    // Normalize: m = x 2^e in [1, 2), so that m in Q32 (x_q32 << e) lies in [2^32, 2^33). e is at most 32.
     std::uint64_t m = x_q32;
     std::uint64_t e = 0;
     while (m < kOneQ32) {

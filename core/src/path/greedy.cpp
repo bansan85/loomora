@@ -52,7 +52,7 @@ std::int64_t floor_div(std::int64_t n, std::int64_t d) {
     return n >= 0 ? n / d : -((-n + d - 1) / d);
 }
 
-// The absolute value of a residual or of a residual difference. The colour model keeps |x| below 2^62 (colour_gain).
+// The absolute value of a residual or of a residual difference. The color model keeps |x| below 2^62 (color_gain).
 std::int64_t abs64(std::int64_t x) {
     return x < 0 ? -x : x;
 }
@@ -135,7 +135,7 @@ struct LowerPriority {
     }
 };
 
-// Calls visit(idx) for each masked pixel of the canvas whose centre lies within e / 2 of the segment of c, in row
+// Calls visit(idx) for each masked pixel of the canvas whose center lies within e / 2 of the segment of c, in row
 // order (research D4). The band of each row is a superset of the covered columns, so covers_pixel stays the exact
 // test. The canvas holds width * height entries in mask.
 template <typename Visit>
@@ -150,7 +150,7 @@ void for_each_covered(const GreedyCanvas &canvas, std::int64_t e, const Candidat
     const std::int64_t x1 = std::min<std::int64_t>(width - 1, floor_div(hi_x - origin_x, pixel) + 1);
     const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(lo_y - origin_y, pixel) - 1);
     const std::int64_t y1 = std::min<std::int64_t>(height - 1, floor_div(hi_y - origin_y, pixel) + 1);
-    // The centres that covers_pixel accepts lie within e of the segment, so within e of its line: in each row, only the
+    // The centers that covers_pixel accepts lie within e of the segment, so within e of its line: in each row, only the
     // columns of that band are tested (a superset, widened by two pixels against rounding).
     const std::int64_t dx = c.arrive.x - c.leave.x, dy = c.arrive.y - c.leave.y;
     const std::int64_t len2 = dx * dx + dy * dy;
@@ -187,7 +187,7 @@ void for_each_covered(const GreedyCanvas &canvas, std::int64_t e, const Candidat
     }
 }
 
-// One spool of the run: its budget, its string and the length drawn on it (micrometres). A spool that has not drawn
+// One spool of the run: its budget, its string and the length drawn on it (micrometers). A spool that has not drawn
 // yet has its string at the last nail of the run, with clockwise rotation and no arrival (research D5).
 struct Lane {
     std::int64_t budget;
@@ -218,22 +218,22 @@ struct Pick {
     Candidate candidate;
 };
 
-// The colour model (colour separation): per channel, the residual (Q32 absorbance still to place), the target it starts
+// The color model (color separation): per channel, the residual (Q32 absorbance still to place), the target it starts
 // from, and the sum over the mask of |T_target - T_reached| in Q32. Empty for the luma model.
-struct ColourPlanes {
+struct ColorPlanes {
     std::vector<std::int64_t> residual[3];
     std::vector<std::int64_t> target[3];
     std::uint64_t diff_sum[3];
 };
 
-// Bytes per canvas pixel that the colour model adds to the job's charge. The job charges one residual and one
-// target plane of int64 (16 bytes), the colour model holds three of each (48 bytes).
-const std::uint64_t kColourExtraBytesPerPixel = 32;
+// Bytes per canvas pixel that the color model adds to the job's charge. The job charges one residual and one
+// target plane of int64 (16 bytes), the color model holds three of each (48 bytes).
+const std::uint64_t kColorExtraBytesPerPixel = 32;
 
-// Largest canvas of the colour model. Each pixel holds at most 3 ln 255 2^32 of absorbance in the residuals, and the
+// Largest canvas of the color model. Each pixel holds at most 3 ln 255 2^32 of absorbance in the residuals, and the
 // sums of the search stay below 2^63 up to 2^26 pixels (about 4.8e18). shortcut: the sums are int64, a larger canvas is
 // refused; upgrade to wider sums to lift it.
-const std::uint64_t kColourMaxPixels = static_cast<std::uint64_t>(1) << 26;
+const std::uint64_t kColorMaxPixels = static_cast<std::uint64_t>(1) << 26;
 
 class Search {
 public:
@@ -246,13 +246,13 @@ public:
     double error_percent() const { return static_cast<double>(error_q32()) / 4294967296.0; }
 
 private:
-    bool colour_model() const { return !in_.inks.empty(); }
-    void start_colour();
+    bool color_model() const { return !in_.inks.empty(); }
+    void start_color();
     void build(std::size_t slot, std::size_t state, std::size_t ink, MemoryBudget &budget);
     std::int64_t gain_of(const Candidate &c, std::size_t ink) const;
-    std::int64_t colour_gain(const Candidate &c, const Ink &ink) const;
+    std::int64_t color_gain(const Candidate &c, const Ink &ink) const;
     void subtract_layer(const Candidate &c, std::size_t ink);
-    void subtract_colour(const Candidate &c, const Ink &ink);
+    void subtract_color(const Candidate &c, const Ink &ink);
     std::uint64_t error_q32() const;
     StringState state_of(const Lane &lane) const;
     void start_lane(std::size_t k);
@@ -273,9 +273,9 @@ private:
     std::int64_t max_layers_;           // the saturation of a layer count, Q8 (max_layers_q8)
     GreedyCanvas canvas_;               // the mask, and the luma residual updated by each line
     std::vector<std::int64_t> target_;  // the target layers of each pixel, Q8: the residual at the start (luma)
-    ColourPlanes colour_;               // the colour model: residual, target and error of each channel (empty for luma)
+    ColorPlanes color_;               // the color model: residual, target and error of each channel (empty for luma)
     // The candidates of each state, a set of states per heap set. The luma gains depend on the string diameter and the
-    // table only, so the spools share one set. The colour gains depend on the ink, so each spool has its own set.
+    // table only, so the spools share one set. The color gains depend on the ink, so each spool has its own set.
     std::vector<std::vector<Candidate> > heaps_;
     std::vector<char> built_;
     std::uint64_t masked_;              // number of masked pixels: the error is their mean
@@ -286,7 +286,7 @@ private:
     Weaving weaving_;
     std::vector<Lane> lanes_;
     std::size_t last_nail_;             // the nail of the last record of the run
-    std::int64_t length_;               // the string drawn on all spools, micrometres
+    std::int64_t length_;               // the string drawn on all spools, micrometers
     bool budget_hit_;                   // a spool has used up its budget
 
     // The state of the run: the records, the lines drawn in all, the user cancel and the final stop (kStopNone while
@@ -307,7 +307,7 @@ Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
       max_layers_(max_layers_q8(in_.transparency)),
       canvas_(std::move(in_.canvas)),
       target_(canvas_.residual),
-      colour_(),
+      color_(),
       masked_(0),
       diff_sum_(0),
       threshold_(percent_to_q32(in_.error_threshold_percent)),
@@ -320,16 +320,16 @@ Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
       lines_(0),
       cancelled_(false),
       stop_(kStopNone) {
-    if (colour_model()) {
-        start_colour();
+    if (color_model()) {
+        start_color();
     } else {
         const detail::ErrorSum initial = detail::initial_error_sum(canvas_, in_.transparency);
         masked_ = initial.count;
         diff_sum_ = initial.sum;
     }
-    // One set of heaps per spool under the colour model, one shared set under the luma model. One vector and one flag
+    // One set of heaps per spool under the color model, one shared set under the luma model. One vector and one flag
     // for each of the two states of a nail, in each set.
-    const std::size_t sets = colour_model() ? lanes_.size() : 1;
+    const std::size_t sets = color_model() ? lanes_.size() : 1;
     heaps_.resize(sets * 2 * nails_);
     built_.assign(sets * 2 * nails_, static_cast<char>(0));
     if (!budget_.charge(sets * 2 * nails_ * (sizeof(std::vector<Candidate>) + sizeof(char))))
@@ -340,33 +340,33 @@ Search::Search(GreedyInput input, MemoryBudget *budget, Weaving weaving)
         start_lane(0);
 }
 
-// The colour model at the start of the run (colour separation): checks the inks and the planes against the spools and
-// the canvas, charges the planes, moves the targets into colour_ and starts each residual at its target. The error of
+// The color model at the start of the run (color separation): checks the inks and the planes against the spools and
+// the canvas, charges the planes, moves the targets into color_ and starts each residual at its target. The error of
 // the mask is summed with no layer placed.
-void Search::start_colour() {
+void Search::start_color() {
     const std::uint64_t pixels =
         static_cast<std::uint64_t>(canvas_.width) * static_cast<std::uint64_t>(canvas_.height);
-    if (pixels > kColourMaxPixels)
-        throw MemoryBudgetExceeded("the colour model takes at most 2^26 pixels");
+    if (pixels > kColorMaxPixels)
+        throw MemoryBudgetExceeded("the color model takes at most 2^26 pixels");
     if (in_.inks.size() != lanes_.size())
-        throw std::invalid_argument("colour model: one ink per spool is needed");
+        throw std::invalid_argument("color model: one ink per spool is needed");
     if (canvas_.mask.size() != pixels)
-        throw std::invalid_argument("colour model: the mask does not match the canvas");
+        throw std::invalid_argument("color model: the mask does not match the canvas");
     for (std::size_t c = 0; c < 3; ++c)
         if (canvas_.target_absorbance[c].size() != pixels)
-            throw std::invalid_argument("colour model: the target planes do not match the canvas");
-    if (!budget_.charge(pixels * kColourExtraBytesPerPixel))
-        throw MemoryBudgetExceeded("the colour planes of the canvas");
+            throw std::invalid_argument("color model: the target planes do not match the canvas");
+    if (!budget_.charge(pixels * kColorExtraBytesPerPixel))
+        throw MemoryBudgetExceeded("the color planes of the canvas");
     for (std::size_t c = 0; c < 3; ++c) {
-        colour_.target[c].swap(canvas_.target_absorbance[c]);
-        colour_.residual[c] = colour_.target[c];
+        color_.target[c].swap(canvas_.target_absorbance[c]);
+        color_.residual[c] = color_.target[c];
     }
-    for (std::size_t p = 0; p < colour_.target[0].size(); ++p) {
+    for (std::size_t p = 0; p < color_.target[0].size(); ++p) {
         if (!canvas_.mask[p])
             continue;
         ++masked_;
         for (std::size_t c = 0; c < 3; ++c)
-            colour_.diff_sum[c] += detail::colour_gap_q32(colour_.target[c][p], colour_.residual[c][p]);
+            color_.diff_sum[c] += detail::color_gap_q32(color_.target[c][p], color_.residual[c][p]);
     }
 }
 
@@ -405,23 +405,23 @@ void Search::build(std::size_t slot, std::size_t state, std::size_t ink, MemoryB
     }
 }
 
-// The gain of candidate c of ink `ink` on the current residual, in the units of its model: the luma gain, or the colour
+// The gain of candidate c of ink `ink` on the current residual, in the units of its model: the luma gain, or the color
 // gain of the ink (greedy.hpp). The luma model does not read the ink.
 std::int64_t Search::gain_of(const Candidate &c, std::size_t ink) const {
-    if (!colour_model())
+    if (!color_model())
         return detail::segment_gain(canvas_, e_, c);
-    return colour_gain(c, in_.inks[ink]);
+    return color_gain(c, in_.inks[ink]);
 }
 
-// The colour gain (colour separation, research D1, D4): the sum over the covered masked pixels and the three
+// The color gain (color separation, research D1, D4): the sum over the covered masked pixels and the three
 // channels of |R| - |R - d|, R the residual and d the absorbance of the ink in the channel. Each term is at most d
 // and non-decreasing in R, and a subtraction never raises R, so a stored gain stays an upper bound (the lazy bound
 // of this file).
-std::int64_t Search::colour_gain(const Candidate &c, const Ink &ink) const {
+std::int64_t Search::color_gain(const Candidate &c, const Ink &ink) const {
     std::int64_t gain = 0;
     for_each_covered(canvas_, e_, c, [this, &ink, &gain](std::size_t idx) {
         for (std::size_t ch = 0; ch < 3; ++ch) {
-            const std::int64_t r = colour_.residual[ch][idx];
+            const std::int64_t r = color_.residual[ch][idx];
             const std::int64_t d = static_cast<std::int64_t>(ink.absorbance[ch]);
             gain += abs64(r) - abs64(r - d);
         }
@@ -430,10 +430,10 @@ std::int64_t Search::colour_gain(const Candidate &c, const Ink &ink) const {
 }
 
 // Subtracts the layer of spool `ink`: one layer (kLayer) under the luma model, the absorbance of the ink under the
-// colour model. Updates the transmittance error with each change (research D1, D4).
+// color model. Updates the transmittance error with each change (research D1, D4).
 void Search::subtract_layer(const Candidate &c, std::size_t ink) {
-    if (colour_model()) {
-        subtract_colour(c, in_.inks[ink]);
+    if (color_model()) {
+        subtract_color(c, in_.inks[ink]);
         return;
     }
     for_each_covered(canvas_, e_, c, [this](std::size_t idx) {
@@ -446,30 +446,30 @@ void Search::subtract_layer(const Candidate &c, std::size_t ink) {
 }
 
 // Takes the absorbance of the ink from each channel of each masked pixel the segment of c covers, and updates the error
-// sum of each channel with each change (colour separation).
-void Search::subtract_colour(const Candidate &c, const Ink &ink) {
+// sum of each channel with each change (color separation).
+void Search::subtract_color(const Candidate &c, const Ink &ink) {
     for_each_covered(canvas_, e_, c, [this, &ink](std::size_t idx) {
         for (std::size_t ch = 0; ch < 3; ++ch) {
-            const std::int64_t before = colour_.residual[ch][idx];
+            const std::int64_t before = color_.residual[ch][idx];
             const std::int64_t after = before - static_cast<std::int64_t>(ink.absorbance[ch]);
-            colour_.residual[ch][idx] = after;
+            color_.residual[ch][idx] = after;
             // The new term is added before the old one is removed, so the sum stays exact and never wraps.
-            colour_.diff_sum[ch] += detail::colour_gap_q32(colour_.target[ch][idx], after);
-            colour_.diff_sum[ch] -= detail::colour_gap_q32(colour_.target[ch][idx], before);
+            color_.diff_sum[ch] += detail::color_gap_q32(color_.target[ch][idx], after);
+            color_.diff_sum[ch] -= detail::color_gap_q32(color_.target[ch][idx], before);
         }
     });
 }
 
 // The transmittance error in Q32 percent: 100 times the mean of the gaps over the mask, zero with no masked pixel.
-// Under the colour model it is the mean over the three channels of each channel's 100 times mean (colour separation).
+// Under the color model it is the mean over the three channels of each channel's 100 times mean (color separation).
 std::uint64_t Search::error_q32() const {
     if (masked_ == 0)
         return 0;
-    if (!colour_model())
+    if (!color_model())
         return detail::percent_q32(diff_sum_, masked_);
     std::uint64_t sum = 0;
     for (std::size_t ch = 0; ch < 3; ++ch)
-        sum += detail::percent_q32(colour_.diff_sum[ch], masked_);
+        sum += detail::percent_q32(color_.diff_sum[ch], masked_);
     // The mean of the three, rounded to the nearest unit: a third never falls on a half.
     return (sum + 1) / 3;
 }
@@ -527,8 +527,8 @@ bool Search::select(std::size_t slot, std::size_t ink, const StringState &from, 
 bool Search::try_lane(std::size_t k, Candidate &best, bool &positive) {
     const StringState from = state_of(lanes_[k]);
     const std::size_t state = 2 * from.nail + static_cast<std::size_t>(from.rotation);
-    // The heap set of the spool: its own under the colour model, the shared set 0 under the luma model.
-    const std::size_t slot = (colour_model() ? k : 0) * 2 * nails_ + state;
+    // The heap set of the spool: its own under the color model, the shared set 0 under the luma model.
+    const std::size_t slot = (color_model() ? k : 0) * 2 * nails_ + state;
     if (!built_[slot])
         build(slot, state, k, budget_);
     return select(slot, k, from, lanes_[k], best, positive);
@@ -652,7 +652,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
 
 namespace detail {
 
-// True when the centre lies within e / 2 of the segment (research D4). The end regions test the distance to an end
+// True when the center lies within e / 2 of the segment (research D4). The end regions test the distance to an end
 // point. The middle tests the cross product against e times the segment length, squared in 128-bit products (Wide).
 bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx,
                   std::int64_t by, std::int64_t e) {
@@ -700,7 +700,7 @@ bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, st
 }
 
 // Length of the step to the candidate from the string state (research D5): the arc around the current nail from the
-// arrival point to the departure point, in the current rotation, then the tangent. Rounded to whole micrometres.
+// arrival point to the departure point, in the current rotation, then the tangent. Rounded to whole micrometers.
 std::int64_t step_length_um(const GreedyInput &input, const StringState &state, const Candidate &c) {
     double arc = 0.0;
     if (state.arrived) {
@@ -758,9 +758,9 @@ std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::i
     return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
 }
 
-// |T_target - T_reached| of one channel in Q32, with T = exp(-absorbance) (colour separation, greedy_internal.hpp). The
+// |T_target - T_reached| of one channel in Q32, with T = exp(-absorbance) (color separation, greedy_internal.hpp). The
 // placed absorbance is the target minus the residual. Both are clamped to [0, 32], the range of exp_neg_q32.
-std::uint64_t colour_gap_q32(std::int64_t target, std::int64_t residual) {
+std::uint64_t color_gap_q32(std::int64_t target, std::int64_t residual) {
     const std::int64_t most = static_cast<std::int64_t>(32) << 32;
     const std::int64_t clamped_target = std::min(most, std::max<std::int64_t>(0, target));
     const std::int64_t placed = std::min(most, std::max<std::int64_t>(0, target - residual));

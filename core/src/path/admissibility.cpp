@@ -1,8 +1,8 @@
 // Path computation, admissibility (spec 006): see admissibility.hpp.
 //
-// Inside the table every length is in half micrometres: the positions, the radii, the string diameter, the minimum
+// Inside the table every length is in half micrometers: the positions, the radii, the string diameter, the minimum
 // step and the margin are doubled. The effective radius R + e/2 of research D5 is then the integer 2R + e, and the
-// 1 um margin of research D6 is 2 (the tangent points are rounded to half micrometres, an error of 0.25 um at
+// 1 um margin of research D6 is 2 (the tangent points are rounded to half micrometers, an error of 0.25 um at
 // most, inside the margin). A query tests the tangent against the nails that can block it, found through a grid of
 // square cells, and then against the allowed region (outline minus exclusions) with the Clipper2 difference
 // (research D16, D17). The grid cell is at least the largest reach of a nail, so a blocking nail always lies in a
@@ -41,7 +41,7 @@ namespace path {
 
 namespace {
 
-// A point in half micrometres: the double of the point in micrometres.
+// A point in half micrometers: the double of the point in micrometers.
 Point doubled(const Point &p) {
     Point q;
     q.x = 2 * p.x;
@@ -49,7 +49,7 @@ Point doubled(const Point &p) {
     return q;
 }
 
-// The input in half micrometres (see the comment at the top of the file).
+// The input in half micrometers (see the comment at the top of the file).
 RegionGeometry doubled_region(const RegionGeometry &region) {
     RegionGeometry out;
     for (std::size_t k = 0; k < region.outline.size(); ++k)
@@ -75,7 +75,7 @@ std::vector<NailGeometry> doubled_nails(const std::vector<NailGeometry> &nails) 
     return out;
 }
 
-// The cell of the grid that holds a point: the integer coordinates of the cell, in half micrometres.
+// The cell of the grid that holds a point: the integer coordinates of the cell, in half micrometers.
 struct CellKey {
     std::int64_t cx;
     std::int64_t cy;
@@ -152,7 +152,7 @@ Clipper2Lib::Paths64 allowed_region(const RegionGeometry &region) {
 // The winding of the same segment read from its other end (research D6).
 Rotation opposite(Rotation r) { return r == kClockwise ? kCounterClockwise : kClockwise; }
 
-// The y range, in half micrometres, of the part of the segment from a to b whose x lies in [wa, wb]. False when no
+// The y range, in half micrometers, of the part of the segment from a to b whose x lies in [wa, wb]. False when no
 // part of the segment lies in that range.
 bool segment_y_range(const Point &a, const Point &b, double wa, double wb, double &ylo, double &yhi) {
     const double ax = static_cast<double>(a.x);
@@ -194,13 +194,13 @@ std::vector<Point> widened_tangent(const Point &a, const Point &b, double offset
 }
 
 struct AdmissibilityTable::Impl {
-    std::vector<NailGeometry> nails;  // half micrometres
+    std::vector<NailGeometry> nails;  // half micrometers
     std::int64_t string_diameter;     // 2 e
     std::int64_t min_step;            // 2 * min_step
-    double e_half;                    // e / 2 in half micrometres, which is e (research D5)
-    double margin;                    // the 1 um margin in half micrometres
+    double e_half;                    // e / 2 in half micrometers, which is e (research D5)
+    double margin;                    // the 1 um margin in half micrometers
     std::int64_t cell;                // side of a grid cell: the minimum step or a nail reach, whichever is larger
-    Clipper2Lib::Paths64 allowed;     // the allowed region, half micrometres
+    Clipper2Lib::Paths64 allowed;     // the allowed region, half micrometers
     std::unordered_map<CellKey, std::vector<std::size_t>, CellKeyHash> cells;  // the loaded nails by cell
     std::size_t loaded;               // nails 0 to loaded - 1 are in the grid
 
@@ -221,7 +221,7 @@ struct AdmissibilityTable::Impl {
 
     CellKey cell_of(const Point &p) const { return CellKey{floor_div(p.x, cell), floor_div(p.y, cell)}; }
 
-    // True when nail k blocks the tangent t: its centre lies within its reach of the segment (research D6). A
+    // True when nail k blocks the tangent t: its center lies within its reach of the segment (research D6). A
     // distance equal to the limit blocks.
     bool blocks(std::size_t k, const Tangent &t) const;
 
@@ -268,7 +268,7 @@ bool AdmissibilityTable::Impl::grid_blocks(std::size_t i, std::size_t j, const T
     // A nail within one cell of the tangent has its column within two columns of the tangent ends.
     for (std::int64_t cx = floor_div(x_lo, cell) - 2; cx <= floor_div(x_hi, cell) + 2; ++cx) {
         // The window of column cx is the column and one cell on each side. The window is widened by one half
-        // micrometre, against the rounding of the clip.
+        // micrometer, against the rounding of the clip.
         const double wa = static_cast<double>(cx * cell - cell) - 1.0;
         const double wb = static_cast<double>(cx * cell + 2 * cell) + 1.0;
         double ylo = 0.0;
@@ -315,7 +315,7 @@ bool AdmissibilityTable::Impl::canonical(std::size_t i, Rotation ri, std::size_t
     if (dx * dx + dy * dy < step * step)
         return false;  // too close: no rotation pair of the two nails is admitted
 
-    // Effective radii R + e/2 in half micrometres: 2R + e, an integer (research D5).
+    // Effective radii R + e/2 in half micrometers: 2R + e, an integer (research D5).
     const Circle from = {ci, nails[i].radius + string_diameter / 2};
     const Circle to = {cj, nails[j].radius + string_diameter / 2};
     Tangent t;

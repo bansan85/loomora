@@ -3,17 +3,17 @@
 // and candidate flag codes, and the Canvas struct. Hides the word positions: a kernel reads load_params(args) and
 // state[kStateLines], never a bare index. The file declares no resource.
 //
-// Bounds the host guarantees: each micrometre value (positions, radii, origin, pixel size, string diameter) lies in
-// (-2^28, 2^28), and the canvas extent (pixel count times pixel size) is below 2^28 micrometres on each axis. Doubled
+// Bounds the host guarantees: each micrometer value (positions, radii, origin, pixel size, string diameter) lies in
+// (-2^28, 2^28), and the canvas extent (pixel count times pixel size) is below 2^28 micrometers on each axis. Doubled
 // values and their differences then fit 32 bits (covers.hlsli).
 #ifndef LOOMORA_GPU_LAYOUT_HLSLI
 #define LOOMORA_GPU_LAYOUT_HLSLI
 
 // Constant words (GpuArgs.words, 32 bits each). A 64-bit value takes two words, the low one first.
-//  0 canvas width (pixels)          1 canvas height (pixels)         2 pixel size (micrometres, signed)
-//  3 origin x (micrometres, signed) 4 origin y (micrometres, signed) 5 string diameter e (micrometres, signed)
+//  0 canvas width (pixels)          1 canvas height (pixels)         2 pixel size (micrometers, signed)
+//  3 origin x (micrometers, signed) 4 origin y (micrometers, signed) 5 string diameter e (micrometers, signed)
 //  6 layer units (256)              7 batch line limit (lines)
-//  8, 9 string budget (u64, micrometres)
+//  8, 9 string budget (u64, micrometers)
 // 10, 11 error threshold (u64, Q32 percent)
 // 12 masked pixel count            13 number of nails N            14 largest layer count (K - 1)
 static const uint kArgWidth = 0u;
@@ -65,7 +65,7 @@ struct GpuArgs
     uint4 words[8];
 };
 
-// Canvas of the computation: size in pixels, pixel size and origin in micrometres.
+// Canvas of the computation: size in pixels, pixel size and origin in micrometers.
 struct Canvas
 {
     uint width;

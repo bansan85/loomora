@@ -8,7 +8,7 @@
 // entry point is a plain function pointer over void pointers, so this header compiles without the
 // Windows SDK, and a test replaces the whole loader with fakes (research D12, layer 9). Thread use:
 // capability(), refresh_capability(), create_device(), kernels() and compile_error() may be called
-// from any thread, and the runtime serialises them. compile_kernel() reads only the loader table,
+// from any thread, and the runtime serializes them. compile_kernel() reads only the loader table,
 // so it needs no lock. The loader table and the clock are fixed at construction. The first call of
 // capability() or create_device() for an adapter kind runs the check of that kind, and each call of
 // refresh_capability() runs it again, so no call needs an earlier capability() call.

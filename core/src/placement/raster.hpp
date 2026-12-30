@@ -1,6 +1,6 @@
 // Luminance raster of the placement (spec 005, research R3 and R4): the adjusted image as 8-bit
 // luma (Y), row 0 at the top, its working grid (box filter, at most 1024 by 1024 cells), the
-// darkness of a luma value, and the mapping of a cell to its centre in the frame bounding box. The
+// darkness of a luma value, and the mapping of a cell to its center in the frame bounding box. The
 // raster is used as the caller gives it: nothing here rotates, moves or resizes the image. The
 // working grid is integer arithmetic. The darkness is a real number, used by the density field
 // only. Internal header, never installed.
@@ -44,9 +44,9 @@ Raster working_grid(const Raster &raster);
 // Darkness d = 1 - Y / 255 of a luma value (research R3): 1 for black, 0 for white.
 double darkness(std::uint8_t luma);
 
-// Centre of the cell (column, row) of a grid of columns by rows cells laid over the frame bounding
-// box of width_mm by height_mm centred on the origin. X to the right, Y up, row 0 at the top, so the
-// top row lies at +height_mm / 2 (research R3). Millimetres, frame convention of spec 002 FR-015.
+// Center of the cell (column, row) of a grid of columns by rows cells laid over the frame bounding
+// box of width_mm by height_mm centered on the origin. X to the right, Y up, row 0 at the top, so the
+// top row lies at +height_mm / 2 (research R3). Millimeters, frame convention of spec 002 FR-015.
 Point cell_centre(std::uint32_t column, std::uint32_t row, std::uint32_t columns,
                   std::uint32_t rows, double width_mm, double height_mm);
 

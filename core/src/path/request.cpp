@@ -468,7 +468,7 @@ std::int32_t parse_request(const char *json_text, std::size_t len, Request *out,
     if (json_text == nullptr || out == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        Request r = Request(); // value-initialised: every member zero (kStandard, kEngineAuto, kGpuAdapterHardware,
+        Request r = Request(); // value-initialized: every member zero (kStandard, kEngineAuto, kGpuAdapterHardware,
                                // kSequential are 0)
         read_request(json_text, len, r);
         *out = r;

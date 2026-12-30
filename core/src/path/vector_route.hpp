@@ -1,7 +1,7 @@
 // Vector route (spec 010, FR-009, research R-05, R-09, R-10, R-11, R-14 and decisions D1, D3, O-6): the order in
 // which the strings of a vector pattern are drawn. The outline and zigzag route of hatching, the Eulerian route of the
 // outline cycles and the route of the graph patterns (triangulation and polygonal patterns) with the pairing of the odd
-// nodes. Every length is an integer count of micrometres. Values only: the parts, the graph and the cycles are
+// nodes. Every length is an integer count of micrometers. Values only: the parts, the graph and the cycles are
 // input values, and no function reads a file, a clock or a project. The results are deterministic (FR-015):
 // nodes and nails are ordered by index, ties are broken by index, and no hash container, clock or pointer value
 // takes part in an ordering. Internal header, never installed.
@@ -35,7 +35,7 @@ enum class Pairing {
 };
 
 // One string of a route, drawn from node `from` to node `to`. Contract: both are node (nail) indices, `length_um`
-// is the length in micrometres. For a pattern or duplicated string it is the length of the pattern string, for a
+// is the length in micrometers. For a pattern or duplicated string it is the length of the pattern string, for a
 // joining string it is the straight distance of the two nails rounded half away from zero (research R-13).
 struct RouteString {
     std::size_t from;
@@ -58,7 +58,7 @@ struct Route {
 // One part of a hatching line (the piece of a line inside the shape), as produced by the hatching pattern.
 // Contract: `line` is the index of the hatching line, from 0, `offset_um` is the position of the part along its
 // line, `first` and `second` are its two end nails (distinct nails) and `length_um` is the length of the part. It
-// is an aggregate, so {line, offset_um, first, second, length_um} initialises it.
+// is an aggregate, so {line, offset_um, first, second, length_um} initializes it.
 struct HatchingPart {
     std::size_t line;
     std::int64_t offset_um;

@@ -15,9 +15,9 @@ namespace composition {
 
 // The index, in `nails`, of the first nail that would leave the support once every nail is shifted
 // by (offset_x_mm, offset_y_mm), or nails.size() when every nail fits. `outline` is the closed
-// polygon of the support in millimetres, origin at the centre of the support; the nails are stored
-// relative to that centre. A nail fits when its centre is inside the outline or at most `tolerance_mm`
-// beyond its edge: the centre test of the nails-within-frame rule of the format. So a layout that is
+// polygon of the support in millimeters, origin at the center of the support; the nails are stored
+// relative to that center. A nail fits when its center is inside the outline or at most `tolerance_mm`
+// beyond its edge: the center test of the nails-within-frame rule of the format. So a layout that is
 // valid on its frame is valid at offset zero, and a layout of the size of its support, whose nails
 // touch the edges, fits. The disc of a nail may cross the edge.
 std::size_t first_nail_outside(const std::vector<format::model::Point> &outline,

@@ -60,8 +60,8 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
                 continue;
             }
             const bool covered = covers_test(
-                doubled_centre(p.canvas.origin_x, p.canvas.pixel_um, ix),
-                doubled_centre(p.canvas.origin_y, p.canvas.pixel_um, iy),
+                doubled_center(p.canvas.origin_x, p.canvas.pixel_um, ix),
+                doubled_center(p.canvas.origin_y, p.canvas.pixel_um, iy),
                 2 * seg.lx, 2 * seg.ly, 2 * seg.ax, 2 * seg.ay, p.canvas.string_diameter);
             if (!covered)
             {

@@ -31,10 +31,10 @@ struct Limits {
     std::uint32_t thumb_max_side = 256;              // pixels
     std::uint64_t thumb_max_bytes = 64ull * 1024;    // 64 KiB
 
-    // Geometric tolerances in millimetres (FR-015, FR-024).
+    // Geometric tolerances in millimeters (FR-015, FR-024).
     double nail_in_frame_tolerance_mm = 0.01;
     double nail_overlap_tolerance_mm = 1e-6;
-    double frame_origin_tolerance_mm = 0.01; // bounding-box centre, a warning
+    double frame_origin_tolerance_mm = 0.01; // bounding-box center, a warning
 
     // JSON (FR-027): nesting depth, and size of one entry (SAX is used for large arrays).
     std::uint32_t json_depth = 64;

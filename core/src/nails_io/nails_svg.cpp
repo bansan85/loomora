@@ -163,7 +163,7 @@ bool svg_length(Collector &c, std::size_t line, const std::string &raw, const ch
         }
         if (unit != "mm") {
             c.error(line, "nails.unit",
-                    std::string(name) + " '" + std::string(b, e) + "' is not in millimetres (use mm or no unit)");
+                    std::string(name) + " '" + std::string(b, e) + "' is not in millimeters (use mm or no unit)");
             return false;
         }
     }
@@ -363,14 +363,14 @@ void import_svg(const char *data, std::size_t len, Collector &c) {
             if (name == "circle") {
                 bool refused = false;
                 if (transform != nullptr) {
-                    c.error(line, "nails.svg_transform", "a transform attribute is not supported (user units are millimetres)");
+                    c.error(line, "nails.svg_transform", "a transform attribute is not supported (user units are millimeters)");
                     refused = true;
                 }
                 for (std::size_t i = 0; i < stack.size(); ++i)
                     if (stack[i].transform_line != 0 && !stack[i].reported) {
                         stack[i].reported = true;
                         c.error(stack[i].transform_line, "nails.svg_transform",
-                                "a transform attribute is not supported (user units are millimetres)");
+                                "a transform attribute is not supported (user units are millimeters)");
                         refused = true;
                     } else if (stack[i].transform_line != 0) {
                         refused = true;
