@@ -11,7 +11,7 @@
 #                         (default, the unsuffixed names, selected on Ubuntu from the
 #                         g++-mingw-w64-x86-64-win32 package) or "posix" (the -posix names).
 #
-# The toolchain must provide the msvcrt.dll C runtime flavour, not UCRT (research R6), and the win32
+# The toolchain must provide the msvcrt.dll C runtime flavor, not UCRT (research R6), and the win32
 # thread model of the shipped executables (owner decision 2026-11-30). The win32 model declares no
 # condition variable below Vista (bits/gthr-default.h): LOOMORA_WIN32_THREADS_VISTA_HEADERS raises
 # _WIN32_WINNT for the one translation unit that includes nanoflann (fallbacks.json win32-threads-vista-winnt).

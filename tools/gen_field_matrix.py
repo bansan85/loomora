@@ -317,8 +317,8 @@ JOBS_SCHEMA = {
                                                "properties": {"shape": {"enum": ["squares", "diamonds", "honeycomb"]},
                                                               "cell_size_mm": {"type": "number", "minimum": 1,
                                                                                "maximum": 100}}},
-                        "least_squares": {"type": "object", "required": ["regularisation_lambda", "non_negative"],
-                                          "properties": {"regularisation_lambda": {"type": "number", "minimum": 0,
+                        "least_squares": {"type": "object", "required": ["regularization_lambda", "non_negative"],
+                                          "properties": {"regularization_lambda": {"type": "number", "minimum": 0,
                                                                                    "maximum": 1000},
                                                          "non_negative": {"type": "boolean"}}},
                         "metaheuristic": {"type": "object", "required": ["variant", "iterations"],
@@ -841,7 +841,7 @@ def _round6(v):
 
 
 def _fit(points, w, h):
-    """The points scaled into the bounding box w x h centred at the origin, rounded to 6 decimals, as the backend
+    """The points scaled into the bounding box w x h centered at the origin, rounded to 6 decimals, as the backend
     shape module stores them. Written here from the format rules (the polyline is the resolved outline stored in
     frame.json: the points of the curve fitted to the bounding box), not taken from the backend."""
     xs, ys = [p[0] for p in points], [p[1] for p in points]
@@ -891,7 +891,7 @@ def stored_star(points, inner_percent, w, h):
 
 
 def shape(kind, w, h, cx=0, cy=0, n=16, with_params=True):
-    """{"type", "params", "polyline"} of a shape of bounding box w x h centred at (cx, cy)."""
+    """{"type", "params", "polyline"} of a shape of bounding box w x h centered at (cx, cy)."""
     if kind == "circle":
         params, poly = {"diameter_mm": w}, _ring(cx, cy, w / 2.0, w / 2.0, n)
     elif kind == "ellipse":
@@ -1173,7 +1173,7 @@ def build_model():
         fe["layouts"].append(dict(case=case, id=lid[case], doc=doc, nails=OrderedDict([("nails", nails)])))
     layouts_by_case = dict((le["case"], le) for fe in m.frames for le in fe["layouts"])
 
-    # --- images: (case, colour mode, shape, source format, width, height, target, thumbnail format and size)
+    # --- images: (case, color mode, shape, source format, width, height, target, thumbnail format and size)
     img_rows = [("typical", "gray", "landscape", "png", 64, 48, True, True),
                 ("min", "bw", "circle", "jpeg", 1, 1, False, False),
                 ("max", "color", "free", "png", 160, 160, True, True),
@@ -1413,7 +1413,7 @@ def _polygonal(shape, cell):
 
 
 def _least_squares(lam, non_negative):
-    return _od(("regularisation_lambda", lam), ("non_negative", non_negative))
+    return _od(("regularization_lambda", lam), ("non_negative", non_negative))
 
 
 def _metaheuristic(variant, iterations):
@@ -1453,7 +1453,7 @@ def _anchored_set(image, rules):
 def _image_two(rules):
     """The adjustments and geometry of image "2", the image of the anchored rules `rules` (the kwargs of _anchored, an
     empty dict for the typical density). Density places its nails by the tones of a photograph, so a density image is a
-    photograph. The other rules keep a solid shape in colour, which the core accepts for edge, motif and mesh with contours."""
+    photograph. The other rules keep a solid shape in color, which the core accepts for edge, motif and mesh with contours."""
     obj = rules.get("obj")
     density = obj is None or obj[0] == "density"
     second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
@@ -1462,7 +1462,7 @@ def _image_two(rules):
 
 
 def _images():
-    """Image "1" is a photograph in grey. Image "2" is a photograph in colour (the typical density, see _image_two).
+    """Image "1" is a photograph in gray. Image "2" is a photograph in color (the typical density, see _image_two).
     Both give every adjustment member and the geometry."""
     first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
                  invert_mode="auto", type="photograph", mode="gray")
@@ -2173,7 +2173,7 @@ UI_RULES = [
     ("frame.dimensions.height_mm", "typed", "shape.height-number"),
     ("frame.dimensions.depth_mm", "unreachable", "3D, planned: read-only"),
     ("frame.dimensions", "derived", "the two dimensions above"),
-    ("frame.background", "unreachable", "no control with an automation id for the background colour of a support"),
+    ("frame.background", "unreachable", "no control with an automation id for the background color of a support"),
     ("frame.outline.type", "typed", "shape.shape-combo"),
     ("frame.outline.params", "typed", "shape.* number boxes (width, height, points, inner radius)"),
     ("frame.outline.polyline*", "derived", "resolved by the backend shape module from the outline"),
@@ -2205,12 +2205,12 @@ UI_RULES = [
     ("anchored.*", "blocked", "anchored nail sets (ADR 0048): the Images page edits one set per image; no scenario types the sets yet"),
     ("spool.id", "derived", "allocated by the editor"),
     ("spool.name", "typed", "spools.name-box"),
-    ("spool.color", "unreachable", "the colour button opens a colour picker: the runner types no colour"),
+    ("spool.color", "unreachable", "the color button opens a color picker: the runner types no color"),
     ("spool.opacity", "unreachable", "compute.opacity-number (Compute path page, Spools section)"),
     ("spool.material", "unreachable", "no control"),
     ("spool.domain", "unreachable", "no control"),
     ("spool.diameter_mm", "typed", "spools.diameter-number"),
-    ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
+    ("spool.available_length_mm", "typed", "spools.length-number (in meters)"),
     ("result.name", "typed", "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.bookmarks*", "unreachable", "the Workshop bookmarks are not typed by this matrix"),
@@ -2725,7 +2725,7 @@ def ui_images_problems(data, expected, label="the project"):
     """The differences between the images/<id>/image.json entries of a project (bytes) and the expected images, a
     list of (where, what) that name the field (`image.name`, `image.width_px`, `image.height_px`) the way check_archive
     names the fields of the matrix. `expected` is a list of {name, width_px, height_px} in the order of the import,
-    which is the order of the identifiers. Only these three fields are compared: the others (colour mode, shape,
+    which is the order of the identifiers. Only these three fields are compared: the others (color mode, shape,
     source, target, thumbnail) are the application's own, checked by the checks image-upright and validate."""
     try:
         arc = Archive(io.BytesIO(data))

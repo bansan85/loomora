@@ -139,7 +139,7 @@ NAILS_RECT_AREA_MM = (20 + 2 * NAILS_NAIL_DIAMETER_MM, 10 + 2 * NAILS_NAIL_DIAME
 NAILS_CIRCLE_AREA_MM = 2 * NAILS_CIRCLE_RADIUS_MM + 2 * NAILS_NAIL_DIAMETER_MM            # Nailing area 2: the circle plus a margin
 NAILS_IMAGE = "Portrait"              # image 1: a photograph
 NAILS_SOLID = "Shapes"                  # image 2: solid shapes
-NAILS_IMAGE_PX = 32                   # both images are squares of this size: a grey gradient, and a black centred square (Shapes)
+NAILS_IMAGE_PX = 32                   # both images are squares of this size: a gray gradient, and a black centered square (Shapes)
 NAILS_IMAGE_TYPES = {1: "photograph", 2: "solid_shapes"}
 # The Strings of compute.json, as (name, frame, layout, image): layout None when the support has no fixed nail set, and
 # the String then takes the anchored set NAILS_ANCHORED_SET of its image (string_nail_source).
@@ -605,7 +605,7 @@ def png_pixels(data):
     width, height, depth, ctype, _c, _f, interlace = header
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ctype)
     if depth != 8 or interlace != 0 or channels is None:
-        raise Fail("PNG: bit depth %d, colour type %d, interlace %d are not read by this checker"
+        raise Fail("PNG: bit depth %d, color type %d, interlace %d are not read by this checker"
                    % (depth, ctype, interlace))
     raw, stride, rows, prev = zlib.decompress(idat), width * channels, [], bytearray(width * channels)
     for y in range(height):
@@ -1092,14 +1092,14 @@ def check_basic_string(data):
 
 
 def nails_circle_points():
-    """The NAILS_CIRCLE_NAILS nails of Nailing area 2, on a circle of NAILS_CIRCLE_RADIUS_MM (mm, from the centre of the support)."""
+    """The NAILS_CIRCLE_NAILS nails of Nailing area 2, on a circle of NAILS_CIRCLE_RADIUS_MM (mm, from the center of the support)."""
     return [(NAILS_CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / NAILS_CIRCLE_NAILS),
              NAILS_CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / NAILS_CIRCLE_NAILS)) for k in range(NAILS_CIRCLE_NAILS)]
 
 
 def nails_image(k, name, black=False):
     """Image k of the nails project: a square PNG of NAILS_IMAGE_PX px, with its image.json, source, target and thumbnail. The
-    target is the upright image the application writes: the same pixels here, as the image has no adjustment. It is a grey
+    target is the upright image the application writes: the same pixels here, as the image has no adjustment. It is a gray
     gradient, or with black, a black square of half the side on white, whose edges the Edge fill finds (Shapes)."""
     import gen_field_matrix as gfm
     side = NAILS_IMAGE_PX
@@ -1117,7 +1117,7 @@ def nails_image(k, name, black=False):
 
 
 def nails_layout(frame, layout, name, points):
-    """Layout `layout` of frame `frame`, named `name`, with one interior nail at each point (mm from the centre)."""
+    """Layout `layout` of frame `frame`, named `name`, with one interior nail at each point (mm from the center)."""
     import gen_field_matrix as gfm
     nails = [OrderedDict([("id", k), ("x", gfm.num(x)), ("y", gfm.num(y)), ("diameter", NAILS_NAIL_DIAMETER_MM),
                           ("kind", "interior")]) for k, (x, y) in enumerate(points, 1)]
@@ -1133,7 +1133,7 @@ def string_nail_source(layout):
 
 def string_record(name, frame, layout, image):
     """A String of compute.json (contracts/compute-json.md, section 1.1): the support `frame`, its nail source (string_nail_source
-    of `layout`), the image `image` placed whole at the centre, and the spool NAILS_SPOOL."""
+    of `layout`), the image `image` placed whole at the center, and the spool NAILS_SPOOL."""
     rec = OrderedDict([("name", name), ("frame", frame)])
     layout, anchored = string_nail_source(layout)
     if layout is not None:
@@ -1302,7 +1302,7 @@ ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.
 
 def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
-    nails on a circle of spec.ring_mm, numbered from 1, one image PATH_IMAGE (a square grey PNG of PATH_IMAGE_PX px:
+    nails on a circle of spec.ring_mm, numbered from 1, one image PATH_IMAGE (a square gray PNG of PATH_IMAGE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
     diameter spec.string_mm when it is set). Without spec.string_name the compute.json holds the image type only (ADR 0025).
     With it, a compute.json holds that String (support 1, layout 1, image 1), the settings of the
@@ -1451,7 +1451,7 @@ def check_engine_refused(data):
 
 
 # ---- the solid vector project (string-run-vector) ---------------------------------------------
-# A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centred square of 50 mm (32 px) and
+# A square support of 100 mm with a solid shapes image of 64 x 64 px, black in its centered square of 50 mm (32 px) and
 # white around it, the nail layout VECTOR_LAYOUT of 4 interior nails, 2 mm wide, the String PATH_STRING on the anchored
 # nail set VECTOR_ANCHORED of the image (a hatching motif), and one spool of 0.2 mm. Written by vector_project_bytes(),
 # checked by check_vector_project().
@@ -1476,7 +1476,7 @@ VECTOR_ANCHORED = OrderedDict([("placement", "motif"), ("max_nails", 300), ("see
 
 
 def vector_png(side, black):
-    """A grey PNG of side x side px, black (0) in the centred square of black px and white (255) around it, written with
+    """A gray PNG of side x side px, black (0) in the centered square of black px and white (255) around it, written with
     stored deflate blocks (the bytes do not depend on the zlib build)."""
     import gen_field_matrix as gfm
     lo, hi = (side - black) // 2, (side + black) // 2
@@ -1558,7 +1558,7 @@ def vector_project_bytes():
 def check_vector_project(data):
     """path/solid-vector.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
     counts, size and SHA-256 of every entry), the 2D square support with no exclusion zone, the layout and its nails
-    (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black centre
+    (inside the support, at least the minimum distance apart), the image (VECTOR_PX px, its target holds the black center
     square and white around it), one spool of VECTOR_STRING_MM and compute.json, which holds the String on the anchored set of
     the image. Returns the number of nails."""
     label = VECTOR_FIXTURES[0]
@@ -1601,8 +1601,8 @@ def check_vector_project(data):
         for part in ("images/1/source.png", "images/1/target.png", "images/1/thumb.png"):
             if part not in names:
                 raise Fail("%s: %s is missing" % (label, part))
-        if not vector_centre_black(z.read("images/1/target.png"), VECTOR_PX, VECTOR_BLACK_PX):
-            raise Fail("%s: the target of the image is not black in its centred square of %d px" % (label, VECTOR_BLACK_PX))
+        if not vector_center_black(z.read("images/1/target.png"), VECTOR_PX, VECTOR_BLACK_PX):
+            raise Fail("%s: the target of the image is not black in its centered square of %d px" % (label, VECTOR_BLACK_PX))
         if len(j("spools.json")["spools"]) != 1 or j("spools.json")["spools"][0]["diameter_mm"] != VECTOR_STRING_MM:
             raise Fail("%s: the project does not hold one spool of %g mm" % (label, VECTOR_STRING_MM))
         if j("compute.json") != json.loads(json.dumps(vector_compute())):
@@ -1612,10 +1612,10 @@ def check_vector_project(data):
     return len(pts)
 
 
-def vector_centre_black(png, side, black):
-    """True when the grey PNG written by vector_png is black (0) in its centred square of black px and white (255) around it."""
+def vector_center_black(png, side, black):
+    """True when the gray PNG written by vector_png is black (0) in its centered square of black px and white (255) around it."""
     if png[:8] != b"\x89PNG\r\n\x1a\n" or png[24:25] != b"\x08" or png[25:26] != b"\x00":
-        raise Fail("the target of the image is not an 8-bit grey PNG")
+        raise Fail("the target of the image is not an 8-bit gray PNG")
     length = struct.unpack(">I", png[33:37])[0]
     raw = zlib.decompress(png[41:41 + length])
     lo, hi = (side - black) // 2, (side + black) // 2
@@ -1711,7 +1711,7 @@ REPORT_LOOKAHEAD = 12
 # whose box is off the origin.
 MATRIX_WARNINGS = ("warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept "
                    "(x-acme/notes.txt)\n"
-                   "warn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin "
+                   "warn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin "
                    "(tolerance 0.01 mm) (frames/12/frame.json)")
 # The light copies (no source image, no settings) and the warning corpus files: the exact report of each one.
 KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
@@ -1724,7 +1724,7 @@ KNOWN_WARNINGS = {"matrix/matrix.loomora": MATRIX_WARNINGS,
                   'corpus/warning-warn.timestamp.loomora': 'warn.timestamp: created_at 2026-02-31T00:00:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-leap-second.loomora': 'warn.timestamp: modified_at 2026-06-30T23:59:60Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (manifest.json)',
                   'corpus/warning-warn.timestamp-result.loomora': 'warn.timestamp: created_at 2025-02-29T09:30:00Z is not a real date and time (checked: days of the month, hour, minute, second 00-59) (results/1/result.json)',
-                  'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centred at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
+                  'corpus/warning-warn.origin_offset.loomora': 'warn.origin_offset: the bounding box of the frame is centered at x = 10 mm, not at the origin (tolerance 0.01 mm) (frames/1/frame.json)',
                   'corpus/warning-warn.thumbnail_size.loomora': 'warn.thumbnail_size: the thumbnail is not a PNG within 256 x 256 px and 64 KiB (images/1/thumb.png)',
                   'corpus/warning-warn.unknown_entry-reserved.loomora': 'warn.unknown_entry: the entry x-loomora/jobs.json is not defined by this version of the format. It is kept (x-loomora/jobs.json)'}
 
@@ -1874,7 +1874,7 @@ def gen_open_valid(cases):
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py). They are not committed",
         "every file is opened with Open in the title bar. A file that was not edited is not unsaved, so no prompt appears between two files",
         "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error. A warning-only file lists its code in project.warnings-list",
-        "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
+        "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: color, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
         "the report popup is read when it opens and closed before the next step (it is modal)",
         "the Supports list shows every item, a 3D one read-only. The Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
@@ -2078,8 +2078,8 @@ NAILS_SCENARIOS = (
         ],
     ),
     (
-        "images-customisation",
-        "US4 of spec 014, FR-011 and FR-012: the Customisation sub-tab of an image holds its orientation and tone groups. Rotate left "
+        "images-customization",
+        "US4 of spec 014, FR-011 and FR-012: the Customization sub-tab of an image holds its orientation and tone groups. Rotate left "
         "reads -90 degrees, a tone change is shown, and Reset all edits restores the rotation and the tones to their defaults.",
         [
             NAILS_SETUP_ASSUMPTION,
@@ -2091,7 +2091,7 @@ NAILS_SCENARIOS = (
         ],
         [NAILS_PATH],
         open_steps(NAILS_PATH) + [{"go": "shell.nav-images"}] + edit_image(2) + [
-            {"go": "images.tab-customisation"},
+            {"go": "images.tab-customization"},
             {"expect_enabled": "images.orientation-section", "timeout_ms": 10000},
             {"invoke": "images.orientation-section"},
             {"invoke": "images.rotate-left-button"},
@@ -2247,7 +2247,7 @@ def check_engine_time():
 # The run state is read from the text of string.start-button (run_idle_steps, run_running_steps): one button, Start
 # while no run is in progress, Stop while one is. A finished run and a stopped run both read Start. A finished run is
 # saved in the project, a stopped run is not. The text reads Stop from the moment the click starts the run, before the
-# nail rules are saved: run_idle_steps after an invoke waits for the end of the run. The lines shown and the colour are
+# nail rules are saved: run_idle_steps after an invoke waits for the end of the run. The lines shown and the color are
 # read from the name of string.path-strings, a child of the stage.
 # Open point (T014): contracts/ui.md has no id for the lines shown or the support fill.
 def run_idle_steps(timeout_ms):
@@ -2519,8 +2519,8 @@ STRING_SCENARIOS = (
             "selected by default.",
             "Start saves the String into the editor and runs on the project as it stands: no save of the file between the String "
             "and the run, so the file on disk still has no String.",
-            "the support Circle 200 is checked first in its editor: its colour is #ffffff, and the outlines of the player "
-            "read fill #ffffff (the colour picker is not driven by the runner)",
+            "the support Circle 200 is checked first in its editor: its color is #ffffff, and the outlines of the player "
+            "read fill #ffffff (the color picker is not driven by the runner)",
             "the name box of the result shows New path: the page sets the default when the project holds no result name.",
             "A finished run shows Start again (run_idle_steps) and is saved in the project. The saved "
             "result is the first result of the project and is listed in the Workshop under its name.",
@@ -2530,7 +2530,7 @@ STRING_SCENARIOS = (
             {"go": "shell.nav-supports"},
             {"invoke": "supports.support1-actions-button", "timeout_ms": 10000},
             {"invoke": "supports.edit-menu-item"},
-            {"expect": "supports.colour-hex-text", "value": "#ffffff", "timeout_ms": 10000},
+            {"expect": "supports.color-hex-text", "value": "#ffffff", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"go": "shell.nav-string"},
             {"invoke": "string.add-button", "timeout_ms": 10000},
@@ -2590,15 +2590,15 @@ STRING_SCENARIOS = (
     (
         "string-preview-viewer",
         "String tab preview (spec 006, FR-010): a tap on the drawing of the path, once the run is finished, opens the path viewer at "
-        "the computation size, 90 % of the window and centred. A tap at the corner of the stage, outside the image, does nothing. "
+        "the computation size, 90 % of the window and centered. A tap at the corner of the stage, outside the image, does nothing. "
         "The close button hides the viewer.",
         [
             "tests/ui/fixtures/path-reference.loomora is the fixture of the String run scenario: its canvas is 2500 by 2500 px "
-            "(500 mm / 0.2 mm), and the centre of the stage is the centre of the image at the base view.",
+            "(500 mm / 0.2 mm), and the center of the stage is the center of the image at the base view.",
             "the viewer is string.path-viewer, an overlay of the shell window, hidden before the first tap and after the close "
             "button. Its size and position are not checked: the runner has no step that reads a bounding rectangle yet.",
             "the drawing is the image string.path-viewer-image, whose name reads Path drawing at computation size, W x H px. The "
-            "tap is the tap verb on string.stage: the centre of the stage is on the image, the corner (fractions 0.03 and "
+            "tap is the tap verb on string.stage: the center of the stage is on the image, the corner (fractions 0.03 and "
             "0.03 with the at field) is outside it, so the corner tap does nothing, with the viewer shown or not.",
             "the lower and higher levels (2 px: 5000 by 5000 px, 0.5 px: 1250 by 1250 px) are not covered: each needs its own run.",
         ],
@@ -2628,7 +2628,7 @@ STRING_SCENARIOS = (
         [
             "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: 500 lines are asked on Parameters, a finished "
             "run holds 500 lines, and the canvas is 2500 by 2500 px.",
-            "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its colour "
+            "the support fill is read from string.support-fill, the Path of the job stage under the String prefix. Its color "
             "is not checked: the page gives the support background in a later change.",
             "the image is imgedit.preview-image, inside the Image border, and it stays visible in the normal view: expect checks "
             "that the runner finds it there.",
@@ -2700,17 +2700,17 @@ STRING_SCENARIOS = (
         ],
     ),
     (
-        "string-preview-colour",
-        "String tab preview, colour (spec 006): the strings of the job are drawn in the colour of its spool and with the opacity of "
-        "that spool. The fixture's one spool is Black 0.2 mm, colour #101010, opacity 0.6. The scenario sets the opacity to 0.5 on "
+        "string-preview-color",
+        "String tab preview, color (spec 006): the strings of the job are drawn in the color of its spool and with the opacity of "
+        "that spool. The fixture's one spool is Black 0.2 mm, color #101010, opacity 0.6. The scenario sets the opacity to 0.5 on "
         "Parameters before the run, so the strings are drawn in #101010 at 0.5.",
         [
-            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, colour #101010, "
+            "tests/ui/fixtures/path-reference.loomora, as in string-preview-viewer.json: its spool is Black 0.2 mm, color #101010, "
             "opacity 0.6, the only spool of the project and the spool of the job (the String Test uses it).",
             "the opacity 0.5 is set on Parameters (string.opacity-number) and written to the spool at once in the session, unsaved "
             "like the other edits: the computation reads the project as it stands. The spool has no dependent result, so no dialog "
             "is asked.",
-            "the strings are string.path-strings, whose name carries the colour, the opacity and the number of lines shown. "
+            "the strings are string.path-strings, whose name carries the color, the opacity and the number of lines shown. "
             "The runner reads that name.",
         ],
         [PATH_FIXTURES[0]],
@@ -2720,7 +2720,7 @@ STRING_SCENARIOS = (
             {"set": "string.opacity-number", "value": 0.5},
             {"set": "string.lines-number", "value": 500},
             {"go": "string.tab-run"},
-            {"set": "string.result-name-box", "value": "Colour test"},
+            {"set": "string.result-name-box", "value": "Color test"},
             {"invoke": "string.start-button", "timeout_ms": 10000},
             *run_idle_steps(60000),
             # the path is redrawn after the run ends: the slider refuses a layer above the lines drawn so far
@@ -2740,7 +2740,7 @@ STRING_SCENARIOS = (
             "Living room, the String Test (support 1, layout 1, image 1 and spool 1, added by add_basic_string) with a line count of "
             "3000 and a maximum length of 300 m (the compute schema requires both members), and three spools Spool 1, Spool 2 and "
             "Spool 3 of 0.3 mm and 200 m.",
-            "the maximum length default of a new String is the length of its first spool, in metres (loomora_jobs_string_defaults, "
+            "the maximum length default of a new String is the length of its first spool, in meters (loomora_jobs_string_defaults, "
             "contracts/c-api.md section 7.1). The number of lines default is not asserted: it depends on the nails of the layout.",
             "a new String holds no spool: the first spool is chosen on the Data sub-tab (string.spool-list), as no spool is selected "
             "by default (FR-019, FR-024).",
@@ -2842,7 +2842,7 @@ STRING_SCENARIOS = (
         "sub-tab shows the number placed over the maximum, under the stage check boxes, once the placement ends.",
         [
             NAILS_SETUP_ASSUMPTION,
-            "the image Shapes is a black centred square of half its side on white (nails_image, black): the Edge fill finds its "
+            "the image Shapes is a black centered square of half its side on white (nails_image, black): the Edge fill finds its "
             "edges, so the placement places nails along them, inside the support Circle 200 (400 mm). At least 2 nails are "
             "needed (FR-030).",
             "the anchored count is string.anchored-count-text, Nails placed: <n> of 300 (NAILS_ANCHORED), under the stage check boxes, shown once the "
@@ -3071,11 +3071,11 @@ POSITIONING_SCENARIOS = (
         [
             "fixture matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with tools/gen_field_matrix.py "
             "--build), the project titled Living room. Its layout Layout typical (case typical of tools/gen_field_matrix.py) has "
-            "nails with labels: nail 1 is labelled N1, nail 7 E1 and nail 8 I1, and nail 2 has no label",
+            "nails with labels: nail 1 is labeled N1, nail 7 E1 and nail 8 I1, and nail 2 has no label",
             "The Nail template takes its layout from the Nail layout box (nails-positioning-layout-combo, PositioningPage.xaml.cs). "
             "The scenario sets Layout typical, so the layout of the first result is not used",
             "The Nail template panel opens with positioning.nail-template-button. positioning.pdf-file-radio selects the PDF output, "
-            "and positioning.template-export-button (labelled Export PDF...) writes labels.pdf, a file of the work folder",
+            "and positioning.template-export-button (labeled Export PDF...) writes labels.pdf, a file of the work folder",
             "expect_pdf_text inflates each stream of labels.pdf as zlib data (FlateDecode) and passes when one of them holds N1 as "
             "bytes. core/src/exports/pdf_writer.cpp (Content::text) writes the label as the string (N1) Tj",
             "Not covered, on purpose: that the identifier of nail 1 (1) is not printed in place of its label. expect_pdf_text has "
@@ -3400,7 +3400,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3517,7 +3517,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3531,7 +3531,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3546,7 +3546,7 @@ PAGE_SCENARIOS = (
             {"expect": "project.title-box", "value": "Living room edited", "timeout_ms": 10000},
             {
                 "expect": "project.warnings-list",
-                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
+                "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)",
                 "timeout_ms": 10000,
             },
             {"invoke": "project.close-report-button"},
@@ -3613,7 +3613,7 @@ PAGE_SCENARIOS = (
             "unsaved state, so the next Open shows no prompt. Save as runs on a worker, so the step before the "
             "file check waits for project.saved-notice to name the file",
             "a list row is read as the cells it shows: the name, then its detail when it has one (Images: the "
-            "size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'). "
+            "size, Spools: color, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'). "
             "The Images page shows a name and a size, as large-project.json expects too",
             "an image is removed only: the Images page edits nothing (requirements 4.1), so no step changes a "
             "stored image",
@@ -4244,7 +4244,7 @@ PAGE_SCENARIOS = (
             "(network.a-remote-server-radio, network.server-address-box, network.connect-button, "
             "network.disconnect-button, network.remote-tls-toggle) are not checked here",
             "Positioning: the Augmented reality group (positioning.augmented-reality-button and the panel with "
-            "ar-back-button, the three millimetre boxes, Export marker sheet and Start placement session) is in a "
+            "ar-back-button, the three millimeter boxes, Export marker sheet and Start placement session) is in a "
             "panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel). The runner "
             "finds no collapsed control. T088 must show the group disabled, not collapsed, for these steps to "
             "pass. The planned notice positioning.planned-notice is an InfoBar, not a control: its text is not "
@@ -4368,15 +4368,15 @@ PAGE_SCENARIOS = (
                 "reason": "Augmented reality placement is not available in this version.",
             },
             {
-                "expect_disabled": "positioning.marker-side-millimetres-box",
+                "expect_disabled": "positioning.marker-side-millimeters-box",
                 "reason": "Augmented reality placement is not available in this version.",
             },
             {
-                "expect_disabled": "positioning.marker-sheet-margin-millimetres-box",
+                "expect_disabled": "positioning.marker-sheet-margin-millimeters-box",
                 "reason": "Augmented reality placement is not available in this version.",
             },
             {
-                "expect_disabled": "positioning.placement-tolerance-millimetres-box",
+                "expect_disabled": "positioning.placement-tolerance-millimeters-box",
                 "reason": "Augmented reality placement is not available in this version.",
             },
             {
@@ -4484,7 +4484,7 @@ PAGE_SCENARIOS = (
     ),
     (
         "shape-label",
-        "The shape box of the shape panel is labelled by the page that hosts the panel: \"Shape\" on the "
+        "The shape box of the shape panel is labeled by the page that hosts the panel: \"Shape\" on the "
         "Supports page (supports.support-shape-panel). The label is the text on the left of the box when the "
         "options column is wide, and the text above the box when the column is narrow and its accessible name "
         "(ShapeConfigPanel.ShapeHeader). The product has no Nail layouts page (spec 011, ADR 0044), and the "
@@ -4548,7 +4548,7 @@ PAGE_SCENARIOS = (
             "support, and the picker has no back button",
             "a click on the title (shell.page-title-button) returns to the main window of the Supports page, the "
             "list: the sub-window name is no longer shown",
-            "the colour of the title (greyed while a sub-window is shown, its own colour again on pointer enter, "
+            "the color of the title (grayed while a sub-window is shown, its own color again on pointer enter, "
             "the hand cursor) is not checked by a scenario step: the steps read the text and the presence of the "
             "controls only",
         ],
@@ -4671,7 +4671,7 @@ PAGE_SCENARIOS = (
             {"expect": "images.edit-problem-text", "contains": "name", "timeout_ms": 10000},
             {"set": "images.edit-name-box", "value": "Front view"},
             {"expect": "images.edit-problem-text", "value": ""},
-            {"go": "images.tab-customisation"},
+            {"go": "images.tab-customization"},
             {"invoke": "shell.page-title-button", "timeout_ms": 10000},
             {
                 "expect_list": "images.image-list",
@@ -5068,10 +5068,10 @@ PAGE_SCENARIOS = (
     ),
     (
         "supports-drawings",
-        "The Supports page draws the outline of a support as a solid line in the accent colour, in the list "
+        "The Supports page draws the outline of a support as a solid line in the accent color, in the list "
         "thumbnail and on the stage of the editor (the same line style everywhere). Opening the support shows "
         "its stage, named after the size of the support, and the list keeps its row. The drawn line itself "
-        "(colour, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing "
+        "(color, thickness, dash) is not observable by UI Automation: this scenario guards the flow the drawing "
         "code runs on.",
         [
             "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
@@ -5112,7 +5112,7 @@ PAGE_SCENARIOS = (
     (
         "supports-field-range",
         "Each number field of the support shape holds a value the shape module takes, or it is flagged: its "
-        "frame turns to the error colour and the shape problem notice names the field and the bound. A value out "
+        "frame turns to the error color and the shape problem notice names the field and the bound. A value out "
         "of range is never taken: the preview keeps the last valid shape, and leaving the Shape sub-tab is "
         "refused while a field is flagged. The corner radius is the one field whose spinner stops at its bounds, so "
         "a value out of range becomes the nearest bound. A flagged field is flagged again as soon as the value is "
@@ -5133,7 +5133,7 @@ PAGE_SCENARIOS = (
             "offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
             "the Exclusion zones section of the editor is disabled (not implemented): its header reads Exclusion "
             "zones (not implemented) and it cannot be expanded or edited, so this scenario checks no zone position",
-            "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the "
+            "the frame color is not read by the scenario: the error color and its 2 px outline are checked by the "
             "reviewer, the scenario checks the value and the notice",
             "the supports added by the tiles stay in the project, which is not saved. A leave with a flagged field "
             "is refused, so the editor stays on Shape",
@@ -5342,21 +5342,21 @@ PAGE_SCENARIOS = (
         ],
     ),
     (
-        "support-colour-set",
-        "The editor of a support has a colour: a button (supports.colour-button, named Colour) that opens the "
-        "colour picker, and the hex text it shows (supports.colour-hex-text). A new support starts at #ffffff, "
-        "and the stage of the editor fills the support with its colour (supports.support-fill). The colour "
-        "picker is not driven by the runner (no step types or picks a colour, as for the spool colour), so this "
-        "scenario checks the default colour and the button only. The project is left unchanged and not saved.",
+        "support-color-set",
+        "The editor of a support has a color: a button (supports.color-button, named Color) that opens the "
+        "color picker, and the hex text it shows (supports.color-hex-text). A new support starts at #ffffff, "
+        "and the stage of the editor fills the support with its color (supports.support-fill). The color "
+        "picker is not driven by the runner (no step types or picks a color, as for the spool color), so this "
+        "scenario checks the default color and the button only. The project is left unchanged and not saved.",
         [
             "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not "
             "committed): one frame Square 50, as in supports-default-name.json",
             "a new support starts on the Rectangle tile of the picker (supports.shape-rectangle): a Rectangle of 200 "
-            "mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
-            "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
-            "the stage (supports.stage) draws the new support filled with its colour: its support fill "
+            "mm by 200 mm with the color #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenNewEditor)",
+            "the hex text (supports.color-hex-text) reads the color in lower case, #rrggbb",
+            "the stage (supports.stage) draws the new support filled with its color: its support fill "
             "(supports.support-fill) is shown",
-            "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is "
+            "the color button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is "
             "its help text)",
             "the project is left unchanged and not saved. The editor is closed by Back, which returns to the picker, "
             "and the picker is closed by its own Back, so no prompt",
@@ -5374,8 +5374,8 @@ PAGE_SCENARIOS = (
             {"expect": "supports.shape-picker", "timeout_ms": 10000},
             {"invoke": "supports.shape-rectangle"},
             {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-            {"expect_enabled": "supports.colour-button"},
-            {"expect": "supports.colour-hex-text", "value": "#ffffff"},
+            {"expect_enabled": "supports.color-button"},
+            {"expect": "supports.color-hex-text", "value": "#ffffff"},
             {"expect": "supports.support-fill", "timeout_ms": 10000},
             {"invoke": "shell.page-title-button"},
             {"expect_list": "supports.support-list", "rows": [["Square 50"], ["Rectangle 200 mm"]]},

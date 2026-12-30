@@ -9,7 +9,7 @@ For each result (results/<rid>/sequence.bin) the sequence is decoded with the re
 frame, the layout, the spool and compute.json. Every segment that breaks FR-002 is reported
 (docs/implementation/specs/006-path-computation/spec.md; research D5 and D6):
 
-  - the two nails are different, not at the same place, and their centres are at least the minimum
+  - the two nails are different, not at the same place, and their centers are at least the minimum
     step apart (layouts.<lid>.min_distance_mm of compute.json);
   - the tangent between the two effective circles (nail radius + e/2, e the string diameter) exists:
     the two rotations give an external tangent when equal and an internal one when different;
@@ -25,9 +25,9 @@ Exit status: 0 when every segment of every result satisfies FR-002 (and nothing 
 3D frame, ...); 2 when the docs submodule is not checked out (the contract with the record layout is
 missing) or the file does not exist, and for a usage error.
 
-The geometry uses integer micrometres (research D3): the coordinates, the nail radii and the
-distances are exact, the tangent points are rounded to micrometres, and the nominal FR-002 margins
-are applied (the implementation adds 1 micrometre on top, so every step it accepts passes here).
+The geometry uses integer micrometers (research D3): the coordinates, the nail radii and the
+distances are exact, the tangent points are rounded to micrometers, and the nominal FR-002 margins
+are applied (the implementation adds 1 micrometer on top, so every step it accepts passes here).
 
 Standard library only (Python 3.8+). It imports no Loomora code.
 """
@@ -48,8 +48,8 @@ CONTRACT_SECTION = "### 5.1 `sequence.bin`"
 SEGMENT, START, END = 0, 1, 2
 ROTATION_SIGN = {0: 1, 1: -1}          # CW: +1, CCW: -1 (see the module docstring)
 EXIT_OK, EXIT_FAIL, EXIT_ENV = 0, 1, 2
-EPS = 1e-6                             # micrometres: distance under which a point is on a boundary
-CROSS_EPS = 1e-3                       # micrometres squared: orientation tests below it are zero
+EPS = 1e-6                             # micrometers: distance under which a point is on a boundary
+CROSS_EPS = 1e-3                       # micrometers squared: orientation tests below it are zero
 RESULT_SEQUENCE = re.compile(r"^results/([0-9]+)/sequence\.bin$")
 
 
@@ -76,7 +76,7 @@ def round_half_away(value):
 
 
 def to_um(mm):
-    """Millimetres to whole micrometres."""
+    """Millimeters to whole micrometers."""
     return round_half_away(float(mm) * 1000.0)
 
 
@@ -171,7 +171,7 @@ def decode_sequence(data):
     return records
 
 
-# -- geometry (integer micrometres, with float tests on the band) ---------------------------------
+# -- geometry (integer micrometers, with float tests on the band) ---------------------------------
 
 def orient(ax, ay, bx, by, cx, cy):
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
@@ -258,23 +258,23 @@ def rect_overlaps_ring(rect, ring):
     return False
 
 
-def centre_distance2(centre, p, q):
+def center_distance2(center, p, q):
     """Exact squared distance (Fraction) from an integer point to the integer segment pq."""
     vx, vy = q[0] - p[0], q[1] - p[1]
-    wx, wy = centre[0] - p[0], centre[1] - p[1]
+    wx, wy = center[0] - p[0], center[1] - p[1]
     t = wx * vx + wy * vy
     length2 = vx * vx + vy * vy
     if t <= 0:
         return Fraction(wx * wx + wy * wy)
     if t >= length2:
-        ex, ey = centre[0] - q[0], centre[1] - q[1]
+        ex, ey = center[0] - q[0], center[1] - q[1]
         return Fraction(ex * ex + ey * ey)
     cross = vx * wy - vy * wx
     return Fraction(cross * cross, length2)
 
 
 class Layout(object):
-    """The geometry of one result, in integer micrometres."""
+    """The geometry of one result, in integer micrometers."""
 
     def __init__(self, nails, outline, exclusions, min_um):
         self.nails = nails                # id -> (x, y, diameter)
@@ -332,9 +332,9 @@ def check_segment(layout, spool_um, i, ri, j, rj):
             continue
         if 2 * yk < 2 * low_y - reach or 2 * yk > 2 * high_y + reach:
             continue
-        d2k = centre_distance2((xk, yk), p, q)
+        d2k = center_distance2((xk, yk), p, q)
         if 4 * d2k < reach * reach:
-            reasons.append("passes within nail %d (%.3f mm from its centre, %.3f mm needed)"
+            reasons.append("passes within nail %d (%.3f mm from its center, %.3f mm needed)"
                            % (k, math.sqrt(float(d2k)) / 1000.0, reach / 2000.0))
     return reasons
 

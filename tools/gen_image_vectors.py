@@ -38,7 +38,7 @@ def image(w, h, fn):
 
 
 def pic_a():
-    # 4 x 3: varied colours, three levels of alpha (alpha must never be touched by an adjustment).
+    # 4 x 3: varied colors, three levels of alpha (alpha must never be touched by an adjustment).
     def fn(x, y):
         i = y * 4 + x
         return ((37 * i + 20) % 256, (91 * i + 5) % 256, (53 * i + 200) % 256, (255, 200, 90)[i % 3])
@@ -105,7 +105,7 @@ def detect_image(name):
         return image(8, 8, lambda x, y: black if (x + y) % 2 == 0 else white)
     if name == "gray ramp":
         return image(8, 8, lambda x, y: (x * 36, x * 36, x * 36, 255))
-    if name == "colour ramp":
+    if name == "color ramp":
         return image(8, 8, lambda x, y: (x * 36, y * 36, 128, 255))
     if name == "disc on transparent":
         return image(8, 8, lambda x, y: black if 2 <= x < 6 and 2 <= y < 6 else (255, 255, 255, 0))
@@ -125,20 +125,20 @@ def detect_image(name):
         return image(8, 8, lambda x, y: (35, 31, 32, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
     if name == "red block on white":
         return image(8, 8, lambda x, y: (255, 0, 0, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
-    if name == "nine grey levels":
+    if name == "nine gray levels":
         return image(9, 8, lambda x, y: (x * 31, x * 31, x * 31, 255))
-    if name == "95 of 100 in eight colours":
-        # five single pixels of other greys first, so that the first colours seen are not the most frequent
+    if name == "95 of 100 in eight colors":
+        # five single pixels of other grays first, so that the first colors seen are not the most frequent
         return runs_image([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (0, 12), (32, 12), (64, 12), (96, 12),
                              (128, 12), (160, 12), (192, 12), (224, 11)])
-    if name == "94 of 100 in eight colours":
+    if name == "94 of 100 in eight colors":
         return runs_image([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (0, 12), (32, 12), (64, 12),
                              (96, 12), (128, 12), (160, 12), (192, 11), (224, 11)])
     raise KeyError(name)
 
 
 def runs_image(runs):
-    """A 10 x 10 grey image whose pixels come in runs of (grey level, count), in pixel order."""
+    """A 10 x 10 gray image whose pixels come in runs of (gray level, count), in pixel order."""
     px = [(g, g, g, 255) for g, count in runs for _ in range(count)]
     assert len(px) == 100
     return image(10, 10, lambda x, y: px[y * 10 + x])
@@ -311,20 +311,20 @@ def thumbnail(pic, max_side):
 
 def detect(pic):
     _, _, px = pic
-    opaque = colourful = 0
-    count = {}  # 24-bit colour -> number of counted pixels
+    opaque = colorful = 0
+    count = {}  # 24-bit color -> number of counted pixels
     for (r, g, b, a) in px:
         if a < 128:
             continue
         opaque += 1
         count[(r, g, b)] = count.get((r, g, b), 0) + 1
         if max(r, g, b) - min(r, g, b) > 32:
-            colourful += 1
+            colorful += 1
     if opaque == 0:
         return (TYPE_SOLID, MODE_GRAY)
-    top = sum(sorted(count.values(), reverse=True)[:8])  # the 8 most frequent colours
+    top = sum(sorted(count.values(), reverse=True)[:8])  # the 8 most frequent colors
     kind = TYPE_SOLID if top * 100 >= 95 * opaque else TYPE_PHOTO
-    mode = MODE_COLOR if colourful * 100 > 5 * opaque else MODE_GRAY
+    mode = MODE_COLOR if colorful * 100 > 5 * opaque else MODE_GRAY
     return (kind, mode)
 
 
@@ -427,10 +427,10 @@ def build():
         add("expected exif %d" % orientation, res)
 
     detect_cases = []  # name, input, type, mode
-    for name in ("checker", "gray ramp", "colour ramp", "disc on transparent", "one red pixel",
+    for name in ("checker", "gray ramp", "color ramp", "disc on transparent", "one red pixel",
                  "eight red pixels", "jpeg-like black and white", "fully transparent", "61 flat of 64",
-                 "60 flat of 64", "anthracite block on white", "red block on white", "nine grey levels",
-                 "95 of 100 in eight colours", "94 of 100 in eight colours"):
+                 "60 flat of 64", "anthracite block on white", "red block on white", "nine gray levels",
+                 "95 of 100 in eight colors", "94 of 100 in eight colors"):
         src = add("detect " + name, detect_image(name))
         kind, mode = detect(images[src])
         detect_cases.append((name, src, kind, mode))

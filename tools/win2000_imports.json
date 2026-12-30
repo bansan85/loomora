@@ -17,8 +17,8 @@
         "GetDeviceCaps": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (system DPI)", "confidence": "documented"},
         "GetObjectW": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (GUI font description)", "confidence": "documented"},
         "GetStockObject": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/main.cpp, ui/legacy/windows-win32/dynfeatures.cpp", "confidence": "documented"},
-        "SetBkColor": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (dark theme colours)", "confidence": "documented"},
-        "SetTextColor": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (dark theme colours)", "confidence": "documented"}
+        "SetBkColor": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (dark theme colors)", "confidence": "documented"},
+        "SetTextColor": {"min_os": "Windows 2000", "used_by": "ui/legacy/windows-win32/dynfeatures.cpp (dark theme colors)", "confidence": "documented"}
       },
       "kernel32.dll": {
         "CloseHandle": {"min_os": "Windows 2000", "used_by": "libgcc gthr-win32.o (exception pool mutex, TLS)", "confidence": "documented"},

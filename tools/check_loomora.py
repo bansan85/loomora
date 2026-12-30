@@ -153,7 +153,7 @@ class Report(object):
         self.issues.append(Issue("warning", code, entry, kind, ident, message))
 
     def capped(self, code, entry, message, kind=None, ident=None, cap=20, severity="error"):
-        """Report at most `cap` issues of one (code, entry); the rest is summarised by finish_caps."""
+        """Report at most `cap` issues of one (code, entry); the rest is summarized by finish_caps."""
         key = (code, entry, severity)
         n = self._seen.get(key, 0) + 1
         self._seen[key] = n
@@ -1271,7 +1271,7 @@ class Checker(object):
         if f["__bbox__"] is not None:
             cx, cy = f["__bbox__"][:2]
             if abs(cx) > ORIGIN_TOL or abs(cy) > ORIGIN_TOL or (len(f["__bbox__"]) > 2 and abs(f["__bbox__"][2]) > ORIGIN_TOL):
-                self.warn("warn.origin_offset", ename, "bounding-box centre is at (%s) mm, not at the origin"
+                self.warn("warn.origin_offset", ename, "bounding-box center is at (%s) mm, not at the origin"
                           % ", ".join("%.4g" % c for c in f["__bbox__"]), "frame", fid)
 
     def check_mesh(self, f, z):

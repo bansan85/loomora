@@ -22,7 +22,7 @@ operation enters a value, and no transcendental function is used (research R4, r
                       or x area / d_min^2) (R7)
   rounding            round half away from zero, the rule of the positions (R4, rule 4)
 
-Positions are in micrometres (0.001 mm, frame convention of spec 002), integers, round half away from
+Positions are in micrometers (0.001 mm, frame convention of spec 002), integers, round half away from
 zero. The file lists in "conventions" every rule the research leaves open, with the choice made here.
 
 Usage:
@@ -199,9 +199,9 @@ def canny_stages(img, w, h, low, high):
     """Canny on an image: blur, Sobel, non-maximum suppression, hysteresis. Outputs 0 or 255.
 
     Rules of the reference (owner decision 3; the comparisons are integers, no tolerance):
-      - non-maximum suppression: a pixel is a candidate only if m > 0; it is kept when m >= the neighbour at
-        -d (ties keep the pixel) and m > the neighbour at +d (ties drop it);
-      - a neighbour outside the image reads as 0 (decision 2);
+      - non-maximum suppression: a pixel is a candidate only if m > 0; it is kept when m >= the neighbor at
+        -d (ties keep the pixel) and m > the neighbor at +d (ties drop it);
+      - a neighbor outside the image reads as 0 (decision 2);
       - hysteresis: a pixel that survived the suppression is strong when m >= high (an edge at once); a
         surviving pixel with m >= low becomes an edge when it is 8-connected to an edge, the growth being
         breadth-first from the strong pixels.
@@ -222,9 +222,9 @@ def canny_stages(img, w, h, low, high):
                 continue
             ax, ay = abs(gx[y][x]), abs(gy[y][x])
             if 2 * ay < ax:
-                dx, dy = 1, 0  # gradient mostly horizontal: neighbours left and right
+                dx, dy = 1, 0  # gradient mostly horizontal: neighbors left and right
             elif 2 * ax < ay:
-                dx, dy = 0, 1  # gradient mostly vertical: neighbours up and down
+                dx, dy = 0, 1  # gradient mostly vertical: neighbors up and down
             elif gx[y][x] * gy[y][x] > 0:
                 dx, dy = 1, 1  # diagonal, gradient down-right or up-left
             else:
@@ -317,10 +317,10 @@ def canny_section():
 
 # ---- outline (R5, R6) ----------------------------------------------------------------------------
 
-# Closed polygons in micrometres; every edge has an integer length (Pythagorean vectors), so every arc
+# Closed polygons in micrometers; every edge has an integer length (Pythagorean vectors), so every arc
 # length is exact and the positions are rational.
 POLYGONS = {
-    "square_centred": ((-2000, -2000), (2000, -2000), (2000, 2000), (-2000, 2000)),
+    "square_centered": ((-2000, -2000), (2000, -2000), (2000, 2000), (-2000, 2000)),
     "triangle_3_4_5": ((-1000, -1000), (2000, -1000), (2000, 3000)),
     "stepped_pythagorean": ((0, 0), (6000, 0), (9000, 4000), (9000, 8000), (3000, 8000), (0, 4000)),
 }
@@ -370,9 +370,9 @@ def arc_positions(poly, n):
 
 
 def sample_step_um(length_um, d_min_um, diameter_um):
-    """Outline sampling step in micrometres (owner decision 6).
+    """Outline sampling step in micrometers (owner decision 6).
 
-    step = min(d_min, nail diameter) / 10, rounded down to whole micrometres (a finer step, never a coarser
+    step = min(d_min, nail diameter) / 10, rounded down to whole micrometers (a finer step, never a coarser
     one). When length / step exceeds MAX_SAMPLES, the step is raised to ceil(length / MAX_SAMPLES).
     """
     step = min(d_min_um, diameter_um) // SAMPLE_DIVISOR
@@ -383,7 +383,7 @@ def sample_step_um(length_um, d_min_um, diameter_um):
 
 
 def outline_box(poly):
-    """Frame of the outline: its bounding box (x0, y0, x1, y1) in micrometres (R3: the raster covers it)."""
+    """Frame of the outline: its bounding box (x0, y0, x1, y1) in micrometers (R3: the raster covers it)."""
     xs = [p[0] for p in poly]
     ys = [p[1] for p in poly]
     return min(xs), min(ys), max(xs), max(ys)
@@ -457,11 +457,11 @@ def edge_weights(poly, image, step_um):
     return weights
 
 ARC_CASES = (
-    ("square_centred_n5", "square_centred", 5),
-    ("square_centred_n8", "square_centred", 8),
+    ("square_centered_n5", "square_centered", 5),
+    ("square_centered_n8", "square_centered", 8),
     ("triangle_3_4_5_n7", "triangle_3_4_5", 7),
     ("stepped_pythagorean_n12", "stepped_pythagorean", 12),
-    ("square_centred_n2_vertex_hit", "square_centred", 2),  # n = 2 only for the vertex case
+    ("square_centered_n2_vertex_hit", "square_centered", 2),  # n = 2 only for the vertex case
 )
 
 def image_of(w, h, fn):
@@ -477,8 +477,8 @@ OUTLINE_IMAGES = {
 
 # (name, polygon, count, image, d_min um, nail diameter um): the sampling step is min(d_min, diameter) / 10
 QUANTILE_CASES = (
-    ("square_flat_n5", "square_centred", 5, "flat4x4", 2000, 1500),  # step 150 um, 107 samples
-    ("square_step_n5", "square_centred", 5, "step8x8", 2000, 1500),
+    ("square_flat_n5", "square_centered", 5, "flat4x4", 2000, 1500),  # step 150 um, 107 samples
+    ("square_step_n5", "square_centered", 5, "step8x8", 2000, 1500),
     ("triangle_disc_n7", "triangle_3_4_5", 7, "disc16x16", 1500, 1000),  # step 100 um, 120 samples
     ("stepped_disc_n12", "stepped_pythagorean", 12, "disc16x16", 2000, 1600),  # step 160 um, 188 samples
 )
@@ -657,7 +657,7 @@ def rounding_section():
 # ---- assembly ------------------------------------------------------------------------------------
 
 CONVENTIONS = {
-    "units": "positions in micrometres (0.001 mm), integers; frame of spec 002: origin at the centre of the "
+    "units": "positions in micrometers (0.001 mm), integers; frame of spec 002: origin at the center of the "
              "bounding box, X right, Y up",
     "prng": "SplitMix64 (gamma 0x9E3779B97F4A7C15) gives the four words of the xoshiro256** state",
     "gaussian": "raw horizontal sums, then the vertical sum with rounding half up: (sum + 128) >> 8 (one shift "
@@ -666,8 +666,8 @@ CONVENTIONS = {
              "m = min(255, (|gx| + |gy|) >> 2); borders clamped; "
              "detector edges = m where m >= 16, else 0",
     "canny": "non-maximum suppression on m > 0; sector horizontal if 2|gy| < |gx|, vertical if 2|gx| < |gy|, "
-             "else diagonal by the sign of gx*gy; a pixel is kept when m >= the neighbour at -d and m > the "
-             "neighbour at +d; a neighbour outside the image is 0; hysteresis: candidates m >= low, strong "
+             "else diagonal by the sign of gx*gy; a pixel is kept when m >= the neighbor at -d and m > the "
+             "neighbor at +d; a neighbor outside the image is 0; hysteresis: candidates m >= low, strong "
              "m >= high, 8-connected growth from the strong pixels; output 255 for an edge, 0 otherwise",
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
     "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would "
@@ -692,10 +692,10 @@ def self_checks():
     _, flat = gaussian_stages(rows_of(4, 4, lambda x, y: 77), 4, 4)
     assert all(v == 77 for row in flat for v in row), "a constant image must stay constant"
     _, impulse = gaussian_stages(rows_of(5, 5, lambda x, y: 255 if (x, y) == (2, 2) else 0), 5, 5)
-    # decision 1: the shift rounds half up; the centre of the impulse is 6 * 6 * 255 = 9180, 9180 / 256 = 35.9
+    # decision 1: the shift rounds half up; the center of the impulse is 6 * 6 * 255 = 9180, 9180 / 256 = 35.9
     assert round_shift(128, 8) == 1 and round_shift(127, 8) == 0, "a half rounds up, below a half rounds down"
     assert round_shift(384, 8) == 2 and round_shift(383, 8) == 1
-    assert impulse[2][2] == 36 == round_shift(6 * 6 * 255, 8), "impulse response at the centre, rounded"
+    assert impulse[2][2] == 36 == round_shift(6 * 6 * 255, 8), "impulse response at the center, rounded"
     assert round_half_away(Fraction(5, 2)) == 3 and round_half_away(Fraction(-5, 2)) == -3
     # decision 4: rho = alpha + w / 255 = (51 + 2 w) / 510 for every weight; 510 = lcm(10, 255), not 1020
     assert all(Fraction(RHO_NUMERATOR_BASE + 2 * w, RHO_DENOMINATOR) == ALPHA + Fraction(w, 255)
@@ -709,7 +709,7 @@ def self_checks():
     box = (0, 0, 4000, 4000)
     assert pixel_of_point(0, 4000, box, 8, 8) == (0, 0) and pixel_of_point(4000, 0, box, 8, 8) == (7, 7)
     assert pixel_of_point(499, 3600, box, 8, 8) == (0, 0)
-    # decision 6: step = min(d_min, diameter) / 10 in whole micrometres; raised above MAX_SAMPLES samples
+    # decision 6: step = min(d_min, diameter) / 10 in whole micrometers; raised above MAX_SAMPLES samples
     assert sample_step_um(16000, 2000, 1500) == 150 and sample_step_um(16000, 1500, 2000) == 150
     assert sample_step_um(12000, 1500, 1000) == 100 and sample_step_um(16000, 2005, 2005) == 200
     assert sample_step_um(10 ** 9, 1500, 1500) == 1000, "1e9 / 150 is above the limit: step = ceil(1e9 / 1e6)"
@@ -721,7 +721,7 @@ def self_checks():
     dropped = place_nailing_areas(10, [1, 1], [3, None])
     assert dropped["allocation"] == [3, 5] and dropped["excess_dropped"] == 2 and dropped["placed_lower_than_requested"]
     # the outline mass of a flat image is uniform: the quantile positions are the arc-length positions
-    square = POLYGONS["square_centred"]
+    square = POLYGONS["square_centered"]
     flat_weights_square = edge_weights(square, OUTLINE_IMAGES["flat4x4"], 150)
     assert all(w == 0 for w in flat_weights_square), "a flat image has no edge"
     assert quantile_positions(square, 5, flat_weights_square, 150)[1] == arc_positions(square, 5)[1], \

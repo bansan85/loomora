@@ -1613,7 +1613,7 @@ def windows_modern_records(built, platforms, msvc_toolset, msvc_version, dotnet_
 # ---- macos modern (T049), ios modern (T052), macos legacy (T077), ios legacy (T079) ----------
 #
 # WRITTEN WITHOUT A MAC: the only machine of the author is a Windows PC, so this code has never been
-# run, let alone compiled. It follows the documented behaviour of cmake, lipo, otool, ditto, clang
+# run, let alone compiled. It follows the documented behavior of cmake, lipo, otool, ditto, clang
 # and xcodebuild; the first real run is the Apple CI job (T126, macos-26 runner), and any command
 # line below may need a fix then.
 

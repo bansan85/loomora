@@ -1,6 +1,6 @@
 // libFuzzer entry of the .loomora reader (T072): the input is an archive in memory; it is validated,
 // opened and every item is read through the public C API. The reader must never crash, hang, leak
-// or leave undefined behaviour whatever the bytes are; every failure is an error code and a report.
+// or leave undefined behavior whatever the bytes are; every failure is an error code and a report.
 //
 //   clang++ -fsanitize=fuzzer,address,undefined ...   (CMake target loomora_fuzz_project)
 //   loomora_fuzz_project -timeout=5 -max_len=262144 corpus-dir seed-dir...

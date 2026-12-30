@@ -11,9 +11,9 @@ extern "C" {
 #endif
 
 /* Containment of a layout on its support, shifted by the offset stored with the layout (x_mm, y_mm, set with
-   loomora_editor_layout_set_offset; in millimetres, origin at the centre of the support, the layout nails stored
-   relative to that centre).
-   Returns 0 when every nail of the layout, shifted by that offset, has its centre inside the outline of the frame,
+   loomora_editor_layout_set_offset; in millimeters, origin at the center of the support, the layout nails stored
+   relative to that center).
+   Returns 0 when every nail of the layout, shifted by that offset, has its center inside the outline of the frame,
    or at most the tolerance of the nails-within-frame rule beyond it.
    On a refusal, field and message receive a NUL-terminated text truncated to the caps:
    - LOOMORA_ERR_INVALID_ITEM and field "offset", message "offset: nail <id> would leave the support.",

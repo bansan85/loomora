@@ -7,7 +7,7 @@
    The import reads a caller buffer (the UI reads the file; the library never opens a path), so a
    100,000-row table is parsed without a copy into managed memory: the result is an opaque list the
    caller reads back in blocks, as it reads the nails of a layout. Coordinates and diameters are in
-   millimetres, the origin is the centre of the frame (as in nails.json). */
+   millimeters, the origin is the center of the frame (as in nails.json). */
 #ifndef LOOMORA_NAILS_H
 #define LOOMORA_NAILS_H
 
@@ -22,11 +22,11 @@ extern "C" {
    quote). A missing id column numbers the nails 0, 1, 2 in file order.
    JSON: an array of objects, or an object with a "nails" array (the nails.json shape), members x, y
    (required), id, label, diameter, kind. SVG: one nail per <circle> (cx, cy, optional r = half the
-   diameter, optional id "nail-<n>", data-label, data-kind); user units are millimetres, a transform
+   diameter, optional id "nail-<n>", data-label, data-kind); user units are millimeters, a transform
    is refused. DXF (ASCII): one nail per POINT or CIRCLE of the ENTITIES section (group codes 10, 20,
    and 40 = radius); the layer names boundary, exclusion_boundary and interior set the kind; the
    application data "LOOMORA" (1001) with an integer (1071) and a string (1000) carry the id and
-   the label; $INSUNITS other than unitless or millimetres is refused. */
+   the label; $INSUNITS other than unitless or millimeters is refused. */
 #define LOOMORA_NAILS_CSV 1
 #define LOOMORA_NAILS_TSV 2
 #define LOOMORA_NAILS_JSON 3
@@ -38,7 +38,7 @@ typedef struct loomora_nail_list loomora_nail_list;
 
 /* Imports `len` bytes at `data` (UTF-8, a leading byte order mark is skipped) as `format`.
    `frame_json` (may be NULL: no frame check) is the text of a frame.json; the nails must lie inside
-   its outline polyline (or inside its width_mm x height_mm rectangle centred on the origin when
+   its outline polyline (or inside its width_mm x height_mm rectangle centered on the origin when
    there is no polyline); a point within 0.01 mm of the outline counts as inside. A nail without a
    diameter gets 2 mm, without a kind "boundary" (loomora_nail.kind 1; "exclusion_boundary" is 2 and
    "interior" is 3). A label is at most 64 bytes of UTF-8, kept byte for byte.
@@ -103,11 +103,11 @@ LOOMORA_API void loomora_nail_list_free(loomora_nail_list *list);
    CSV and TSV: a header line "id,label,x_mm,y_mm" (tab separated for TSV), CRLF line ends; CSV quotes
    a label that holds a comma, a quote or a line break. JSON: an array of objects {"id", "label", "x",
    "y"} (the keys the import reads). SVG: one circle per nail (id "nail-<id>", r = half the diameter,
-   data-label when there is a label, data-kind), user units in millimetres, viewBox around the circles;
+   data-label when there is a label, data-kind), user units in millimeters, viewBox around the circles;
    the only format that keeps the diameter and the kind. DXF: one POINT per nail on layer NAILS, with
    the application data LOOMORA (id, label), CRLF line ends; the kind is not kept (the import reads
    the layer name). G-code: one line per nail, "G1 X<x> Y<y> F<feed> ; nail <id>", coordinates and feed
-   in millimetres with 3 decimals, the feed in millimetres per minute; no label (no importer reads
+   in millimeters with 3 decimals, the feed in millimeters per minute; no label (no importer reads
    it, each line carries its id). */
 #define LOOMORA_NAILS_EXPORT_CSV 1
 #define LOOMORA_NAILS_EXPORT_TSV 2
@@ -118,7 +118,7 @@ LOOMORA_API void loomora_nail_list_free(loomora_nail_list *list);
 
 /* Writes `count` nails in `format`. `labels` is NULL (no label) or one NUL-terminated UTF-8 label per
    nail (NULL or "" for none). Only id, kind, x, y and diameter of loomora_nail are read (flags is
-   ignored). feed_mm_min is the G-code feed rate in millimetres per minute (finite, at least 0.001);
+   ignored). feed_mm_min is the G-code feed rate in millimeters per minute (finite, at least 0.001);
    the other formats ignore it.
    Variable-size result: returns the length of the text and writes it to buf only when cap is at least
    that length (no NUL is written), or returns a negative LOOMORA_ERR_*. A NULL buf is allowed when cap is

@@ -728,7 +728,7 @@ def sec_conclusion(rec):
                    "success on every newer system and architecture, and a failure elsewhere would "
                    "be a detail to fix later), the Windows 2000 result above stands for XP. This "
                    "is an inference accepted by the owner, not a measurement: XP DLL export tables "
-                   "were never read and the XP-specific behaviours (visual styles, end-of-life "
+                   "were never read and the XP-specific behaviors (visual styles, end-of-life "
                    "banner) were not observed.")
         out.append("")
         out.append("**Conclusion (Windows XP): %s.**" % lab)
@@ -764,7 +764,7 @@ def sec_conclusion(rec):
     if shim:
         out.append("- Fallback `%s`: %s" % (shim["id"], clip(shim.get("reason", ""), 330)))
     if vis:
-        out.append("- Fallback `%s`: the Common Controls 6 manifest is what XP and later honour; "
+        out.append("- Fallback `%s`: the Common Controls 6 manifest is what XP and later honor; "
                    "it was exercised on Windows 11 only (\"Not run on Windows XP to 8.1\")." % vis["id"])
     if w11:
         out.append("- The 32-bit executable also runs under WOW64 on Windows 11 (verdict "
@@ -783,7 +783,7 @@ def sec_conclusion(rec):
     out.append("")
     out.append("**Not known**: whether the executable loads on XP (SP1, SP2, SP3, x64), whether "
                "the greeting is displayed and updated, the fonts and visual styles, the end-of-life "
-               "banner, memory and display time, and every XP-specific behaviour.%s" % (
+               "banner, memory and display time, and every XP-specific behavior.%s" % (
                    " Spike S9 (Windows 7 to 11 accept the Windows 2000 executable) is %s." %
                    s9.get("status") if s9 else ""))
     out.append("")

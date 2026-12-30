@@ -2,13 +2,13 @@
 # virtual machine) and the spec Clarifications of the fifth session: everything runs on the `macos-26`
 # runner (Apple silicon, the newest Xcode, macOS 26 and the iOS 26 simulator), nothing else. The
 # conventions are the ones of ci.yml (T129): third-party actions pinned by full commit SHA with the tag in
-# a comment, a read-only token, `persist-credentials: false`, cancelled outdated runs, a timeout on every
+# a comment, a read-only token, `persist-credentials: false`, canceled outdated runs, a timeout on every
 # job, a `changes` job that skips the jobs for a change that cannot affect them, and one `gate` job to
 # require in the branch protection rule.
 #
 # STATUS: WRITTEN WITHOUT A MAC, NEVER RUN. The Apple build targets of tools/build.py and the Apple UIs
 # were written without any Apple hardware, so the first real run is expected to show what breaks; every
-# step is labelled with what it proves, so the log says precisely which one failed:
+# step is labeled with what it proves, so the log says precisely which one failed:
 #   BUILD  a compile and link check (the floor deployment targets are compiled, never run);
 #   RUN    the app is started and its probe line is checked (macOS 26 and the iOS 26 simulator only);
 #   INFO   a diagnostic that never fails the job (`continue-on-error`): it shows facts the first run needs.
@@ -425,7 +425,7 @@ jobs:
           retention-days: 14
 
   # The single check to require in the branch protection rule: it passes when every job that had to
-  # run passed (a skipped job is fine, a failed or cancelled one is not).
+  # run passed (a skipped job is fine, a failed or canceled one is not).
   gate:
     name: gate (apple)
     needs: [changes, macos-modern, ios-modern-simulator, ios-modern-device, macos-legacy, ios-legacy]

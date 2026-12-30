@@ -13,7 +13,7 @@
 # machine).
 #
 # Same rules as ci.yml (T129): actions pinned by full commit SHA with the tag in a comment, a
-# read-only token, `persist-credentials: false`, outdated runs cancelled, a timeout on every job,
+# read-only token, `persist-credentials: false`, outdated runs canceled, a timeout on every job,
 # a documentation-only (or unrelated) change skips the heavy jobs through the `changes` job, and
 # the `gate` job is the one check that branch protection should require.
 
@@ -300,7 +300,7 @@ jobs:
           retention-days: 14
 
   # The single check to require in the branch protection rule: it passes when every job that had to
-  # run passed (a skipped job is fine, a failed or cancelled one is not).
+  # run passed (a skipped job is fine, a failed or canceled one is not).
   gate:
     name: gate (windows)
     needs: [changes, cross-build, run-vectors, host-build]

@@ -9,7 +9,7 @@
 #                         ("/opt/mingw32/bin/i686-w64-mingw32-").
 #
 # What the toolchain must provide (checked by spike S1, research R6):
-#   - the msvcrt.dll C runtime flavour (NOT UCRT: Windows 2000 has no UCRT);
+#   - the msvcrt.dll C runtime flavor (NOT UCRT: Windows 2000 has no UCRT);
 #   - the win32 thread model (LOOMORA_MINGW_THREADS, below), the one of the shipped executables (owner
 #     decision 2026-11-30, ADR 0012). The win32 model declares no condition variable below Vista
 #     (bits/gthr-default.h), so the translation unit that includes nanoflann raises _WIN32_WINNT for its

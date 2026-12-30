@@ -8,7 +8,7 @@
 #   gh workflow run apple-spike.yml --ref <branch>
 #
 # The program is tools/trials/macos-26/probe.m + probe_cpp.cpp (+ probe_cpp.h). The job prints five
-# labelled blocks in its log, and NEVER fails because a probe fails: every probe that may fail runs
+# labeled blocks in its log, and NEVER fails because a probe fails: every probe that may fail runs
 # with its exit code printed, so all the blocks are always there.
 #   (5) the toolchain: xcodebuild -version, sw_vers, xcrun --show-sdk-path, xcrun --show-sdk-version
 #       (printed first, it is the context of the others);

@@ -1,7 +1,7 @@
 # Continuous integration, Web jobs (T125). See ADR 0017 for the two build paths and ADR 0018 for the
 # GitHub-hosted runners; the conventions are the ones of ci.yml (T129): third-party actions pinned
 # by full commit SHA with the tag in a comment, a read-only token, `persist-credentials: false`,
-# cancelled outdated runs, a timeout on every job, a `changes` job that skips the build for a change
+# canceled outdated runs, a timeout on every job, a `changes` job that skips the build for a change
 # that cannot affect it, and one `gate` job to require in the branch protection rule.
 #
 # What it runs:
@@ -253,7 +253,7 @@ jobs:
           retention-days: 14
 
   # The single check to require in the branch protection rule: it passes when every job that had to
-  # run passed (a skipped job is fine, a failed or cancelled one is not).
+  # run passed (a skipped job is fine, a failed or canceled one is not).
   gate:
     name: gate
     needs: [changes, build, chrome]

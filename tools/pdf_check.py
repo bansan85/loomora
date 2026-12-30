@@ -19,7 +19,7 @@ form is reported as malformed):
         x1 y1 m x2 y2 l x3 y3 m x4 y4 l S
   - overlap band: the comment line "% overlap band", then one line made of a stroked rectangle:
         x y w h re S
-    The width of the band is min(|w|, |h|) in points, converted to millimetres (1 pt = 25.4 / 72 mm).
+    The width of the band is min(|w|, |h|) in points, converted to millimeters (1 pt = 25.4 / 72 mm).
 
 Sizes: MediaBox and operands are PDF points. Tolerance on sizes and overlaps: 0.01 mm. A page size
 (A4 or A3) matches in either orientation.

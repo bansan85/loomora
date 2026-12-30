@@ -27,9 +27,9 @@ extern "C" {
 /* Flags of loomora_image_adjust. */
 #define LOOMORA_IMAGE_ADJ_GRAYSCALE 1 /* convert to gray */
 #define LOOMORA_IMAGE_ADJ_THRESHOLD 2 /* black and white at `threshold` */
-#define LOOMORA_IMAGE_ADJ_INVERT 4    /* invert the colours */
+#define LOOMORA_IMAGE_ADJ_INVERT 4    /* invert the colors */
 
-/* Adjusts the colours of an image: width * height pixels at `rgba`, result into `out` (the same
+/* Adjusts the colors of an image: width * height pixels at `rgba`, result into `out` (the same
    size: width * height * 4 bytes, which is the return value). The steps run in this order, each on
    the result of the previous one; a neutral value skips its step; alpha is never changed.
      1. blur, 0 to 100 (below 0.01 = off): three passes, each a horizontal then a vertical box blur of the
@@ -60,7 +60,7 @@ LOOMORA_API int64_t loomora_image_adjust(const uint8_t *rgba, int32_t width, int
 #define LOOMORA_IMAGE_FLIP_V 2 /* mirror top to bottom */
 
 /* Flips, rotates and crops an image, in this order. The image is first mirrored (flags),
-   then rotated by `rotation` degrees clockwise about its centre, on the smallest canvas that holds
+   then rotated by `rotation` degrees clockwise about its center, on the smallest canvas that holds
    the rotated image: width x height for 0 and 180 degrees, height x width for 90 and 270, and
    ceil(width |cos| + height |sin|) x ceil(width |sin| + height |cos|) otherwise; any finite angle
    is accepted (reduced to 0 up to, not including, 360), and the corners the image does not cover
@@ -68,7 +68,7 @@ LOOMORA_API int64_t loomora_image_adjust(const uint8_t *rgba, int32_t width, int
    pixels of that canvas from its top-left corner, is then cut out; it may reach beyond the canvas
    (transparent there). crop_width = crop_height = 0 selects the whole canvas (crop_x and crop_y are
    ignored); one of them 0 or a negative one is LOOMORA_ERR_INVALID, and so is any flag other than
-   the two mirrors. The sampling is nearest-neighbour at pixel centres, so the quarter turns and the
+   the two mirrors. The sampling is nearest-neighbor at pixel centers, so the quarter turns and the
    flips copy pixels exactly; the image is never rescaled. The size of the result is written to
    *out_width and *out_height (each may be NULL) on success and on a length query; the return value
    is out_width * out_height * 4. */
@@ -83,8 +83,8 @@ LOOMORA_API int64_t loomora_image_crop_rotate(const uint8_t *rgba, int32_t width
    (side * max_side + longest / 2) / longest, at least 1 (integer division); an image that already
    fits is copied unchanged (never enlarged). Each pixel of the result is the average of the source
    pixels its area covers (the source columns x * width / out_width up to ceil((x + 1) * width /
-   out_width), the same for rows), weighted by alpha for the colour channels, so a transparent
-   pixel does not darken its neighbours; integer arithmetic only. The size of the result is written
+   out_width), the same for rows), weighted by alpha for the color channels, so a transparent
+   pixel does not darken its neighbors; integer arithmetic only. The size of the result is written
    as for loomora_image_crop_rotate. The thumbnail of an image is loomora_image_thumbnail(..., 256). */
 LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, int32_t height,
                                             int32_t max_side, int32_t *out_width,
@@ -99,11 +99,11 @@ LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, 
 
 /* Detects the type of an image and the computation mode to suggest, writing them to *type and *mode
    (each may be NULL). Only the pixels with an alpha of at least 128 count (the others are background);
-   an image with none is solid shapes in gray. A pixel's colour is its 24-bit RGB value. The type is
-   solid shapes when the 8 most frequent colours cover at least 95 % of the counted pixels (a solid shape
-   uses few colours, a photograph many), photograph otherwise. The mode is color when more than 5 % of the
+   an image with none is solid shapes in gray. A pixel's color is its 24-bit RGB value. The type is
+   solid shapes when the 8 most frequent colors cover at least 95 % of the counted pixels (a solid shape
+   uses few colors, a photograph many), photograph otherwise. The mode is color when more than 5 % of the
    counted pixels have a spread (largest minus smallest channel) above 32, gray otherwise. Returns 0,
-   LOOMORA_ERR_INVALID (NULL rgba, a dimension out of range) or LOOMORA_ERR_NO_MEMORY (the 64 MiB colour
+   LOOMORA_ERR_INVALID (NULL rgba, a dimension out of range) or LOOMORA_ERR_NO_MEMORY (the 64 MiB color
    table cannot be allocated; *type and *mode are then left unchanged). */
 LOOMORA_API int32_t loomora_image_detect(const uint8_t *rgba, int32_t width, int32_t height,
                                          int32_t *type, int32_t *mode);

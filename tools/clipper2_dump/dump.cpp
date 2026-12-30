@@ -71,7 +71,7 @@
 // Output rule for open paths (the contract does not fix it): the dump lists the closed paths first,
 // each with closed flag 1, then the open paths, each with closed flag 0. Within each group the
 // paths and their vertices are in the order Clipper2 returns them: nothing is sorted, reversed or
-// normalised. The out line gives the total of both groups.
+// normalized. The out line gives the total of both groups.
 
 #include <cerrno>
 #include <cstddef>
@@ -273,7 +273,7 @@ bool ReadCase(const std::string &file, Case &c, std::string &error) {
             std::int64_t y = 0;
             if (tokens.size() != 2 || !ParseInt64(tokens[0], x) || !ParseInt64(tokens[1], y)) {
                 error = Where(file, reader.Number(),
-                              "expected a vertex line '<x> <y>' in integer micrometres");
+                              "expected a vertex line '<x> <y>' in integer micrometers");
                 return false;
             }
             path.vertices.push_back(c2::Point64(x, y));

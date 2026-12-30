@@ -14,7 +14,7 @@
 # (see emscripten-wasm.cmake).
 include("${CMAKE_CURRENT_LIST_DIR}/emscripten-js.cmake")
 
-# --memory-init-file 0: the memory initialiser stays inside loomora.js instead of a separate
+# --memory-init-file 0: the memory initializer stays inside loomora.js instead of a separate
 # loomora.js.mem file, so the page loads one file and needs no XMLHttpRequest for it (a .mem file
 # cannot be read over file:// by every browser).
 loomora_add_init_flag(CMAKE_EXE_LINKER_FLAGS_INIT "--memory-init-file 0")
