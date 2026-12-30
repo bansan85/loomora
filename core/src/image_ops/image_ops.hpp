@@ -1,7 +1,7 @@
 // The pixel operations of the image pages (spec 004, T055): adjustments, flip / rotate / crop,
 // thumbnail scaling and type detection, on caller-owned RGBA8 buffers (straight alpha, row by row,
 // top to bottom). The definitions are those of core/include/loomora_image.h, which the C API
-// (c_api_image.cpp) forwards to. Only detect allocates (its colour table, see there); nothing
+// (c_api_image.cpp) forwards to. Only detect allocates (its color table, see there); nothing
 // throws.
 #ifndef LOOMORA_IMAGE_OPS_IMAGE_OPS_HPP
 #define LOOMORA_IMAGE_OPS_IMAGE_OPS_HPP
@@ -27,7 +27,7 @@ std::int64_t thumbnail(const std::uint8_t *rgba, std::int32_t width, std::int32_
                        std::int32_t *out_width, std::int32_t *out_height, std::uint8_t *out, std::size_t cap);
 
 // 0 or a LOOMORA_ERR_* code; *type and *mode (each may be null) are LOOMORA_IMAGE_TYPE_* / _MODE_*. Allocates
-// a 64 MiB colour table (LOOMORA_ERR_NO_MEMORY when it cannot be allocated); the outputs are then untouched.
+// a 64 MiB color table (LOOMORA_ERR_NO_MEMORY when it cannot be allocated); the outputs are then untouched.
 std::int32_t detect(const std::uint8_t *rgba, std::int32_t width, std::int32_t height, std::int32_t *type,
                     std::int32_t *mode);
 

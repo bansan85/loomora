@@ -1,5 +1,5 @@
 // The checks of the weaving order of the spools of a String: the order the picker keeps when a spool is chosen or unchosen, the
-// moves of the order (a spool swaps with its neighbour only, and the ends do not move), the request, which carries the spools in
+// moves of the order (a spool swaps with its neighbor only, and the ends do not move), the request, which carries the spools in
 // that order, and the move buttons of the Data sub-tab. The order checks need no window, the button checks build a page without
 // one. Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
@@ -19,7 +19,7 @@ internal static class StringOrderSelfTest
         CheckChosenKeepOrder(failures);
         CheckAddedGoesLast(failures);
         CheckUnchosenLeavesOrder(failures);
-        CheckMoveSwapsNeighbour(failures);
+        CheckMoveSwapsNeighbor(failures);
         CheckEndsDoNotMove(failures);
         CheckRequestSpoolsInOrder(failures);
         CheckMoveButtons(failures);
@@ -57,8 +57,8 @@ internal static class StringOrderSelfTest
             "a spool chosen again must go to the end of the order");
     }
 
-    // A move swaps the spool with its neighbour only: up with the one before it, down with the one after it.
-    private static void CheckMoveSwapsNeighbour(List<string> failures)
+    // A move swaps the spool with its neighbor only: up with the one before it, down with the one after it.
+    private static void CheckMoveSwapsNeighbor(List<string> failures)
     {
         uint[] order = { 3, 1, 2 };
         Expect(failures, SpoolOrder.Moved(order, 1, SpoolStep.Up).SequenceEqual(new uint[] { 1, 3, 2 }),
@@ -80,7 +80,7 @@ internal static class StringOrderSelfTest
         Expect(failures, !SpoolOrder.CanMove(order, 9, SpoolStep.Up) && !SpoolOrder.CanMove(order, 9, SpoolStep.Down),
             "a spool that is not in the order must not be movable");
         Expect(failures, SpoolOrder.Moved(order, 3, SpoolStep.Up).SequenceEqual(order),
-            "a move that has no neighbour must leave the order as it is");
+            "a move that has no neighbor must leave the order as it is");
     }
 
     // The request carries every spool of the String, in the order of the String (the first one is woven first).
@@ -136,7 +136,7 @@ internal static class StringOrderSelfTest
             "the reset position and size button must be tagged window, as it has its own handler");
     }
 
-    // A run in progress or a read-only project disables the editing controls, so no spool moves, even with a neighbour. The move is
+    // A run in progress or a read-only project disables the editing controls, so no spool moves, even with a neighbor. The move is
     // allowed again once they are enabled, and never without a row selected.
     private static void CheckMoveDisabledWhileEditingDisabled(List<string> failures)
     {
@@ -144,7 +144,7 @@ internal static class StringOrderSelfTest
         Expect(failures, !SpoolOrder.CanMoveNow(false, order, 1u, SpoolStep.Up) && !SpoolOrder.CanMoveNow(false, order, 1u, SpoolStep.Down),
             "a spool must not move while the editing controls are disabled, during a run or on a read-only project");
         Expect(failures, SpoolOrder.CanMoveNow(true, order, 1u, SpoolStep.Up) && SpoolOrder.CanMoveNow(true, order, 1u, SpoolStep.Down),
-            "a spool with a neighbour must move while the editing controls are enabled");
+            "a spool with a neighbor must move while the editing controls are enabled");
         Expect(failures, !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Up) && !SpoolOrder.CanMoveNow(true, order, null, SpoolStep.Down),
             "no spool must move when no row is selected");
     }

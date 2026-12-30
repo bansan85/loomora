@@ -1,6 +1,6 @@
 // Placement of the nails (spec 005, T024; research R9 to R11; data-model.md sections 3 and 4): the
 // dispatch by placement, the progress and the cancel of a run, the nails of a run in the module's
-// own units (integer micrometres), the report, and the records of loomora_nail at the output
+// own units (integer micrometers), the report, and the records of loomora_nail at the output
 // boundary. The four methods (outline, edge, density, mesh) are plugged in through method_of() in
 // placement.cpp: a method is a function that places nails through a Context. Until a method is
 // implemented, its placement gives no nails and the reason no_nailing_area. Internal header, never
@@ -41,24 +41,24 @@ enum Reason {
 // Kind of a nail, as loomora_nail.kind (data-model.md section 4).
 enum NailKind { kKindBoundary = 1, kKindExclusionBoundary = 2, kKindInterior = 3 };
 
-// A nail in the module's units: integer micrometres in the frame convention (research R9). Only the
-// output boundary turns them into millimetres.
+// A nail in the module's units: integer micrometers in the frame convention (research R9). Only the
+// output boundary turns them into millimeters.
 struct PlacedNail {
     std::uint32_t kind; // NailKind
     std::int64_t x_um;
     std::int64_t y_um;
 };
 
-// The frame the placement works on, in millimetres, in the frame of the nails of the layout: the
-// bounding box (width_mm by height_mm, centred on (centre_x_mm, centre_y_mm), the centre of the
+// The frame the placement works on, in millimeters, in the frame of the nails of the layout: the
+// bounding box (width_mm by height_mm, centered on (center_x_mm, center_y_mm), the center of the
 // support, which is minus the layout offset), the outline, the exclusion polygons, and the adjusted
 // luminance raster (width 0 when the placement uses no image). The outline and the exclusions are
 // in that same frame.
 struct Geometry {
     double width_mm = 0.0;
     double height_mm = 0.0;
-    double centre_x_mm = 0.0;
-    double centre_y_mm = 0.0;
+    double center_x_mm = 0.0;
+    double center_y_mm = 0.0;
     std::vector<Point> outline;
     std::vector<std::vector<Point> > exclusions;
     Raster raster;
@@ -80,10 +80,10 @@ class Progress {
     // Counts one accepted nail.
     void accepted();
 
-    // Ends the run. Returns false when the run was cancelled.
+    // Ends the run. Returns false when the run was canceled.
     bool finish();
 
-    bool cancelled() const { return cancelled_; }
+    bool canceled() const { return canceled_; }
 
   private:
     // Calls the callback now. Returns false when it asks to stop.
@@ -97,7 +97,7 @@ class Progress {
     std::uint64_t last_attempts_; // attempts and accepted nails at the last call
     std::uint64_t last_accepted_;
     bool called_;
-    bool cancelled_;
+    bool canceled_;
 };
 
 // The state a method works with: the parameters, the geometry, the progress, the distance grid shared
@@ -128,7 +128,7 @@ class Context {
 
     const std::vector<PlacedNail> &nails() const { return nails_; }
 
-    // Effective spacing of the mesh, in micrometres. It starts at the requested grid_spacing_mm.
+    // Effective spacing of the mesh, in micrometers. It starts at the requested grid_spacing_mm.
     std::int64_t spacing_um() const { return spacing_um_; }
     void set_spacing_um(std::int64_t spacing_um) { spacing_um_ = spacing_um; }
     // Nails of the singular-point placement (FR-009): on the singular points, and on the shape outline (FR-007a).
@@ -146,7 +146,7 @@ class Context {
     const Params &params_;
     const Geometry &geometry_;
     Progress &progress_;
-    std::int64_t min_distance_um_; // the minimum distance, at least 1 micrometre
+    std::int64_t min_distance_um_; // the minimum distance, at least 1 micrometer
     DistanceGrid grid_;
     std::vector<PlacedNail> nails_;
     std::int64_t spacing_um_;
@@ -165,7 +165,7 @@ struct Report {
     std::uint32_t placed;
     Reason reason;
     bool has_spacing;        // mesh only
-    std::int64_t spacing_um; // effective spacing, micrometres, when has_spacing
+    std::int64_t spacing_um; // effective spacing, micrometers, when has_spacing
     Targets nailing_areas; // the nailing areas of the placement (nailing_areas_of, research R6; no
                            // stored targets member)
     std::uint32_t placed_outer;
@@ -177,9 +177,9 @@ struct Report {
     std::uint64_t dropped_constraint_sides; // mesh with contours: shape sides Delaunay could not keep (ADR 0036)
 };
 
-// The outcome of a run. A cancelled run has no nails, and its report is not meaningful.
+// The outcome of a run. A canceled run has no nails, and its report is not meaningful.
 struct Result {
-    bool cancelled;
+    bool canceled;
     std::vector<PlacedNail> nails;
     Report report;
 };
@@ -188,7 +188,7 @@ struct Result {
 MethodFn method_of(Placement placement);
 
 // The geometry of the nailing area of the layout: the outline clipped to the nailing area, the
-// exclusion polygons, and the frame centred on the origin. The raster is not copied: the result has
+// exclusion polygons, and the frame centered on the origin. The raster is not copied: the result has
 // an empty raster, and the caller keeps the image of the geometry it gives.
 Geometry geometry_in_nailing_area(const Geometry &geometry, const Params &params);
 

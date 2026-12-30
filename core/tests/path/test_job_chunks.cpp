@@ -77,7 +77,7 @@ std::string request_json(const fx::Ids &ids, std::uint32_t lines) {
            "\"start_nail\":null}";
 }
 
-// A 64 x 64 opaque RGBA8 target: a grey gradient, dark at the top left, light at the bottom right.
+// A 64 x 64 opaque RGBA8 target: a gray gradient, dark at the top left, light at the bottom right.
 std::vector<std::uint8_t> target_pixels() {
     const std::uint32_t side = 64;
     std::vector<std::uint8_t> rgba(side * side * 4);
@@ -142,14 +142,14 @@ void same_steps(const std::vector<loomora_step> &a, const std::vector<loomora_st
     }
 }
 
-// Nail positions of the layout in micrometres (the fixture's 240 mm circle; the admissibility input).
+// Nail positions of the layout in micrometers (the fixture's 240 mm circle; the admissibility input).
 std::vector<path::NailGeometry> nails_um(std::uint32_t count) {
     std::vector<path::NailGeometry> nails;
     for (std::uint32_t i = 0; i < count; ++i) {
         const double a = 2.0 * fx::kPi * i / count;
         path::NailGeometry n = path::NailGeometry();
-        n.centre.x = static_cast<std::int64_t>(std::floor(240000.0 * std::cos(a) + 0.5));
-        n.centre.y = static_cast<std::int64_t>(std::floor(240000.0 * std::sin(a) + 0.5));
+        n.center.x = static_cast<std::int64_t>(std::floor(240000.0 * std::cos(a) + 0.5));
+        n.center.y = static_cast<std::int64_t>(std::floor(240000.0 * std::sin(a) + 0.5));
         n.radius = 1000; // 2 mm nails
         nails.push_back(n);
     }
@@ -254,7 +254,7 @@ TEST_CASE("path job: advance(1) repeated N times gives the steps and progress of
 }
 
 TEST_CASE("path admissibility: the table built in several chunks equals one build", "[path]") {
-    // The inputs of the fixture: a 500 mm circular outline (micrometres), the two 60 mm square exclusions, 24 nails
+    // The inputs of the fixture: a 500 mm circular outline (micrometers), the two 60 mm square exclusions, 24 nails
     // of 1 mm radius on a 240 mm circle, a 0.2 mm string and a 1 mm minimum step (compute.json of the fixture).
     path::AdmissibilityInput input;
     for (std::uint32_t i = 0; i < 360; ++i) {
@@ -316,7 +316,7 @@ TEST_CASE("path admissibility: the table built in several chunks equals one buil
             }
         }
     }
-    // Neighbouring nails of the ring are linked by admissible tangents (the test is not vacuous).
+    // Neighboring nails of the ring are linked by admissible tangents (the test is not vacuous).
     REQUIRE(admissible_count > 0);
     REQUIRE(adjacent_count > 0);
 }
@@ -378,13 +378,13 @@ TEST_CASE("path job: several spools are woven in request order, and the result l
     loomora_project_close(project);
 }
 
-TEST_CASE("path job: with two colour spools, the spool whose ink the target needs draws the first line",
-          "[path][spools][colour]") {
+TEST_CASE("path job: with two color spools, the spool whose ink the target needs draws the first line",
+          "[path][spools][color]") {
     // The green spool is first in the request, the red one second. A red target takes red ink: green ink absorbs
     // the red channel and gains nothing on it, so the first line is the red spool's (interleaved weaving).
     fx::Ids ids;
     loomora_editor *editor = nullptr;
-    REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, &ids, "Path job colour") == 0);
+    REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, &ids, "Path job color") == 0);
     uint32_t green = 0;
     uint32_t red = 0;
     REQUIRE(loomora_editor_add_spool(

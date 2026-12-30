@@ -61,7 +61,7 @@ public sealed partial class NetworkPage : Page
         try
         {
             (SessionResult result, string? problem) = await JobsEntry.SetNetworkModeAsync(Session, JobsEntry.LocalNetwork);
-            if (!result.Succeeded && !result.Cancelled)
+            if (!result.Succeeded && !result.Canceled)
                 Notice.Error("Save the computation location", problem ?? result.Reason, result.Unchanged,
                              "Open the Network page again when the project can be changed.");
         }

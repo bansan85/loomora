@@ -96,7 +96,7 @@ bool clear_of_outer_contour(const std::vector<Point> &outline, std::int64_t min_
 }
 
 std::int64_t round_to_um(double mm) {
-    // The scaled value is exact in the cases of the tests (halves of a micrometre are binary
+    // The scaled value is exact in the cases of the tests (halves of a micrometer are binary
     // fractions). Truncation of a non-negative value is the floor, and the fraction left after it
     // is exact, so the comparison with one half is exact too.
     const double scaled = mm * 1000.0;

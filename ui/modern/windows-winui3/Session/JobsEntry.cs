@@ -1,6 +1,6 @@
 // The compute parameters of the project (ADR 0025, amended by ADR 0026, ADR 0029 and spec 014): the entry compute.json.
 // It is read through the session (ProjectSession.ReadEntry: the entry the editor holds, else the one of the saved
-// file) and written the one way every page writes it: the whole text is checked and normalised against the items of
+// file) and written the one way every page writes it: the whole text is checked and normalized against the items of
 // the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
 // loomora_editor_set_compute). A member this class does not edit is kept as it is. This file handles the Strings
 // (strings.<id>: the path parameters, the support, the image, the spools and the placement of the image), the geometry,
@@ -27,7 +27,7 @@ namespace Loomora.WinUI.Session;
 internal sealed record MotifParams(string Pattern, double AngleDeg, double StepMm, string Shape, double CellSizeMm);
 
 // The object of the least_squares parameters of a String's compute object, written whichever algorithm is chosen.
-internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
+internal sealed record LeastSquaresParams(double RegularizationLambda, bool NonNegative);
 
 // The object of the metaheuristic parameters of a String's compute object, written whichever algorithm is chosen.
 internal sealed record MetaheuristicParams(string Variant, int Iterations);
@@ -271,7 +271,7 @@ internal static class JobsEntry
         return request.ToJsonString();
     }
 
-    // The default maximum length (metres) and number of lines of a String, from the core (loomora_jobs_string_defaults), for the
+    // The default maximum length (meters) and number of lines of a String, from the core (loomora_jobs_string_defaults), for the
     // members the String holds no value for. Both are null when there is no open editor or when the core cannot read the String.
     public static unsafe (double? MaxLengthM, int? LineCount) StringDefaultsOf(ProjectSession session, StringParams s)
     {
@@ -352,7 +352,7 @@ internal static class JobsEntry
             Token(compute, "resolution") ?? defaults.Resolution, Token(compute, "engine") ?? defaults.Engine,
             Token(compute, "strategy") ?? defaults.Strategy,
             new LeastSquaresParams(
-                Number(leastSquares, "regularisation_lambda") ?? defaults.LeastSquares.RegularisationLambda,
+                Number(leastSquares, "regularization_lambda") ?? defaults.LeastSquares.RegularizationLambda,
                 Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
             new MetaheuristicParams(Token(metaheuristic, "variant") ?? defaults.Metaheuristic.Variant,
                                     (int?)Number(metaheuristic, "iterations") ?? defaults.Metaheuristic.Iterations),
@@ -410,7 +410,7 @@ internal static class JobsEntry
             });
         compute[LeastSquares] = new JsonObject
         {
-            ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
+            ["regularization_lambda"] = p.LeastSquares.RegularizationLambda,
             ["non_negative"] = p.LeastSquares.NonNegative,
         };
         compute[Metaheuristic] = new JsonObject
@@ -536,13 +536,13 @@ internal static class JobsEntry
             if (next == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, refusal, Unchanged), refusal, Array.Empty<AnchoredReset>());
             JobsCheck check = await session.CheckJobsAsync(next);
-            if (!check.Succeeded || check.Normalised == null)
+            if (!check.Succeeded || check.Normalized == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message, Array.Empty<AnchoredReset>());
-            string normalised = Encoding.UTF8.GetString(check.Normalised);
-            if (normalised == current)
+            string normalized = Encoding.UTF8.GetString(check.Normalized);
+            if (normalized == current)
                 return (SessionResult.Ok(), null, Array.Empty<AnchoredReset>());
-            IReadOnlyList<AnchoredReset> resets = AnchoredResets(current, normalised, image);
-            SessionResult stored = await session.SetComputeAsync(check.Normalised);
+            IReadOnlyList<AnchoredReset> resets = AnchoredResets(current, normalized, image);
+            SessionResult stored = await session.SetComputeAsync(check.Normalized);
             return (stored, null, stored.Succeeded ? resets : Array.Empty<AnchoredReset>());
         }
         finally
@@ -772,8 +772,8 @@ internal static class JobsEntry
 
     // ---- internals ----
 
-    // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and stores it.
-    // Nothing is stored when the normalised text equals the current one (the project stays as it is), when the entry cannot be read
+    // Reads the entry, lets `change` edit it, checks and normalizes the result against the items of the editor, and stores it.
+    // Nothing is stored when the normalized text equals the current one (the project stays as it is), when the entry cannot be read
     // (it is never overwritten) or when the check refuses it (the reason names the field).
     private static async Task<(SessionResult Result, string? Problem)> UpdateAsync(ProjectSession session, Action<JsonObject> change)
     {
@@ -798,11 +798,11 @@ internal static class JobsEntry
             change(root);
             KeepNextAnchoredId(root, AnchoredSetsOf(session));
             JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
-            if (!check.Succeeded || check.Normalised == null)
+            if (!check.Succeeded || check.Normalized == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
-            if (current != null && Encoding.UTF8.GetString(check.Normalised) == current)
+            if (current != null && Encoding.UTF8.GetString(check.Normalized) == current)
                 return (SessionResult.Ok(), null);
-            return (await session.SetComputeAsync(check.Normalised), null);
+            return (await session.SetComputeAsync(check.Normalized), null);
         }
         finally
         {

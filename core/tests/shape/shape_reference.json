@@ -1,6 +1,6 @@
 {
  "generator": "tools/gen_shape_vectors.py --write (do not edit by hand)",
- "description": "Expected area, centroid and bounding box of the resolved outline of each shape, computed from closed forms and dense numeric integration of the ideal curve, independently of the C++ code. y points up; the origin is the centre of the box; width_mm and height_mm are the extents of the resolved outline (a regular shape is square).",
+ "description": "Expected area, centroid and bounding box of the resolved outline of each shape, computed from closed forms and dense numeric integration of the ideal curve, independently of the C++ code. y points up; the origin is the center of the box; width_mm and height_mm are the extents of the resolved outline (a regular shape is square).",
  "tolerances": {
   "centroid_fraction_of_larger_side": 0.005,
   "bbox_mm": 1e-05,

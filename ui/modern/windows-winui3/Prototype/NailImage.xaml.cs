@@ -42,14 +42,14 @@ public sealed partial class NailImage : UserControl
         DependencyProperty.Register(nameof(Zoom), typeof(double), typeof(NailImage),
             new PropertyMetadata(1.0, OnChanged));
 
-    // The colour of the support ("#rrggbb", as SupportStore keeps it): the fill of its outline. SupportStore.DefaultBackground when it
+    // The color of the support ("#rrggbb", as SupportStore keeps it): the fill of its outline. SupportStore.DefaultBackground when it
     // is absent or invalid.
     public static readonly DependencyProperty SupportBackgroundProperty =
         DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailImage),
             new PropertyMetadata(SupportStore.DefaultBackground, OnChanged));
 
-    // The colour of the current nail, its string and its arc: the red of the image, which its caption names.
-    private static readonly Windows.UI.Color CurrentNailColour = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
+    // The color of the current nail, its string and its arc: the red of the image, which its caption names.
+    private static readonly Windows.UI.Color CurrentNailColor = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
 
     public NailImage()
     {
@@ -111,10 +111,10 @@ public sealed partial class NailImage : UserControl
     // Draws the image. The support is fitted in the square as in the previews; a nail is at its position in mm.
     private void Render()
     {
-        // The colour of the support, as SupportStore keeps it ("#rrggbb"). The outline of the support is named with it, as the
+        // The color of the support, as SupportStore keeps it ("#rrggbb"). The outline of the support is named with it, as the
         // layout editor names its outline, and has the id of this image followed by ".support-outline": the two images of
-        // the workshop are told apart by it. Set before the early return, as the support colour comes before the current nail.
-        string hex = SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground;
+        // the workshop are told apart by it. Set before the early return, as the support color comes before the current nail.
+        string hex = SupportStore.NormalizeColor(SupportBackground) ?? SupportStore.DefaultBackground;
         string imageId = AutomationProperties.GetAutomationId(this);
         if (imageId.Length != 0)
             AutomationProperties.SetAutomationId(OutlineShape, imageId + ".support-outline");
@@ -129,14 +129,14 @@ public sealed partial class NailImage : UserControl
         double scaleY = box.Height / height;
         bool zoomed = Zoom > 1;
 
-        // A point in mm, in the square. When zoomed, the current nail is at the centre.
+        // A point in mm, in the square. When zoomed, the current nail is at the center.
         Point Base(double x, double y) => new Point(box.X + x * scaleX, box.Y + y * scaleY);
         Point current = Base(Current.X, Current.Y);
         Point Screen(Point p) => zoomed
             ? new Point(Side / 2 + (p.X - current.X) * Zoom, Side / 2 + (p.Y - current.Y) * Zoom)
             : p;
 
-        // The outline the backend resolves (mm from the centre of the support, y up: +width/2 and height/2 - y bring it to
+        // The outline the backend resolves (mm from the center of the support, y up: +width/2 and height/2 - y bring it to
         // the top left corner the nails are measured from, y down), the nails and the string are drawn at a constant size on
         // screen, whatever the zoom.
         double[]? outline = Support.Outline.Length >= 6 ? Support.Outline : null;
@@ -146,7 +146,7 @@ public sealed partial class NailImage : UserControl
             for (int i = 0; i + 1 < outline.Length; i += 2)
                 outlinePoints.Add(Screen(Base(outline[i] + width / 2, height / 2 - outline[i + 1])));
         }
-        // The support area takes its colour. Its outline takes the brush of that colour (DrawingStyle.SupportOutlineBrush), as the
+        // The support area takes its color. Its outline takes the brush of that color (DrawingStyle.SupportOutlineBrush), as the
         // support editor draws it.
         Windows.UI.Color fill = Swatch.Of(hex).Color;
         OutlineShape.Fill = new SolidColorBrush(fill);
@@ -167,9 +167,9 @@ public sealed partial class NailImage : UserControl
         }
         NailDots.Data = dots;
 
-        // The dots keep their colour and size. Their colour is semi-transparent: the colour they show is that colour over the
+        // The dots keep their color and size. Their color is semi-transparent: the color they show is that color over the
         // fill. A dot that does not read on the fill (3:1) takes a black or white outline, as the marks do (LayoutDrawing.MarkOutline).
-        NailDots.Stroke = LayoutDrawing.MarkOutline(fill, DotColour(fill));
+        NailDots.Stroke = LayoutDrawing.MarkOutline(fill, DotColor(fill));
         NailDots.StrokeThickness = 1;
 
         Point now = Screen(current);
@@ -184,19 +184,19 @@ public sealed partial class NailImage : UserControl
         StringLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
         DrawArc(now, currentRadius + ArcExtraRadius, (x, y) => Screen(Base(x, y)));
 
-        // The red marks keep their colour. A string or an arc (lines) takes black or white when red does not read on the support
+        // The red marks keep their color. A string or an arc (lines) takes black or white when red does not read on the support
         // area; the current nail and the arrow of the arc (filled) get a black or white outline instead (LayoutDrawing.MarkOutline).
-        Brush red = new SolidColorBrush(SupportStore.LineOn(fill, CurrentNailColour));
+        Brush red = new SolidColorBrush(SupportStore.LineOn(fill, CurrentNailColor));
         StringLine.Stroke = red;
         ArcPath.Stroke = red;
-        CurrentNail.Stroke = ArcHead.Stroke = LayoutDrawing.MarkOutline(fill, CurrentNailColour);
+        CurrentNail.Stroke = ArcHead.Stroke = LayoutDrawing.MarkOutline(fill, CurrentNailColor);
         CurrentNail.StrokeThickness = 1;
         ArcHead.StrokeThickness = 1;
     }
 
-    // The colour the nail dots show on a fill of colour `fill`: the theme colour of secondary text (the fill of the dots in
+    // The color the nail dots show on a fill of color `fill`: the theme color of secondary text (the fill of the dots in
     // NailImage.xaml), with its alpha composed over the fill.
-    private static Windows.UI.Color DotColour(Windows.UI.Color fill)
+    private static Windows.UI.Color DotColor(Windows.UI.Color fill)
     {
         Windows.UI.Color text = Application.Current.Resources["TextFillColorSecondaryBrush"] is SolidColorBrush brush
             ? brush.Color
@@ -211,15 +211,15 @@ public sealed partial class NailImage : UserControl
     // Draws the arc around the current nail (screen px), from the previous nail's direction to the next nail's, with
     // an arrow at the end. Without a previous nail the arc starts opposite the next one; without a next nail it is a
     // quarter turn after the previous one. screenOf gives the screen position of a nail, in mm of the support.
-    private void DrawArc(Point centre, double radius, Func<double, double, Point> screenOf)
+    private void DrawArc(Point center, double radius, Func<double, double, Point> screenOf)
     {
         ArcPath.Data = null;
         ArcHead.Points = new PointCollection();
         if (Previous == null && Next == null)
             return;
 
-        double? from = Previous != null ? AngleTo(centre, screenOf(Previous.X, Previous.Y)) : null;
-        double? to = Next != null ? AngleTo(centre, screenOf(Next.X, Next.Y)) : null;
+        double? from = Previous != null ? AngleTo(center, screenOf(Previous.X, Previous.Y)) : null;
+        double? to = Next != null ? AngleTo(center, screenOf(Next.X, Next.Y)) : null;
         double start = from ?? (to ?? 0) + Math.PI;
         double end = to ?? start + Math.PI / 2;
 
@@ -232,8 +232,8 @@ public sealed partial class NailImage : UserControl
         if (Math.Abs(sweep) < 0.05)
             return;
 
-        Point p1 = OnCircle(centre, radius, start);
-        Point p2 = OnCircle(centre, radius, start + sweep);
+        Point p1 = OnCircle(center, radius, start);
+        Point p2 = OnCircle(center, radius, start + sweep);
         bool clockwise = sweep > 0;
         ArcPath.Data = new PathGeometry
         {
@@ -274,8 +274,8 @@ public sealed partial class NailImage : UserControl
         return Math.Atan2(to.Y - from.Y, to.X - from.X);
     }
 
-    private static Point OnCircle(Point centre, double radius, double angle)
+    private static Point OnCircle(Point center, double radius, double angle)
     {
-        return new Point(centre.X + radius * Math.Cos(angle), centre.Y + radius * Math.Sin(angle));
+        return new Point(center.X + radius * Math.Cos(angle), center.Y + radius * Math.Sin(angle));
     }
 }

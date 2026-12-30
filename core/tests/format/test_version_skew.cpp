@@ -205,7 +205,7 @@ Bytes make_skewed(const Bytes &base, const Skew &skew) {
         rapidjson::Document future;
         future.Parse("{\"since\":\"1.7\",\"items\":[1,2]}");
         manifest.AddMember("future_block", rapidjson::Value(future, al).Move(), al);
-        manifest["generator"].AddMember("build_flavour", "nightly", al);
+        manifest["generator"].AddMember("build_flavor", "nightly", al);
         manifest["format"].AddMember("codename", "seven", al);
     }
     const std::string mtext = dump(manifest);
@@ -558,13 +558,13 @@ TEST_CASE("version skew: strings in compute.json are read and rewritten without 
     loomora_report_free(report);
 
     // Rewritten by this build: the validated text is stored, the file is edited and saved again.
-    std::string normalised(static_cast<std::size_t>(status), '\0');
+    std::string normalized(static_cast<std::size_t>(status), '\0');
     REQUIRE(loomora_jobs_validate(compute_text.c_str(), reader,
-                                  reinterpret_cast<std::uint8_t *>(&normalised[0]),
-                                  normalised.size(), nullptr) == status);
+                                  reinterpret_cast<std::uint8_t *>(&normalized[0]),
+                                  normalized.size(), nullptr) == status);
     REQUIRE(loomora_editor_set_compute(reader,
-                                       reinterpret_cast<const std::uint8_t *>(normalised.data()),
-                                       normalised.size()) == 0);
+                                       reinterpret_cast<const std::uint8_t *>(normalized.data()),
+                                       normalized.size()) == 0);
     REQUIRE(loomora_editor_set_title(reader, "Strings") == 0);
     const Bytes rewritten = save_bytes(reader, "2026-11-27T10:00:00Z");
     loomora_editor_close(reader);

@@ -26,7 +26,7 @@ namespace xftfonts {
 class FontSet {
   public:
     // Builds the font list. Returns nullptr (nothing left allocated) when fontconfig cannot be
-    // initialised, no font can be opened or LOOMORA_XLIB_NO_XFT is set in the environment (a
+    // initialized, no font can be opened or LOOMORA_XLIB_NO_XFT is set in the environment (a
     // switch for tests: it forces the core-font path on a machine that has Xft).
     static std::unique_ptr<FontSet> Open(Display *dpy, int screen);
 
@@ -80,10 +80,10 @@ class FontSet {
     int tofuHeight_ = 0;
 };
 
-// An Xft colour allocated by name, freed with the object.
+// An Xft color allocated by name, freed with the object.
 class InkColor {
   public:
-    // Returns nullptr when the colour cannot be allocated.
+    // Returns nullptr when the color cannot be allocated.
     static std::unique_ptr<InkColor> Alloc(Display *dpy, Visual *visual, Colormap cmap,
                                            const char *name);
     ~InkColor();

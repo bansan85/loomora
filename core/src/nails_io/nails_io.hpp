@@ -46,7 +46,7 @@ class Frame {
   public:
     Frame() : min_x_(0), min_y_(0), max_x_(0), max_y_(0) {}
 
-    // Reads `json`: the outline polyline, or the width_mm x height_mm rectangle centred on the origin
+    // Reads `json`: the outline polyline, or the width_mm x height_mm rectangle centered on the origin
     // when there is no polyline (a frame with neither has no outline: everything is inside). Throws
     // FormatError(LOOMORA_ERR_INVALID) when the text is not a JSON object, or a polyline has fewer than
     // 3 points or a point that is not a pair of finite numbers, or a dimension is not a positive finite

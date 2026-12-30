@@ -3,7 +3,7 @@
 // the joining strings between components. The tests use declarations that do not exist yet: placement/motif.hpp
 // (T011) and path/vector_route.hpp (T037, T038, T059). The file fails to compile until they exist. The declarations
 // used here are:
-//   placement::Nail: index, x_um, y_um (integer micrometres).
+//   placement::Nail: index, x_um, y_um (integer micrometers).
 //   placement::GraphEdge: from, to (node indices) and length_um. placement::Graph: nodes (a Nail list) and edges.
 //   path::StringKind: kPattern, kDuplicated, kJoining. path::RouteString: from, to, kind, length_um.
 //   path::Route: strings (in drawing order), duplicated_strings and joining_strings.

@@ -533,7 +533,7 @@
     "jobs.strings.*.compute.polygonal_patterns.shape",
     "jobs.strings.*.compute.polygonal_patterns.cell_size_mm",
     "jobs.strings.*.compute.least_squares",
-    "jobs.strings.*.compute.least_squares.regularisation_lambda",
+    "jobs.strings.*.compute.least_squares.regularization_lambda",
     "jobs.strings.*.compute.least_squares.non_negative",
     "jobs.strings.*.compute.metaheuristic",
     "jobs.strings.*.compute.metaheuristic.variant",
@@ -561,7 +561,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 21919,
-      "sha256": "2f229541a6d529c092db43556ca6a876b543c61245958623c2abc03aa1709c0c",
+      "sha256": "2f1d845f8bac20ba04352b6aa1c0a28585a21e090a0555e0d3c27ebfc166343a",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -4331,7 +4331,7 @@
     "compute.json": {
       "compare": "json",
       "size": 1486,
-      "sha256": "7a25419d6a30a72a5297a044b207c5f1d874badec70381621237935e69d3d87c",
+      "sha256": "070acbd96928a2bc809036b583b08245f3856b6e43b326f66b390e6187f2c187",
       "json": {
         "version": 1,
         "network": {"mode": "local"},
@@ -4396,7 +4396,7 @@
               "algorithm": "least_squares",
               "fill_pattern": "hatching",
               "hatching": {"angle_deg": 45, "step_mm": 5},
-              "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+              "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
               "max_length_m": 500,
               "error_threshold_pct": 5,
               "start_nail": null,
@@ -4423,7 +4423,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21856,
-          "sha256": "6f7b8191d76e4b60ea44803b9b752b2374345c88b0e5a0295f84704048acab47",
+          "sha256": "97c252bf3e31cbbd7e8c6775f3b320edb459ccde5b8e38f1ee14ccffa46d8bc0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4477,7 +4477,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1537,
-          "sha256": "7da6d560587948c0a1360db1bc09afec1771d1cdd2f8a4baf884dde995c83955",
+          "sha256": "f3916c8dc8d3798390c45ce86ce335af435f95834c2dfd72f79a2626a84751f2",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4542,7 +4542,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -4570,7 +4570,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21880,
-          "sha256": "63ecd3cbd93f1b61a264968ce1aa0de1c89502f572ebeeb40e137b2b791e814d",
+          "sha256": "34e646a544ff68d10aa008bd760da228f162d419aa58be0495fd096f9dfc9a38",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4624,7 +4624,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1545,
-          "sha256": "feaed858b8854301dea60b9bed307ae2b2aaabee16b531e94f11c064c36acf3c",
+          "sha256": "4f1aa6af447d4aaf2604d6e5794555531792191f7021a924f2b28ec14a537efd",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4689,7 +4689,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -4717,7 +4717,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21780,
-          "sha256": "0fbd82ac7c65be09e9013146f814983c5e22fb43dbbe1b31e5eb9f7ecad03b89",
+          "sha256": "af66ae90be351ae050125ee9d6962c726b9715b077b32f461af5a5beb407b07c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4764,7 +4764,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1527,
-          "sha256": "a9fb566d092b223167827dc340f07783df4e772a2a713f2ef31296b252c3fc9a",
+          "sha256": "5fd4b3b24392fefcb46835eb4c7a4c9e3301c1af7f55958687c050510d2b9f8c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4829,7 +4829,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -4857,7 +4857,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 26766,
-          "sha256": "a51ee8b7ba3defc6b030e9649183b55d8e694fdea0e77be93bae4b28e93421a8",
+          "sha256": "8eed27d09b8ccfeac6d1e0da2dc69f0f2a17953a45266def29d7e425ed837b60",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4906,7 +4906,7 @@
         "compute.json": {
           "compare": "json",
           "size": 2007,
-          "sha256": "b4fab9457e22cb08beb2b03ee7b9c42d9f6ba8ec8ed80beec2287656292c0f13",
+          "sha256": "e9cda1209d9e3be0f21a164f0272f96b2ca8bed766dc34654e77f89736f3e97f",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -4971,7 +4971,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -5623,7 +5623,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 18010,
-          "sha256": "b5b6f5d68572534ad781537d53588dab4e7e6b54b6ad29889a6b3fede80659a0",
+          "sha256": "a8bf52ad815796341482ed0507cd89ebade3c6f167b1ec486e252893153192b3",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7299,7 +7299,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21795,
-          "sha256": "ac078e3e692bcc9f28154d163b1a170f407befaade3c6b6503edcdc62a3a0921",
+          "sha256": "f41dde040d6ee04541d9ce1aeccb12add52d73e01be3770d2f40845d9456ea2a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7340,7 +7340,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1295,
-          "sha256": "7e0f1ebe97a5b6ebcf644575c770826a58509e966a6ea65354a0dd1f671c3dde",
+          "sha256": "53de8c232b8cba892404cb7b4db6c89116875da1098b16e1cd568d007d0363d6",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7394,7 +7394,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 0, "step_mm": 1},
-                  "least_squares": {"regularisation_lambda": 0, "non_negative": true},
+                  "least_squares": {"regularization_lambda": 0, "non_negative": true},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -7543,7 +7543,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21795,
-          "sha256": "fb951274b436c6e699118f893359d80d21d8436f738c546b52bd043ff2223cca",
+          "sha256": "2fec531f39cb4bd834dc37a73627653a2ff959bdd7ecdea0a389e70ffbf699d5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7584,7 +7584,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1328,
-          "sha256": "19e5e2274081744f56de850eb925eff861c2591f92692d223bf3a5be3f217e6f",
+          "sha256": "7820daf22dbe8b30edfee42d0a6e9166393c769a7dde35ed71713a7905e53ca8",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -7638,7 +7638,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "polygonal_patterns",
                   "polygonal_patterns": {"shape": "squares", "cell_size_mm": 1},
-                  "least_squares": {"regularisation_lambda": 1000, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 1000, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -7908,7 +7908,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "30639fa42653c1a78e23d8afb3ba5db0ee4bdfb34b4394ff809c54b0b494df3f",
+          "sha256": "fe8cb92f4091823ee90837395deb747268ccf181954fae78213cb95bac865f7d",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -7949,7 +7949,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1508,
-          "sha256": "548f0be50e2b64099e2690aac06a3bc31708f440aec6771418ff321aa61b18e2",
+          "sha256": "d9c84a1d13254aa33746a3a7ae25f65992710339251e2ed6dad66a351948c646",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8014,7 +8014,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8041,7 +8041,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "78fad38da4b9c3c0940dbba426f0283830fe559c1b46a942918250aedbfa679e",
+          "sha256": "d259c874c346ab5e9ab1ccb8d1d09d2478b21ed2c6f54708e94fdef379115f66",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8082,7 +8082,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1376,
-          "sha256": "92da450ebba5324a23b5492f0876b3b282103d3e32a7bc60c328a007c01695cd",
+          "sha256": "fb34be3fbec91f8dfbb7555da97782fddc27815dbda519985c0a5ad27af709f0",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8146,7 +8146,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8171,7 +8171,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "7d53a78c9f1d6f0ddc381393b88a7d3cf1a4fb95517971561123f84169ba72ef",
+          "sha256": "25ac3e82590622008a0d804e07fa6b2ef2cb8441489a9b7895829d5b741330d6",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8212,7 +8212,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1495,
-          "sha256": "54c5a153a9835bb6b2035282032c95a04c6fd0c5ad6bdc1eb69c2bc70a6d925c",
+          "sha256": "c631d744de118aabab9834f1937dd666fc8a0028dec668ddcc21ff6325d7c87b",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8277,7 +8277,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8304,7 +8304,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "3a054e6952d014ac2127a04503862da21faf7ee8974c0b58176d7caffb732756",
+          "sha256": "986d46a8efa66ea45414db2ad9342abfa82d5adabee97d3d24678c43b857fc98",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8345,7 +8345,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1500,
-          "sha256": "3cfe2ca1d5ae624378b0628fc4a1d95b4dd8c7b20afc989edf0cf7513cb49529",
+          "sha256": "b97cf1845cfe80439c04212a2c0c0bf57f06f3415ebc3547d5a66aff5805b8e5",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8410,7 +8410,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8437,7 +8437,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "d348f8be1ee5ad1ae24408b0e683cdbf6e451cb49b64b98878e6a42b2df21576",
+          "sha256": "6fa595002f8add7548e4f40759446edd34bfaa0b754c48cdd28706fedf66864b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8478,7 +8478,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1532,
-          "sha256": "d27a84bc05de4d05f547d07f0b812c3a40b7a3c8c7cdc963aba7e0ddac778201",
+          "sha256": "087bc8a6ed1e5fd714d5ffa596c6a67efc72bed1d5a787ca0c57996afdb4d13c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8543,7 +8543,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8570,7 +8570,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "cd4552afa83ef4792d2bfd2d9901c94e60ae2c0ac28f34dd6c3082de0b9e8a5b",
+          "sha256": "b026aa6bf8e3237b70d9d70262d4ae037c875453cef67207e65e1c9b76f91fbf",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8617,7 +8617,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1510,
-          "sha256": "c69975ad91e6418a641cbf4afa9c3483bb1b01dde87421dcea9462863acdf496",
+          "sha256": "28dd752439678b8071e2bf718a1ca06fc5a4ad1b89ff3de26e3e4cee05e24424",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8682,7 +8682,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8709,7 +8709,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "e2406ad7ee1fe2fc36fb003674bc96d9fbce38afaecd0e08f65d41eaf9cf8704",
+          "sha256": "ffeb379f1d2f1ebd782be3076cabd6d4e29d2f1c7f88d059d15e9e598a49d175",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8750,7 +8750,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1536,
-          "sha256": "f0ac781fd6a2064354b9a6f0c252f1d738a879c55b157a1c8a68df53558cb0d8",
+          "sha256": "94053961e2b03172bbbcb54373e5fa990556c29578bcde817c030ac76055638f",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8815,7 +8815,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8842,7 +8842,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "3144bc56dc21a14b26d86f9ff8e225e8344ef74280f2f98af8765b0ff621c510",
+          "sha256": "8009c72b0d78b0310008946b350ddcefc528cd6b3cbd2220579f79f06274058a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -8883,7 +8883,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1495,
-          "sha256": "67bfa1f2a610eeecaac05c46da9df9842874b08cb79579a5fc2ff937b49f7687",
+          "sha256": "ca06ca79efc0c19768707ab21b208435d1a8beb98a62dceb456fbd55f262199d",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -8948,7 +8948,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -8975,7 +8975,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "6223b0c377e5451191b6a1379a272bb9a4a4b387e415f6656f4f1c0572c39726",
+          "sha256": "e6f4570e0fef1a62e599f7e6b7f62038d38fb31e05592e2e3972513327e2fb91",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -9016,7 +9016,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1505,
-          "sha256": "0c69d50d0aa866cf84b583ba00dba620047865bbb8c22f98c5d315441afd0afd",
+          "sha256": "64712a56786ad2ccae6677a4116d5e8550032b8d6d1cf5b5ecc280f16225598c",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -9081,7 +9081,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -9108,7 +9108,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 21919,
-          "sha256": "4256b6266443e5110748a5f37a17c46bb4a3a7ea67a5c569651c0e7f61fabe72",
+          "sha256": "26720e1c080888e61ce38dd4b98b45e62781cbe532c7cbd2d8981f907d6326db",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -9149,7 +9149,7 @@
         "compute.json": {
           "compare": "json",
           "size": 1512,
-          "sha256": "91ee26b5f4740a6e5c75caefc1729be33ec3e3d7e310c82b76a6e8f1b16b8236",
+          "sha256": "39c0f9fcf56e335eec446c7938c25e599ff0255d78b5f34fdf70e69b943fa355",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -9214,7 +9214,7 @@
                   "algorithm": "least_squares",
                   "fill_pattern": "hatching",
                   "hatching": {"angle_deg": 45, "step_mm": 5},
-                  "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+                  "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
                   "max_length_m": 500,
                   "error_threshold_pct": 5,
                   "start_nail": null,
@@ -9304,7 +9304,7 @@
               "algorithm": "least_squares",
               "fill_pattern": "hatching",
               "hatching": {"angle_deg": 45, "step_mm": 5},
-              "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+              "least_squares": {"regularization_lambda": 0.1, "non_negative": false},
               "max_length_m": 500,
               "error_threshold_pct": 5,
               "start_nail": null,

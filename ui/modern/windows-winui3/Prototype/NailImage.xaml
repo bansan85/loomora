@@ -6,7 +6,7 @@
 
     <!-- The support with its nails, the current nail in red, the string from the previous nail, and an arc around the
          current nail with an arrow for the way the string wraps around it. Zoom 1 shows the whole support; a larger zoom
-         centres on the current nail. -->
+         centers on the current nail. -->
     <Border Width="240" Height="240" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
         <Canvas x:Name="Stage" Width="240" Height="240">
             <!-- The outline of the support: its stroke and thickness are set in the code behind (DrawingStyle). -->

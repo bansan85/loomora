@@ -73,14 +73,14 @@ Raster working_grid(const Raster &raster) {
 
 double darkness(std::uint8_t luma) { return 1.0 - static_cast<double>(luma) / 255.0; }
 
-Point cell_centre(std::uint32_t column, std::uint32_t row, std::uint32_t columns,
+Point cell_center(std::uint32_t column, std::uint32_t row, std::uint32_t columns,
                   std::uint32_t rows, double width_mm, double height_mm) {
     // The middle of cell i of n cells is (2 i + 1) / (2 n) of the side: one product and one
     // division, so no cell size is rounded before it is used.
-    Point centre;
-    centre.x = (2.0 * column + 1.0) * width_mm / (2.0 * columns) - width_mm / 2.0;
-    centre.y = height_mm / 2.0 - (2.0 * row + 1.0) * height_mm / (2.0 * rows);
-    return centre;
+    Point center;
+    center.x = (2.0 * column + 1.0) * width_mm / (2.0 * columns) - width_mm / 2.0;
+    center.y = height_mm / 2.0 - (2.0 * row + 1.0) * height_mm / (2.0 * rows);
+    return center;
 }
 
 } // namespace placement

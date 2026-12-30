@@ -22,7 +22,7 @@ using placement::ShapeLoop;
 
 namespace {
 
-// A square of side 2h millimetres, centred on the origin, counter-clockwise.
+// A square of side 2h millimeters, centered on the origin, counter-clockwise.
 std::vector<Point> square(double h) {
     std::vector<Point> p;
     p.push_back(Point{-h, -h});
@@ -45,7 +45,7 @@ DelaunayInput square_input(double half_mm, double spacing_um) {
 }
 
 // True when the point lies inside the square or on its contour: the nodes of the outline are kept on the contour (spec 008,
-// FR-012; delaunay_refine.cpp), at the rounding of one micrometre.
+// FR-012; delaunay_refine.cpp), at the rounding of one micrometer.
 bool inside_square(const PointUm &p, std::int64_t half_um) {
     return p.x >= -half_um && p.x <= half_um && p.y >= -half_um && p.y <= half_um;
 }
@@ -75,7 +75,7 @@ TEST_CASE("the refinement keeps the nails inside the outline at the spacing", "[
 
 TEST_CASE("the size criterion makes Triangle insert vertices, dropped when closer than the spacing", "[delaunay][placement]") {
     // A target of 1.2 spacings (never below the spacing, C5) asks for triangles larger than the Poisson points
-    // allow: Triangle inserts circumcentres, and those closer than s to a kept nail are dropped.
+    // allow: Triangle inserts circumcenters, and those closer than s to a kept nail are dropped.
     DelaunayInput in = square_input(50.0, 10000.0);
     in.target_squared_um2 = [](double, double) -> double { return 1.44e8; }; // h = 12000 um, squared
     placement::Prng prng(3u);
@@ -143,12 +143,12 @@ TEST_CASE("a sharp corner that Triangle accepts is refined without error", "[del
     REQUIRE(r.nails.size() > 0u);
 }
 
-TEST_CASE("a needle corner closer than 1 micrometre to an edge is refused", "[delaunay][placement]") {
+TEST_CASE("a needle corner closer than 1 micrometer to an edge is refused", "[delaunay][placement]") {
     DelaunayInput in = square_input(50.0, 10000.0);
     in.outline.clear();
     in.outline.push_back(Point{0.0, 0.0});
     in.outline.push_back(Point{100.0, 0.0});
-    in.outline.push_back(Point{100.0, 0.001}); // the vertex (100, 0) is 0.9999 micrometre from the last edge
+    in.outline.push_back(Point{100.0, 0.001}); // the vertex (100, 0) is 0.9999 micrometer from the last edge
     std::string field;
     std::string reason;
     REQUIRE_FALSE(placement::delaunay_check(in, &field, &reason));
@@ -187,11 +187,11 @@ TEST_CASE("fewer than three distinct vertices are refused", "[delaunay][placemen
     REQUIRE(field == "outline");
 }
 
-// Contour mode (ADR 0036): the nails of a solid shape. The shape is given by its closed loops in micrometres and by a
+// Contour mode (ADR 0036): the nails of a solid shape. The shape is given by its closed loops in micrometers and by a
 // membership test (shape_inside), which mesh.cpp builds from the image; the layout is the square of square_input.
 namespace {
 
-// A square of half side half_um micrometres, centred on the origin, in micrometres.
+// A square of half side half_um micrometers, centered on the origin, in micrometers.
 std::vector<PointUm> square_um(std::int64_t half_um) {
     std::vector<PointUm> p;
     p.push_back(PointUm{-half_um, -half_um});
@@ -201,7 +201,7 @@ std::vector<PointUm> square_um(std::int64_t half_um) {
     return p;
 }
 
-// True when the point lies on the contour of the square, at the rounding of one micrometre.
+// True when the point lies on the contour of the square, at the rounding of one micrometer.
 bool on_square_contour(const PointUm &p, std::int64_t half_um) {
     const std::int64_t ax = p.x < 0 ? -p.x : p.x;
     const std::int64_t ay = p.y < 0 ? -p.y : p.y;
@@ -213,7 +213,7 @@ bool on_square_contour(const PointUm &p, std::int64_t half_um) {
 
 TEST_CASE("contour mode: the nails lie in the solid shape, on its contours or inside, and out of its hole",
           "[delaunay][placement][contours]") {
-    // Layout: 100 mm square, spacing 5 mm. Shape: 40 mm square with a 10 mm square hole at its centre.
+    // Layout: 100 mm square, spacing 5 mm. Shape: 40 mm square with a 10 mm square hole at its center.
     DelaunayInput in = square_input(50.0, 5000.0);
     in.contour_domain = true;
     in.shape_loops.push_back(ShapeLoop{square_um(20000), true});
@@ -286,7 +286,7 @@ TEST_CASE("contour mode: a shape with no contour gives no nails", "[delaunay][pl
     CHECK(result.nails.empty());
 }
 
-// The rectangle of corners (x0, y0) and (x1, y1) in micrometres, counter-clockwise.
+// The rectangle of corners (x0, y0) and (x1, y1) in micrometers, counter-clockwise.
 std::vector<PointUm> box_um(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1) {
     std::vector<PointUm> p;
     p.push_back(PointUm{x0, y0});
@@ -296,7 +296,7 @@ std::vector<PointUm> box_um(std::int64_t x0, std::int64_t y0, std::int64_t x1, s
     return p;
 }
 
-// True when the point lies in the closed rectangle of corners (x0, y0) and (x1, y1), in micrometres.
+// True when the point lies in the closed rectangle of corners (x0, y0) and (x1, y1), in micrometers.
 bool in_box_um(const PointUm &p, std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1) {
     return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
 }
@@ -328,7 +328,7 @@ namespace {
 // The pi of the tests, as the other placement tests write it.
 const double kPi = 3.14159265358979323846;
 
-// The vertices of a half circle of radius_um micrometres centred on the origin, from (radius, 0)
+// The vertices of a half circle of radius_um micrometers centered on the origin, from (radius, 0)
 // through the upper half plane to (-radius, 0), with steps equal angles.
 std::vector<PointUm> half_circle_um(double radius_um, int steps) {
     std::vector<PointUm> p;
@@ -341,7 +341,7 @@ std::vector<PointUm> half_circle_um(double radius_um, int steps) {
     return p;
 }
 
-// True when two positions are the same micrometre.
+// True when two positions are the same micrometer.
 bool same_um(const PointUm &a, const PointUm &b) {
     return a.x == b.x && a.y == b.y;
 }
@@ -404,7 +404,7 @@ TEST_CASE("contour mode: an open chain gives nails on the chain only",
 
 namespace {
 
-// The distance in micrometres from p to the contour of a square of half side half_um, for a point
+// The distance in micrometers from p to the contour of a square of half side half_um, for a point
 // inside it: the nearest of its four sides.
 std::int64_t square_margin_um(const PointUm &p, std::int64_t half_um) {
     const std::int64_t ax = p.x < 0 ? -p.x : p.x;

@@ -1,4 +1,4 @@
-// Notices of the prototype: a button with no own behaviour only shows that nothing is connected.
+// Notices of the prototype: a button with no own behavior only shows that nothing is connected.
 // Nothing here reads, writes or sends anything. The error message pattern of FR-037 (reason, what
 // stayed unchanged, next step, announced politely) is the one helper Error below.
 using System;
@@ -115,12 +115,12 @@ internal static class Notice
             ShellWindow.Current?.Notify(WarningsText(warnings, path));
     }
 
-    // The text of a failed or cancelled save (Save only shows those).
+    // The text of a failed or canceled save (Save only shows those).
     private static string SaveText(SessionResult result, string? path)
     {
         string name = string.IsNullOrEmpty(path) ? "the project" : "\"" + System.IO.Path.GetFileName(path) + "\"";
-        if (result.Cancelled)
-            return "Save of " + name + " cancelled. " + result.Unchanged + " Save again when you are ready.";
+        if (result.Canceled)
+            return "Save of " + name + " canceled. " + result.Unchanged + " Save again when you are ready.";
         return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
     }
 

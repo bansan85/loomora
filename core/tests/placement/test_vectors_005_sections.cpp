@@ -79,7 +79,7 @@ double ratio_of(const rapidjson::Value &value) {
     return numerator / denominator;
 }
 
-// A closed square of the given side in millimetres, centred on (cx, cy); its perimeter is 4 side.
+// A closed square of the given side in millimeters, centered on (cx, cy); its perimeter is 4 side.
 std::vector<Point> square_mm(double cx, double cy, double side) {
     const double h = side / 2.0;
     const Point corners[4] = {
@@ -87,7 +87,7 @@ std::vector<Point> square_mm(double cx, double cy, double side) {
     return std::vector<Point>(corners, corners + 4);
 }
 
-// A closed polygon given in micrometres (the vectors), as millimetres.
+// A closed polygon given in micrometers (the vectors), as millimeters.
 std::vector<Point> polygon_mm(const rapidjson::Value &vertices) {
     REQUIRE(vertices.IsArray());
     std::vector<Point> polygon;
@@ -100,7 +100,7 @@ std::vector<Point> polygon_mm(const rapidjson::Value &vertices) {
     return polygon;
 }
 
-// A contour of the given perimeter in micrometres: a square of that perimeter, or no polygon when
+// A contour of the given perimeter in micrometers: a square of that perimeter, or no polygon when
 // it is zero.
 std::vector<Point> contour_of_length(std::int64_t length_um) {
     if (length_um <= 0)
@@ -130,7 +130,7 @@ TEST_CASE("outline_arc: the nails and the perimeters of the vector cases",
         const rapidjson::Value &one = cases[c];
         INFO("case " << one["name"].GetString());
         const std::vector<Point> polygon = polygon_mm(one["polygon_um"]);
-        // The perimeter in micrometres, rounded as the outline placement rounds it.
+        // The perimeter in micrometers, rounded as the outline placement rounds it.
         REQUIRE(round_to_um(closed_arc_length(polygon)) == int_of(one["perimeter_um"]));
         const std::vector<PointUm> nails =
             place_on_contour(polygon, static_cast<std::uint32_t>(int_of(one["count"])));
@@ -155,7 +155,7 @@ TEST_CASE("nailing_area_allocation: the shares, the caps and the placed counts o
         const rapidjson::Value &one = cases[c];
         INFO("case " << one["name"].GetString());
         const std::uint32_t count = static_cast<std::uint32_t>(int_of(one["count"]));
-        // No minimum distance (null): the density placement takes 1 micrometre, whose cap never
+        // No minimum distance (null): the density placement takes 1 micrometer, whose cap never
         // binds.
         const std::int64_t d_um = one["d_min_um"].IsNull() ? 1 : int_of(one["d_min_um"]);
         const rapidjson::Value &nailing_areas = one["nailing_areas"];
@@ -232,7 +232,7 @@ TEST_CASE("nailing_area_allocation: the shares, the caps and the placed counts o
             geometry.height_mm = 20.0;
             geometry.outline.clear();
             const Result none = run_method(params, geometry, place_outline, NULL, NULL);
-            REQUIRE_FALSE(none.cancelled);
+            REQUIRE_FALSE(none.canceled);
             REQUIRE(none.report.reason == kNoNailingArea);
             REQUIRE(none.report.placed == 0u);
         }
@@ -347,8 +347,8 @@ TEST_CASE("rounding: round_to_um gives the vector results, ties away from zero",
         REQUIRE(one.Size() == 3);
         const std::int64_t numerator = int_of(one[0]);
         const std::int64_t denominator = int_of(one[1]);
-        // The exact value numerator / denominator, in micrometres, given to round_to_um in
-        // millimetres: the scaling by 1000 of round_to_um brings it back to numerator /
+        // The exact value numerator / denominator, in micrometers, given to round_to_um in
+        // millimeters: the scaling by 1000 of round_to_um brings it back to numerator /
         // denominator.
         const double mm =
             static_cast<double>(numerator) / static_cast<double>(denominator) / 1000.0;

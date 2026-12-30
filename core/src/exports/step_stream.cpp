@@ -53,7 +53,7 @@ void Output::flush() {
     if (buf_.empty())
         return;
     if (!sink_.write(buf_.data(), buf_.size()))
-        fail(LOOMORA_ERR_CANCELLED, "the sink stopped the export");
+        fail(LOOMORA_ERR_CANCELED, "the sink stopped the export");
     buf_.clear();
 }
 

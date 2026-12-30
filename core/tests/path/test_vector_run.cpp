@@ -16,11 +16,11 @@
 //   "min_distance_mm" and "nail_diameter_mm". The outline is the frame, the support, with no hole.
 // - Layout record: "motif" next to "name". compute.json layouts block: "min_distance_mm", "nail_diameter_mm" and
 //   "max_nails" (the cap of V3).
-// - Image: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
+// - Image: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the center.
 //   loomora_step.rotation holds the winding (0 or 1) and loomora_step.spool_index the index of the request spool.
 // - Reference vectors VECTORS_010_JSON (tasks T044, written by tools/gen_vector_vectors.py): {"images":{name:{"outer":
 //   [ring...], "holes":[ring...], "bounding_box_um"}}, "cases":[{"id", "image", "pattern", "parameters", "layout",
-//   "nails", "strings"}]}. A ring is a list of [x_um, y_um] points in the frame, in micrometres. "parameters" holds the
+//   "nails", "strings"}]}. A ring is a list of [x_um, y_um] points in the frame, in micrometers. "parameters" holds the
 //   members of the pattern object. "layout" is "motif" (the nails are placed from the motif) or "contour" (the nails are
 //   the contour layout, the Eulerian path). "nails" holds {"index", "x_um", "y_um"} in index order. "strings" holds
 //   [from, to] pairs of nail indices, each pair sorted and the list sorted, for the pattern strings only.
@@ -109,7 +109,7 @@ std::int64_t whole_at(const Value &list, std::size_t i) {
 
 Pair pair_of(std::uint64_t a, std::uint64_t b) { return a < b ? Pair(a, b) : Pair(b, a); }
 
-// ---- geometry in frame millimetres ----
+// ---- geometry in frame millimeters ----
 
 double distance_mm(loomora_point a, loomora_point b) { return std::hypot(a.x - b.x, a.y - b.y); }
 
@@ -244,7 +244,7 @@ double arc_position(const Ring &ring, loomora_point p) {
     return best_s;
 }
 
-// The end of the hatching line at `offset` mm from the centre of a square of half side `half`, on the side of the larger
+// The end of the hatching line at `offset` mm from the center of a square of half side `half`, on the side of the larger
 // position along the line. The line direction is (cos, sin) of the angle and its normal is (-sin, cos).
 loomora_point hatching_line_end(double half, double offset, double angle_deg) {
     const double angle = angle_deg * fx::kPi / 180.0;
@@ -316,7 +316,7 @@ std::vector<loomora_nail> circle_nails(double radius, std::size_t count) {
 
 // ---- images ----
 
-// An image of a test: its shape rings in frame millimetres (the `outer` outer rings first, then the holes), or a
+// An image of a test: its shape rings in frame millimeters (the `outer` outer rings first, then the holes), or a
 // photograph, and the luma of the pixels outside the shape.
 struct Scene {
     std::string name;
@@ -350,8 +350,8 @@ Bytes raster_of(const Scene &scene) {
                 p[1] = static_cast<std::uint8_t>(y * 255u / (kSidePx - 1));
                 p[2] = 128;
             } else {
-                const loomora_point centre = point_of(x + 0.5 - kSideMm / 2.0, kSideMm / 2.0 - (y + 0.5));
-                const std::uint8_t v = inside_rings(scene.rings, centre) ? 0 : scene.outside;
+                const loomora_point center = point_of(x + 0.5 - kSideMm / 2.0, kSideMm / 2.0 - (y + 0.5));
+                const std::uint8_t v = inside_rings(scene.rings, center) ? 0 : scene.outside;
                 p[0] = v;
                 p[1] = v;
                 p[2] = v;
@@ -578,7 +578,7 @@ std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup
     const Bytes rgba = raster_of(setup.scene);
     Bytes gray(static_cast<std::size_t>(kSidePx) * kSidePx);
     for (std::size_t i = 0; i < gray.size(); ++i)
-        gray[i] = rgba[i * 4]; // the scene is grey: the red channel is the luma
+        gray[i] = rgba[i * 4]; // the scene is gray: the red channel is the luma
     in.gray = &gray[0];
     in.gray_width = kSidePx;
     in.gray_height = kSidePx;
@@ -908,7 +908,7 @@ void check_outline_first(const Outcome &o, double half) {
     CHECK(o.steps[nails - 1].to == o.steps[0].from);
 }
 
-// A nail by its position in whole micrometres, and a string by the positions of its two ends (the smaller first).
+// A nail by its position in whole micrometers, and a string by the positions of its two ends (the smaller first).
 typedef std::pair<std::int64_t, std::int64_t> Position;
 typedef std::pair<Position, Position> Segment;
 
@@ -984,7 +984,7 @@ std::vector<Segment> outline_sides_of(const std::vector<Ring> &rings, const std:
 }
 
 // True when a circle through the nails ia and ib has no other nail strictly inside, by brute force over the nail set. A
-// circle through a and b has its centre on the bisector, at the signed distance t from the middle m of a and b. In the
+// circle through a and b has its center on the bisector, at the signed distance t from the middle m of a and b. In the
 // frame of m, with u along a to b and v along the bisector, a nail p is strictly inside the circle when 2 v t is larger
 // than u^2 + v^2 - h^2 (h is half the distance of a and b). A nail with v > 0 so bounds t from above by T, a nail with
 // v < 0 bounds it from below by T, T = (u^2 + v^2 - h^2) / (2 v), and a nail on the line of a and b is inside for every t
@@ -1053,15 +1053,15 @@ AngleStats triangle_angles(const std::vector<loomora_point> &nails, const std::v
                 if (std::fabs(d) < 1e-9)
                     continue;
                 const double a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
-                const loomora_point centre =
+                const loomora_point center =
                     point_of((a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d,
                              (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d);
-                const double r2 = (a.x - centre.x) * (a.x - centre.x) + (a.y - centre.y) * (a.y - centre.y);
+                const double r2 = (a.x - center.x) * (a.x - center.x) + (a.y - center.y) * (a.y - center.y);
                 bool empty = true;
                 for (std::size_t q = 0; q < n && empty; ++q) {
                     if (q == i || q == j || q == k)
                         continue;
-                    const double dx = nails[q].x - centre.x, dy = nails[q].y - centre.y;
+                    const double dx = nails[q].x - center.x, dy = nails[q].y - center.y;
                     empty = dx * dx + dy * dy >= r2 * (1.0 - 1e-9);
                 }
                 if (!empty)
@@ -1210,7 +1210,7 @@ void load_vectors(Document *doc) {
     json::parse_document(text.data(), text.size(), *doc, kEntry);
 }
 
-// The rings of a list of rings of the reference vectors: points as [x_um, y_um], returned in frame millimetres.
+// The rings of a list of rings of the reference vectors: points as [x_um, y_um], returned in frame millimeters.
 std::vector<Ring> rings_of(const Value &list, const char *path) {
     std::vector<Ring> rings;
     for (std::size_t r = 0; r < json::array_size(list, kEntry, path); ++r) {
@@ -1243,7 +1243,7 @@ std::map<std::string, Scene> scenes_of(const Value &images) {
     return scenes;
 }
 
-// The nails of a case as {"index", "x_um", "y_um"} objects, in index order, as frame millimetres.
+// The nails of a case as {"index", "x_um", "y_um"} objects, in index order, as frame millimeters.
 std::vector<loomora_point> case_nails(const Value &list) {
     std::vector<loomora_point> nails;
     for (std::size_t i = 0; i < json::array_size(list, kEntry, "nails"); ++i) {
@@ -1491,10 +1491,10 @@ TEST_CASE("test_eulerian_keeps_nail_clear_of_support_edge", "[path]") {
 TEST_CASE("test_residual_error_is_transmittance_error", "[path]") {
     fstest::ScratchDir dir("vector-run-residual");
     const Scene white = square_scene(kSquareHalfMm);
-    Scene grey = white;
-    grey.outside = 128;
-    const Scene scenes[2] = {white, grey};
-    const char *names[2] = {"white.loomora", "grey.loomora"};
+    Scene gray = white;
+    gray.outside = 128;
+    const Scene scenes[2] = {white, gray};
+    const char *names[2] = {"white.loomora", "gray.loomora"};
     double residual[2] = {0.0, 0.0};
     for (int k = 0; k < 2; ++k) {
         Setup setup(scenes[k]);
@@ -1916,7 +1916,7 @@ TEST_CASE("test_stop_keeps_strings_drawn", "[path]") {
     std::unique_ptr<Run> stopped = create_run(*project, request);
     StopAt stop;
     stop.lines = k;
-    REQUIRE(loomora_path_job_advance(stopped->job, kGenerousLines, stop_at_lines, &stop) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(loomora_path_job_advance(stopped->job, kGenerousLines, stop_at_lines, &stop) == LOOMORA_ERR_CANCELED);
     const loomora_path_progress p = progress_of(stopped->job);
     CHECK(p.phase == 3);
     CHECK(p.stop_reason == 5);

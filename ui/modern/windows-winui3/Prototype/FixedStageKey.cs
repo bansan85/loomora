@@ -23,7 +23,7 @@ internal sealed class FixedStageKey
         Nails = nails;
     }
 
-    // The support: its id, its colour and its outline (flat X, Y pairs in mm).
+    // The support: its id, its color and its outline (flat X, Y pairs in mm).
     internal uint SupportId { get; }
     internal string? Background { get; }
     internal double[] Outline { get; }
@@ -38,7 +38,7 @@ internal sealed class FixedStageKey
     internal (double X, double Y) Offset { get; }
     internal double MinDistanceMm { get; }
 
-    // The nails of the layout, in mm from the centre of the support.
+    // The nails of the layout, in mm from the center of the support.
     internal LayoutNailMm[] Nails { get; }
 
     // Whether another key holds the same inputs.

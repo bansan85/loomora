@@ -80,8 +80,8 @@ std::string repeat(const std::string &unit, std::size_t n) {
 const char kAcute[] = "\xc3\xa9";         // U+00E9, two bytes
 const char kEmoji[] = "\xf0\x9f\x98\x80"; // U+1F600, four bytes
 
-// What loomora_jobs_validate gave back: the status (the length of the normalised JSON, or a
-// negative code), the normalised text, and the issues of the report as
+// What loomora_jobs_validate gave back: the status (the length of the normalized JSON, or a
+// negative code), the normalized text, and the issues of the report as
 // "severity|code|kind|id|message" lines.
 struct Validated {
     int64_t status;
@@ -205,7 +205,7 @@ void accept(const loomora_editor *e, const std::string &text) {
     CHECK(error_count(v) == 0);
 }
 
-// Validates `text` and stores its normalised text as the compute.json of `e`: the order of the page
+// Validates `text` and stores its normalized text as the compute.json of `e`: the order of the page
 // (validate, then store). The text must be accepted.
 void store(loomora_editor *e, const std::string &text) {
     const Validated v = validate(e, text);

@@ -3,7 +3,7 @@
 // nail diameter, the minimum distance and the maximum number of nails. A set has rules only once a fill is picked. Its rules go with
 // the set when the set is removed. A set that a String uses is read only, with a note that names the Strings. Nothing is placed on
 // this tab: the String runs place the nails. The rules are stored as they change (StoreAnchoredAsync). The width of the image, in
-// centimetres, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image may have
+// centimeters, is the image's own: it sits under the stage and is stored on commit (StoreWidthAsync). A Solid shape image may have
 // no set: until it has one, this tab says so (ImageSetRules).
 using System;
 using System.Collections.Generic;
@@ -54,7 +54,7 @@ public sealed partial class ImagesPage
     // The defaults of a grid spacing and of a motif step: 10 mm, so that they hold with the default minimum distance.
     internal const double DefaultGridSpacingMm = 10;
     internal const double DefaultMotifStepMm = 10;
-    // The defaults of the hatching angle and of the cell size of polygonal patterns, in degrees and millimetres (the core defaults).
+    // The defaults of the hatching angle and of the cell size of polygonal patterns, in degrees and millimeters (the core defaults).
     internal const double DefaultHatchAngleDeg = 45;
     internal const double DefaultCellSizeMm = 10;
     // The range of a motif step and of a grid spacing, in mm, as the core takes it.
@@ -73,7 +73,7 @@ public sealed partial class ImagesPage
     internal const string DefaultSetBaseName = "Anchored nails";
     internal const string DuplicateSetNameText = "The name is already used by another set of this image.";
 
-    // The side of the placement icon of a fill, and the square it is centred in, in px (PlacementIcons draws in 36 px).
+    // The side of the placement icon of a fill, and the square it is centered in, in px (PlacementIcons draws in 36 px).
     private const double FillIconSize = 36;
     private const double FillThumbnailSize = 40;
 
@@ -140,7 +140,7 @@ public sealed partial class ImagesPage
         return item;
     }
 
-    // The placement icon of a fill (PlacementIcons.Fill), centred in its square, on white.
+    // The placement icon of a fill (PlacementIcons.Fill), centered in its square, on white.
     private static UIElement FillIcon(string fill)
     {
         var icon = new Canvas
@@ -192,7 +192,7 @@ public sealed partial class ImagesPage
 
     // ---- the width of the image ----
 
-    // The width of an image when it holds none, and the largest width the core accepts, in centimetres. The page owns the
+    // The width of an image when it holds none, and the largest width the core accepts, in centimeters. The page owns the
     // default: the core stores no width for an image that has none.
     internal const double DefaultWidthCm = 10;
     internal const double MaxWidthCm = 1000;
@@ -204,13 +204,13 @@ public sealed partial class ImagesPage
     internal static string? WidthProblem(double widthCm)
     {
         if (!double.IsFinite(widthCm))
-            return "The width must be a number of centimetres.";
+            return "The width must be a number of centimeters.";
         if (widthCm <= 0)
             return "The width must be above 0 cm.";
         return widthCm > MaxWidthCm ? "The width must be at most 1000 cm." : null;
     }
 
-    // The height in centimetres of the image at `widthCm`, from its pixel ratio. Null when the width is refused or the image has
+    // The height in centimeters of the image at `widthCm`, from its pixel ratio. Null when the width is refused or the image has
     // no pixel size.
     internal static double? HeightCmOf(double widthCm, long widthPx, long heightPx) =>
         WidthProblem(widthCm) == null && widthPx > 0 && heightPx > 0 ? widthCm * heightPx / widthPx : (double?)null;
@@ -229,7 +229,7 @@ public sealed partial class ImagesPage
         Quietly(() => WidthCmBox.Value = width);
     }
 
-    // Shows the height of the image at the width of the box, for the image as customised (turned and mirrored, as the preview
+    // Shows the height of the image at the width of the box, for the image as customized (turned and mirrored, as the preview
     // shows it): the pixel size of the preview copy after CanvasSizeAsync gives the ratio. A request that a newer one overtakes
     // shows nothing, and so does a request for an image that is no longer edited.
     private async Task ShowHeightAsync()
@@ -415,7 +415,7 @@ public sealed partial class ImagesPage
             ? number
             : null;
 
-    // The step of a motif object in millimetres: the hatching step, or the spacing of triangulation and Eulerian path. Null for
+    // The step of a motif object in millimeters: the hatching step, or the spacing of triangulation and Eulerian path. Null for
     // polygonal patterns, which have none, and for a motif that holds none.
     internal static double? MotifStepOf(JsonObject? motif)
     {
@@ -431,7 +431,7 @@ public sealed partial class ImagesPage
     // The hatching angle of a motif object in degrees, DefaultHatchAngleDeg when it holds none.
     internal static double MotifAngleOf(JsonObject? motif) => MotifNumberOf(motif, MotifHatching, "angle_deg") ?? DefaultHatchAngleDeg;
 
-    // The cell size of a motif object in millimetres, DefaultCellSizeMm when it holds none.
+    // The cell size of a motif object in millimeters, DefaultCellSizeMm when it holds none.
     internal static double MotifCellOf(JsonObject? motif) => MotifNumberOf(motif, MotifPolygonal, "cell_size_mm") ?? DefaultCellSizeMm;
 
     // The shape of the polygonal patterns of a motif object, Squares when it holds none.
@@ -791,7 +791,7 @@ public sealed partial class ImagesPage
         SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindAnchored, set, confirm),
             Native.KindAnchored, set, DependentsChange.Remove, "Removing the anchored nail set \"" + name + "\"");
-        if (removed.Cancelled)
+        if (removed.Canceled)
             return false;
         return removed.Succeeded || Refused(removed, null, operation, removed.Unchanged, "Try again.");
     }

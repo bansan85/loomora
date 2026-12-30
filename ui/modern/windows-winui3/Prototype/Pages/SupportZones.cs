@@ -1,6 +1,6 @@
 // The supports of the supports page, read from the frames of the session, with their exclusion zones.
 // A support is a frame of the project: its shape (the parameters the shape module takes) and its zones. An
-// exclusion zone of the file format is a shape placed at a position in mm from the centre of the frame, not a
+// exclusion zone of the file format is a shape placed at a position in mm from the center of the frame, not a
 // reference to another support: a zone takes the shape of a support when it is bound to it, and keeps it alone.
 using System;
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
     // Outline for the list thumbnail (48 px), from the stored polyline. A 3D frame has no preview.
     public PointCollection? Outline => Is3D ? null : SupportPoints.Fit(StoredOutline, 48);
 
-    // The thumbnail fills the outline with the colour of the support, and strokes it with the support outline of DrawingStyle, as the
+    // The thumbnail fills the outline with the color of the support, and strokes it with the support outline of DrawingStyle, as the
     // thumbnails and the stages of the other pages do (its brush for this fill, and its thickness).
     public Brush OutlineFill => Swatch.Of(Background);
 
@@ -53,7 +53,7 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
     public string ActionsId => "supports.support" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 }
 
-// An exclusion zone of a support: a shape (and the polyline of a free silhouette), centred at X, Y mm from the centre
+// An exclusion zone of a support: a shape (and the polyline of a free silhouette), centered at X, Y mm from the center
 // of the owning support (X to the right, Y up, as the core writes them). SupportId is the support whose shape it was
 // copied from, when there is one that still has the same shape.
 internal sealed class ZoneItem : INotifyPropertyChanged
@@ -104,9 +104,9 @@ internal sealed class ZoneItem : INotifyPropertyChanged
         }
     }
 
-    // "Circle, 80 × 80 mm, centre at X 100 mm, Y 100 mm".
+    // "Circle, 80 × 80 mm, center at X 100 mm, Y 100 mm".
     public string Summary => _spec.Shape + ", " + SupportText.Number(_spec.WidthMm) + " × " + SupportText.Number(_spec.HeightMm)
-        + " mm, centre at X " + SupportText.Number(_x) + " mm, Y " + SupportText.Number(_y) + " mm";
+        + " mm, center at X " + SupportText.Number(_x) + " mm, Y " + SupportText.Number(_y) + " mm";
 
     // Copies the shape of a support into the zone. The position is kept.
     public void Bind(SupportItem support)
@@ -130,10 +130,10 @@ internal sealed class ZoneItem : INotifyPropertyChanged
     }
 }
 
-// The polylines the backend resolves (flat x, y pairs in mm, origin at the centre) as polygons of the preview.
+// The polylines the backend resolves (flat x, y pairs in mm, origin at the center) as polygons of the preview.
 internal static class SupportPoints
 {
-    // The polyline drawn in a square of the given side, with its proportions, centred.
+    // The polyline drawn in a square of the given side, with its proportions, centered.
     public static PointCollection? Fit(double[] polyline, double size)
     {
         if (polyline.Length < 6)
@@ -145,12 +145,12 @@ internal static class SupportPoints
         return Place(polyline, 0, 0, size / extent, size / 2);
     }
 
-    // The polyline moved by (dx, dy) mm, at `scale` pixels per mm, around the pixel (centre, centre).
-    public static PointCollection Place(double[] polyline, double dx, double dy, double scale, double centre)
+    // The polyline moved by (dx, dy) mm, at `scale` pixels per mm, around the pixel (center, center).
+    public static PointCollection Place(double[] polyline, double dx, double dy, double scale, double center)
     {
         PointCollection points = new PointCollection();
         for (int i = 0; i + 1 < polyline.Length; i += 2)
-            points.Add(new Point(StageMapping.PixelX(centre, polyline[i] + dx, scale), StageMapping.PixelY(centre, polyline[i + 1] + dy, scale)));
+            points.Add(new Point(StageMapping.PixelX(center, polyline[i] + dx, scale), StageMapping.PixelY(center, polyline[i + 1] + dy, scale)));
         return points;
     }
 

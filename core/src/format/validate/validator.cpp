@@ -36,7 +36,7 @@ std::string num(std::uint64_t v) {
 }
 
 std::string real(double v) {
-    // Short and locale free: millimetres with up to three decimals.
+    // Short and locale free: millimeters with up to three decimals.
     const bool neg = v < 0;
     double a = neg ? -v : v;
     if (!(a < 1e15))
@@ -202,7 +202,7 @@ void Validator::frame_origin(const FrameRecord &fr) {
         const double c = (lo[a] + hi[a]) / 2;
         if (std::fabs(c) > tol) {
             warning(report, "warn.origin_offset", fr.entry, kItemFrame, f.id,
-                    std::string("the bounding box of the frame is centred at ") + "xyz"[a] + " = " + real(c) +
+                    std::string("the bounding box of the frame is centered at ") + "xyz"[a] + " = " + real(c) +
                         " mm, not at the origin (tolerance " + real(tol) + " mm)");
             return;
         }

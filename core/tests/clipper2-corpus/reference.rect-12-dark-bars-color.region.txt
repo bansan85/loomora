@@ -1,4 +1,4 @@
-case reference.rect-12-dark-bars-colour.region
+case reference.rect-12-dark-bars-color.region
 in 1
 path 4 1
 -48000 -32000

@@ -50,7 +50,7 @@ Pic image(const char *name) {
     return Pic();
 }
 
-// Compares two images: the size, alpha exactly and the colour channels within `tolerance` levels.
+// Compares two images: the size, alpha exactly and the color channels within `tolerance` levels.
 void check_same(const Pic &got, const Pic &want, int tolerance, const char *what) {
     INFO(what);
     REQUIRE(got.width == want.width);
@@ -398,7 +398,7 @@ TEST_CASE("image_ops.thumbnail_within_256", "[image_ops]") {
 }
 
 TEST_CASE("image_ops.detect", "[image_ops]") {
-    // Type (solid shapes or photograph) and suggested mode (gray or colour) on the fixed images.
+    // Type (solid shapes or photograph) and suggested mode (gray or color) on the fixed images.
     const std::size_t count = sizeof(image_vectors::kDetectCases) / sizeof(image_vectors::kDetectCases[0]);
     REQUIRE(count == 15);
     for (std::size_t i = 0; i < count; ++i) {

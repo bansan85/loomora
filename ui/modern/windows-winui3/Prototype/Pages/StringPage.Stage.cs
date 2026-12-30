@@ -1,5 +1,5 @@
 // The stage of the String editor (JobStage in LayoutMode), shared by the three sub-tabs: the support outline filled with its
-// colour, the nails of the chosen fixed nail set or the anchored nails of the String, and the image with its placement. The path
+// color, the nails of the chosen fixed nail set or the anchored nails of the String, and the image with its placement. The path
 // of the job is drawn over them. The anchored nails are the nails of a placement run, computed again at each change of the
 // placement, the image, the support or the anchored set. The stage keeps the rulers, the zoom, the pan and the image handles of
 // the Nails stage. A drag or a key of the image changes the placement, which is saved with the String. The nails do not move on
@@ -46,7 +46,7 @@ public sealed partial class StringPage
         Stage.ReadOnly = !StageEditable(_tab);
         FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;
         LayoutInfo? layout = _fixedSetId is uint set ? _layouts.Find(item => item.Id == set) : null;
-        Stage.SetSupportColour(frame?.Background);
+        Stage.SetSupportColor(frame?.Background);
         RefreshAnchoredNails();
         await StringStage.ShowSupportAsync(Stage, Session, frame, layout, _showNails, () => ticket == _stageTicket);
         if (ticket != _stageTicket)
@@ -172,7 +172,7 @@ public sealed partial class StringPage
     }
 
     // Places the anchored nails of the String and draws them, or shows the reason they are not placed. A String that shows no anchored
-    // nail (StringStage.AnchoredSourceOf) leaves the stage as it is, so the fixed nails of a fixed set stay. A cancelled run shows nothing.
+    // nail (StringStage.AnchoredSourceOf) leaves the stage as it is, so the fixed nails of a fixed set stay. A canceled run shows nothing.
     private async Task ShowAnchoredNailsAsync(CancellationToken cancel)
     {
         FrameInfo? frame = _supportId is uint support ? _frames.Find(item => item.Id == support) : null;

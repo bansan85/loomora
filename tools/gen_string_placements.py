@@ -196,7 +196,7 @@ class Core:
         return editor
 
     def validate(self, text, editor):
-        """loomora_jobs_validate: the normalised compute.json text, or a RuntimeError when the core refuses it."""
+        """loomora_jobs_validate: the normalized compute.json text, or a RuntimeError when the core refuses it."""
         report = c_void_p()
         size = self.lib.loomora_jobs_validate(text, editor, None, 0, byref(report))
         self.free_report(report)
@@ -249,7 +249,7 @@ def adjusted_target(core, target, width, height, adjustments):
 
 
 def luminance_of(core, target, width, height):
-    """The grey of the target, white where it is transparent: the luminance the placement reads."""
+    """The gray of the target, white where it is transparent: the luminance the placement reads."""
     if max(width, height) > IMAGE_MAX_SIDE:
         raise NotImplementedError("an image over %d px is scaled down by the UI first" % IMAGE_MAX_SIDE)
     luma = core.adjust(target, width, height, 0, 0, 1, 0, 0, ADJ_GRAYSCALE)
@@ -295,18 +295,18 @@ class Session:
         self.target, self.target_size = target, (tw, th)
         self.gray = luminance_of(core, adjusted_target(core, target, tw, th, image["adjustments"]), tw, th)
         self.image_size = (tw, th)
-        self.image_extent_mm, self.image_centre_mm = self._image_box(box, tw, th)
+        self.image_extent_mm, self.image_center_mm = self._image_box(box, tw, th)
         self.editor = core.open_editor(project_path)
         self.work_dir = tempfile.mkdtemp(prefix="string-placements-")
 
     def _image_box(self, box, width, height):
-        """The image on the support, in millimetres: its size and the position of its centre (box is its place
+        """The image on the support, in millimeters: its size and the position of its center (box is its place
         in the target, in pixels: left, top, width, height)."""
         left, top, image_w, image_h = box
         scale_x, scale_y = self.frame_w / width, self.frame_h / height
         extent = (image_w * scale_x, image_h * scale_y)
-        centre = ((left + image_w / 2 - width / 2) * scale_x, (height / 2 - (top + image_h / 2)) * scale_y)
-        return extent, centre
+        center = ((left + image_w / 2 - width / 2) * scale_x, (height / 2 - (top + image_h / 2)) * scale_y)
+        return extent, center
 
     def close(self):
         self.core.lib.loomora_editor_close(self.editor)
@@ -437,7 +437,7 @@ class Session:
     def render(self, name, result, render_dir):
         """Two PNG files per case: the nails over the image, and the contours. Not committed."""
         os.makedirs(render_dir, exist_ok=True)
-        scale = 4  # pixels per millimetre: the frame of 200 mm is 800 px
+        scale = 4  # pixels per millimeter: the frame of 200 mm is 800 px
 
         def to_px(point):
             return ((point[0] + self.frame_w / 2) * scale, (self.frame_h / 2 - point[1]) * scale)
@@ -449,7 +449,7 @@ class Session:
 
         # The image on the support: its square (magenta). Outside it is the uncovered part of the frame, which gives
         # no nail (spec 007, data-model geometry.crop); a nail there is drawn orange.
-        cx, cy = self.image_centre_mm
+        cx, cy = self.image_center_mm
         half_w, half_h = self.image_extent_mm[0] / 2, self.image_extent_mm[1] / 2
         image_px = [to_px((cx - half_w, cy + half_h)), to_px((cx + half_w, cy - half_h))]
 
@@ -466,12 +466,12 @@ class Session:
             x, y = to_px((n.x, n.y))
             is_outside = uncovered(n)
             outside += is_outside
-            colour = (255, 140, 0) if is_outside else (255, 0, 0)
-            draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=colour)
+            color = (255, 140, 0) if is_outside else (255, 0, 0)
+            draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=color)
         draw.text((6, 6), "magenta: the image; orange: %d nails outside it" % outside, fill=(0, 0, 0))
         nails.save(os.path.join(render_dir, name + "-nails.png"))
 
-        # The shape is the region that is not the colour of the image corner (spec 008 FR-002b); its contour is
+        # The shape is the region that is not the color of the image corner (spec 008 FR-002b); its contour is
         # the ring of background pixels next to it. Drawn from the image itself, not from the core.
         bg = image.getpixel((0, 0))
         shape = image.point(lambda v: 255 if abs(v - bg) > 127 else 0)

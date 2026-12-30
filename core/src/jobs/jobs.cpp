@@ -120,7 +120,7 @@ std::string token_in(const Value &v, const std::string &path, const char *const 
 const char *const kNetworkModes[] = {"local", nullptr};
 const char *const kInvertModes[] = {"auto", "manual", nullptr};
 const char *const kImageTypes[] = {"solid_shapes", "photograph", nullptr};
-const char *const kColourModes[] = {"gray", "color", nullptr};
+const char *const kColorModes[] = {"gray", "color", nullptr};
 // The placements of the anchored rules of an image (data-model.md, Anchored rules). The outline is
 // a fixed nail fill.
 const char *const kAnchoredPlacements[] = {"edge", "density", "mesh", "motif", nullptr};
@@ -276,10 +276,10 @@ void check_polygonal(const Value &v, const std::string &path) {
 
 // least_squares: a closed object (ADR 0028, point 2).
 void check_least_squares(const Value &v, const std::string &path) {
-    static const char *const names[] = {"regularisation_lambda", "non_negative", nullptr};
+    static const char *const names[] = {"regularization_lambda", "non_negative", nullptr};
     object_at(v, path);
     closed_members(v, path, names);
-    number_in(*find(v, "regularisation_lambda"), join(path, "regularisation_lambda"), 0, 1000);
+    number_in(*find(v, "regularization_lambda"), join(path, "regularization_lambda"), 0, 1000);
     boolean_at(*find(v, "non_negative"), join(path, "non_negative"));
 }
 
@@ -356,7 +356,7 @@ void check_adjustments(const Value &adj, const std::string &path) {
     if ((v = find(adj, "type")) != nullptr)
         token_in(*v, join(path, "type"), kImageTypes);
     if ((v = find(adj, "mode")) != nullptr)
-        token_in(*v, join(path, "mode"), kColourModes);
+        token_in(*v, join(path, "mode"), kColorModes);
 }
 
 // Checks the compute object of a String at `path` (strings.<id>.compute). It keeps the rules of ADR
@@ -835,7 +835,7 @@ void check_string(const Value &s, const std::string &path, const ItemIds &items,
 void check_strings(const Value &list, const ItemIds &items, const ImageKinds &kinds,
                    std::set<std::uint32_t> &ids, std::vector<std::string> &incomplete) {
     // shortcut: names are compared byte for byte, so the NFC and NFD spellings of one name are two names, upgrade when
-    // names are normalised on input.
+    // names are normalized on input.
     std::set<std::string> names;
     for (Value::ConstMemberIterator it = list.MemberBegin(); it != list.MemberEnd(); ++it) {
         const std::uint32_t id = id_key(it->name, "strings");
@@ -962,7 +962,7 @@ void complete_compute_path(Value &p, Allocator &a) {
         put_string(p, "pairing", "greedy_local", a);
     if (algorithm == "least_squares" && find(p, "least_squares") == nullptr) {
         Value o(rapidjson::kObjectType);
-        put_double(o, "regularisation_lambda", 0.1, a);
+        put_double(o, "regularization_lambda", 0.1, a);
         put_bool(o, "non_negative", false, a);
         put_object(p, "least_squares", o, a);
     }
@@ -1513,7 +1513,7 @@ std::string string_defaults(const char *json, std::size_t len, const StringSizes
     format::json::Document doc;
     if (!parse_object(json, len, doc))
         refuse("jobs.type", "string", "must be a JSON object");
-    // The length of the first spool of the String, in metres: null without a spool or without a
+    // The length of the first spool of the String, in meters: null without a spool or without a
     // length.
     bool has_length = false;
     double length_mm = 0;

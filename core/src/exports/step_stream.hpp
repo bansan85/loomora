@@ -39,7 +39,7 @@ void csv_field(std::string &out, const std::string &text);
 std::size_t checked_spool(const format::ResultRecord &record, const format::SequenceStep &step);
 
 // The text of a sink. The bytes are handed over in pieces of about kFlushBytes; a refusal by the sink
-// cancels the export with LOOMORA_ERR_CANCELLED.
+// cancels the export with LOOMORA_ERR_CANCELED.
 class Output {
   public:
     explicit Output(ByteSink &sink) : sink_(sink) {}

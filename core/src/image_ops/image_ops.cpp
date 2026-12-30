@@ -17,8 +17,8 @@ const std::int64_t kMaxPixels = 268435456; // 2^28 pixels, a 1 GiB RGBA8 buffer
 const std::int32_t kMaxThumbnailSide = 4096;
 const double kMinBlur = 0.01; // below it the blur is off
 const double kPi = 3.14159265358979323846;
-const std::size_t kColourSlots = static_cast<std::size_t>(1) << 24; // one counter per 24-bit RGB colour
-const std::size_t kSolidColours = 8; // solid shapes use at most this many colours (the most frequent)
+const std::size_t kColorSlots = static_cast<std::size_t>(1) << 24; // one counter per 24-bit RGB color
+const std::size_t kSolidColors = 8; // solid shapes use at most this many colors (the most frequent)
 const std::size_t kStripColumns = 64; // columns blurred together by box_columns (one stack buffer)
 
 bool size_ok(std::int32_t w, std::int32_t h) {
@@ -32,15 +32,15 @@ std::size_t bytes_of(std::int32_t w, std::int32_t h) {
     return static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u;
 }
 
-// The sum of the kSolidColours largest counts, in one pass that keeps the largest seen so far.
+// The sum of the kSolidColors largest counts, in one pass that keeps the largest seen so far.
 std::uint64_t largest_counts_total(const std::vector<std::uint32_t> &counts) {
-    std::uint32_t best[kSolidColours] = {};
-    for (std::size_t colour = 0; colour < counts.size(); ++colour) {
-        const std::uint32_t n = counts[colour];
+    std::uint32_t best[kSolidColors] = {};
+    for (std::size_t color = 0; color < counts.size(); ++color) {
+        const std::uint32_t n = counts[color];
         if (n == 0)
             continue;
         std::size_t least = 0;
-        for (std::size_t i = 1; i < kSolidColours; ++i) {
+        for (std::size_t i = 1; i < kSolidColors; ++i) {
             if (best[i] < best[least])
                 least = i;
         }
@@ -48,7 +48,7 @@ std::uint64_t largest_counts_total(const std::vector<std::uint32_t> &counts) {
             best[least] = n;
     }
     std::uint64_t total = 0;
-    for (std::size_t i = 0; i < kSolidColours; ++i)
+    for (std::size_t i = 0; i < kSolidColors; ++i)
         total += best[i];
     return total;
 }
@@ -443,12 +443,12 @@ std::int32_t detect(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
         return LOOMORA_ERR_INVALID;
     std::vector<std::uint32_t> counts;
     try {
-        counts.assign(kColourSlots, 0u);
+        counts.assign(kColorSlots, 0u);
     } catch (const std::bad_alloc &) {
         return LOOMORA_ERR_NO_MEMORY;
     }
     std::uint64_t opaque = 0;
-    std::uint64_t colourful = 0;
+    std::uint64_t colorful = 0;
     const std::size_t total = bytes_of(width, height);
     for (std::size_t at = 0; at < total; at += 4) {
         if (rgba[at + 3] < 128)
@@ -461,19 +461,19 @@ std::int32_t detect(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
         ++opaque;
         ++counts[(r << 16) | (g << 8) | b];
         if (hi - lo > 32)
-            ++colourful;
+            ++colorful;
     }
     std::int32_t kind = LOOMORA_IMAGE_TYPE_SOLID_SHAPES;
-    std::int32_t colour_mode = LOOMORA_IMAGE_MODE_GRAY;
+    std::int32_t color_mode = LOOMORA_IMAGE_MODE_GRAY;
     if (opaque != 0) {
         kind = largest_counts_total(counts) * 100u >= 95u * opaque ? LOOMORA_IMAGE_TYPE_SOLID_SHAPES
                                                                    : LOOMORA_IMAGE_TYPE_PHOTOGRAPH;
-        colour_mode = colourful * 100u > 5u * opaque ? LOOMORA_IMAGE_MODE_COLOR : LOOMORA_IMAGE_MODE_GRAY;
+        color_mode = colorful * 100u > 5u * opaque ? LOOMORA_IMAGE_MODE_COLOR : LOOMORA_IMAGE_MODE_GRAY;
     }
     if (type != nullptr)
         *type = kind;
     if (mode != nullptr)
-        *mode = colour_mode;
+        *mode = color_mode;
     return 0;
 }
 

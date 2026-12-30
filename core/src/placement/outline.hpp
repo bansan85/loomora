@@ -1,7 +1,7 @@
 // Outline placement, "Evenly along the outline" (spec 005, T034 to T036; research R5; data-model.md
 // sections 3 and 4): the nails sit on the sharp corners first and the others are spaced by equal arc length
 // between them (the rule of place_outline), and they are shared between the selected contours (the outer
-// contour, then each exclusion polygon) in proportion to their length. The positions are integer micrometres
+// contour, then each exclusion polygon) in proportion to their length. The positions are integer micrometers
 // (ADR 0034). The method is place_outline, plugged into method_of() in
 // placement.cpp. The edge weights and quantiles below are used by the tests only.
 // Internal header, never installed.
@@ -20,7 +20,7 @@ namespace placement {
 // The n nails of one closed polygon, evenly spaced by arc length (research R5): nail k sits at arc length
 // (k + 0.5) L / n from the first vertex, where L is the length of the polygon, so no nail sits on the
 // first vertex. Each position is a linear interpolation on the segment that holds it, rounded to the
-// micrometre (ties away from zero). The nails are returned in order k = 0 .. n-1. The result is empty when
+// micrometer (ties away from zero). The nails are returned in order k = 0 .. n-1. The result is empty when
 // n is 0 or the polygon has no length.
 std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n);
 
@@ -32,12 +32,12 @@ std::vector<PointUm> place_on_open_arc(const std::vector<Point> &chain, std::uin
 
 // The n nails of one open chain of the outline fill that no placed nail blocks (FR-007a). The count
 // is capped at floor(L / min_um), where L is the open length of the chain rounded to the
-// micrometre, as place_outline rounds its closed lengths. The nails are those of place_on_open_arc.
+// micrometer, as place_outline rounds its closed lengths. The nails are those of place_on_open_arc.
 // The caller drops the nails outside the layout. min_um is at least 1.
 std::vector<PointUm> place_on_open_chain(const std::vector<Point> &chain, std::uint32_t n,
                                          std::int64_t min_um);
 
-// Shares n nails between contours of the given lengths in micrometres (research R5): contour i gets
+// Shares n nails between contours of the given lengths in micrometers (research R5): contour i gets
 // floor(n L_i / T) nails, where T is the sum of the lengths, and the leftover nails go to the largest
 // remainders, ties to the smaller index. A contour of zero length gets no nail. The sum of the result is n
 // when T is positive; when T is zero, every contour gets zero.
@@ -69,8 +69,8 @@ void selected_contours(const Params &params, const Geometry &geometry,
 // length, min_distance when fewer nails than requested were placed, none otherwise.
 Reason place_outline(Context &ctx);
 
-// The sampling step of the edge weight, in micrometres (research R6): min(d_min, nail diameter) / 10 in whole
-// micrometres (at least 1). When length / step exceeds 1,000,000 samples, the step is raised to
+// The sampling step of the edge weight, in micrometers (research R6): min(d_min, nail diameter) / 10 in whole
+// micrometers (at least 1). When length / step exceeds 1,000,000 samples, the step is raised to
 // ceil(length / 1,000,000).
 std::int64_t sample_step_um(std::int64_t length_um, std::int64_t d_min_um, std::int64_t diameter_um);
 
@@ -86,7 +86,7 @@ std::vector<std::uint32_t> sample_weights(const std::vector<Point> &contour, con
 
 // The n nails of a contour at the equal-mass quantiles (research R6): sample j has the mass density
 // rho_j = (51 + 2 w_j) / 510 on [j step, (j + 1) step), the last sample ending at the perimeter, and nail k
-// sits at the mass (2k + 1) / (2n) of the total. Exact integer arithmetic, rounded to the micrometre (ties
+// sits at the mass (2k + 1) / (2n) of the total. Exact integer arithmetic, rounded to the micrometer (ties
 // away from zero). The nails are returned in order k = 0 .. n-1; empty when n is 0 or there is no sample.
 std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::uint32_t n, std::int64_t step_um,
                                         const std::vector<std::uint32_t> &weights);

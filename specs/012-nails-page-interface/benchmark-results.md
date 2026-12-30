@@ -15,7 +15,7 @@ The benchmark measures the core part of a slider step: `loomora_image_adjust` an
 - Machine: Intel Core i5-8300H, 4 cores, 8 logical processors, 2.30 GHz, 23.8 GB RAM.
 - OS: Windows 11 Pro, version 10.0.26300.
 - Toolchain: clang 23.1.1 (LLVM 23) with Ninja 1.12.1, CMake 4.4.0.
-- Build type: Release. The program prints `build: optimised (NDEBUG defined)`.
+- Build type: Release. The program prints `build: optimized (NDEBUG defined)`.
 
 Build commands, run in the worktree `C:\r\loomora-nails-bench`:
 

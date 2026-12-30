@@ -8,7 +8,7 @@
     AutomationProperties.AutomationId="string.path-viewer"
     AutomationProperties.Name="Path viewer">
 
-    <!-- The 5 / 90 / 5 star grid centres the panel at 90 % of the window in both directions. The scrim outside the panel closes
+    <!-- The 5 / 90 / 5 star grid centers the panel at 90 % of the window in both directions. The scrim outside the panel closes
          the viewer; a tap inside the panel does not (Panel_Tapped). -->
     <Grid x:Name="Scrim" Background="#66000000" Tapped="Scrim_Tapped">
         <Grid.ColumnDefinitions>

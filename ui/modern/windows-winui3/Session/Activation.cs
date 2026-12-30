@@ -115,7 +115,7 @@ internal static partial class Activation
         });
     }
 
-    // Brings the main window to the front, restoring it when it is minimised. Windows may refuse to
+    // Brings the main window to the front, restoring it when it is minimized. Windows may refuse to
     // take the focus from another program (the redirecting instance asks it to allow it first); the
     // window is then shown activated in the task bar.
     internal static void BringToFront(ShellWindow shell)

@@ -165,7 +165,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         return 0;
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORSTATIC: {
-        // Dark theme of the system; the colours of the system otherwise (high contrast included).
+        // Dark theme of the system; the colors of the system otherwise (high contrast included).
         const HBRUSH brush =
             dynfeatures::ControlColors(reinterpret_cast<HDC>(wparam), message == WM_CTLCOLOREDIT);
         if (brush != NULL)

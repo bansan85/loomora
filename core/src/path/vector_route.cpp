@@ -31,7 +31,7 @@ using placement::Nail;
 const std::size_t kNone = static_cast<std::size_t>(-1);
 const std::int64_t kUnreached = std::numeric_limits<std::int64_t>::max() / 4;
 
-// Straight distance of two nails, rounded half away from zero to whole micrometres (research R-13).
+// Straight distance of two nails, rounded half away from zero to whole micrometers (research R-13).
 std::int64_t straight_um(const Nail &a, const Nail &b) {
     const double dx = static_cast<double>(a.x_um - b.x_um);
     const double dy = static_cast<double>(a.y_um - b.y_um);
@@ -339,7 +339,7 @@ private:
         return edge.from == node ? edge.to : edge.from;
     }
 
-    // Dijkstra from `source` over integer micrometres. The queue key is (distance, node index), and among equal
+    // Dijkstra from `source` over integer micrometers. The queue key is (distance, node index), and among equal
     // distances a node keeps the predecessor edge of the lowest edge index, so the tree is deterministic.
     void shortest_tree(std::size_t source, std::vector<std::int64_t> &dist, std::vector<std::size_t> &pred) const {
         const std::size_t count = graph_.nodes.size();

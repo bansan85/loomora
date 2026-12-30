@@ -1,6 +1,6 @@
 // The computation of the nails (loomora_placement_run, contracts/c-api-placement.md "Run", spec 005 T041 and T042). The
 // page gives the parameters, the box and the outline of the support and its exclusion polygons (the polylines the frame
-// stores, in mm from the centre); the backend checks them, computes the nails and reports. This file only marshals the
+// stores, in mm from the center); the backend checks them, computes the nails and reports. This file only marshals the
 // call and reads its answer: no rule of placement is written here (principle II). The run is blocking and is called on a
 // worker thread by ProjectSession.RunPlacementAsync, with the progress bridge of the session.
 using System;
@@ -72,7 +72,7 @@ internal static class PlacementGeometry
         return (Extent(frame.Outline, 0), Extent(frame.Outline, 1));
     }
 
-    // The exclusion polygons of a frame (the polyline of each exclusion, as stored), as x, y pairs in mm from the centre.
+    // The exclusion polygons of a frame (the polyline of each exclusion, as stored), as x, y pairs in mm from the center.
     internal static IReadOnlyList<double[]> ExclusionsOf(string frameJson)
     {
         var polygons = new List<double[]>();
@@ -138,7 +138,7 @@ internal static unsafe class PlacementRunBackend
     // are pinned for the call only.
     internal static PlacementRunOutcome Run(nint editor, PlacementRequest request, ProjectBackend.Bridge bridge)
     {
-        Marshalled data = MarshalRequest(request);
+        Marshaled data = MarshalRequest(request);
         byte* field = stackalloc byte[FieldCapacity];
 
         int code;
@@ -192,7 +192,7 @@ internal static unsafe class PlacementRunBackend
     // refusal is written to field and message, as PlacementBackend.Validate does.
     internal static int Validate(nint editor, PlacementRequest request, byte[] field, byte[] message)
     {
-        Marshalled data = MarshalRequest(request);
+        Marshaled data = MarshalRequest(request);
         int code;
         fixed (byte* paramsPointer = data.Parameters)
         fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
@@ -211,7 +211,7 @@ internal static unsafe class PlacementRunBackend
 
     // The arrays of a request as the native input holds them: the parameters UTF-8 and NUL-terminated, the outline and the
     // exclusion polygons as points (the polygons one after the other), and the vertex count of each exclusion polygon.
-    private static Marshalled MarshalRequest(PlacementRequest request)
+    private static Marshaled MarshalRequest(PlacementRequest request)
     {
         var zones = new List<Native.LoomoraPoint>();
         var counts = new nuint[request.Exclusions.Count];
@@ -220,17 +220,17 @@ internal static unsafe class PlacementRunBackend
             counts[i] = (nuint)(request.Exclusions[i].Length / 2);
             zones.AddRange(Points(request.Exclusions[i]));
         }
-        return new Marshalled(Encoding.UTF8.GetBytes(request.ParamsJson + "\0"), Points(request.Outline), zones.ToArray(),
+        return new Marshaled(Encoding.UTF8.GetBytes(request.ParamsJson + "\0"), Points(request.Outline), zones.ToArray(),
                               counts, request.WidthMm, request.HeightMm, request.Gray?.Luma,
                               (uint)(request.Gray?.Width ?? 0), (uint)(request.Gray?.Height ?? 0));
     }
 
     // The managed arrays behind a native input. The caller pins them for the call only. Gray is null for a run with no image.
-    private sealed record Marshalled(byte[] Parameters, Native.LoomoraPoint[] Outline, Native.LoomoraPoint[] Exclusions,
+    private sealed record Marshaled(byte[] Parameters, Native.LoomoraPoint[] Outline, Native.LoomoraPoint[] Exclusions,
                                      nuint[] Counts, double WidthMm, double HeightMm, byte[]? Gray, uint GrayWidth, uint GrayHeight);
 
     // The native input over the pinned arrays. A NULL gray pointer is a run with no image (the outline).
-    private static Native.LoomoraPlacementInput Describe(Marshalled data, byte* parameters, Native.LoomoraPoint* outline,
+    private static Native.LoomoraPlacementInput Describe(Marshaled data, byte* parameters, Native.LoomoraPoint* outline,
                                                          Native.LoomoraPoint* exclusions, nuint* counts, byte* gray)
     {
         return new Native.LoomoraPlacementInput

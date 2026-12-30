@@ -4,11 +4,11 @@ using Windows.Foundation;
 namespace Loomora.WinUI.Prototype;
 
 // The view of a drawing stage (the support editor, and any stage drawn on MmRulers): a zoom and a pan applied to the base view
-// that fits the drawing in the stage. The drawing stays where it is in millimetres; the stage reads Scale, CentreX and CentreY
+// that fits the drawing in the stage. The drawing stays where it is in millimeters; the stage reads Scale, CenterX and CenterY
 // to place it, and gives them to the rulers, which then move and scale with it.
 //
 // The stage calls SetBase each time it is drawn (the base view follows the size of the stage and of the drawing), then draws
-// with Scale, CentreX and CentreY. The wheel zooms around the pointer, a drag moves the view, and Reset goes back to the base
+// with Scale, CenterX and CenterY. The wheel zooms around the pointer, a drag moves the view, and Reset goes back to the base
 // view at the default zoom, with no pan. The view raises Changed after each change the person makes; the stage then draws again.
 // Thread affinity: the UI thread.
 internal sealed class StageView
@@ -26,8 +26,8 @@ internal sealed class StageView
     private double _panX;
     private double _panY;
     private double _baseScale = 1;
-    private double _baseCentreX;
-    private double _baseCentreY;
+    private double _baseCenterX;
+    private double _baseCenterY;
 
     // The support the view shows, or null for none.
     private uint? _supportId;
@@ -54,19 +54,19 @@ internal sealed class StageView
 
     // The pixels per mm, and the pixel of 0 mm, in the stage as it is now.
     internal double Scale => _baseScale * _zoom;
-    internal double CentreX => _baseCentreX + _panX;
-    internal double CentreY => _baseCentreY + _panY;
+    internal double CenterX => _baseCenterX + _panX;
+    internal double CenterY => _baseCenterY + _panY;
 
     // True from the press that starts a drag of the view to its release.
     internal bool IsPanning => _panning;
 
     // Sets the base view: its pixels per mm (positive) and the pixel of 0 mm. The zoom and the pan are kept, so that a change of
     // the size of the stage or of the drawing does not lose the view. Raises nothing: the caller is drawing.
-    internal void SetBase(double scale, double centreX, double centreY)
+    internal void SetBase(double scale, double centerX, double centerY)
     {
         _baseScale = scale;
-        _baseCentreX = centreX;
-        _baseCentreY = centreY;
+        _baseCenterX = centerX;
+        _baseCenterY = centerY;
     }
 
     // Multiplies the zoom by `factor` (limited to MinZoom..MaxZoom), keeping the point of the drawing under `anchor` (a pixel of
@@ -77,8 +77,8 @@ internal sealed class StageView
         if (zoom == _zoom)
             return;
         double ratio = zoom / _zoom;
-        _panX = anchor.X - _baseCentreX - (anchor.X - CentreX) * ratio;
-        _panY = anchor.Y - _baseCentreY - (anchor.Y - CentreY) * ratio;
+        _panX = anchor.X - _baseCenterX - (anchor.X - CenterX) * ratio;
+        _panY = anchor.Y - _baseCenterY - (anchor.Y - CenterY) * ratio;
         _zoom = zoom;
         Changed?.Invoke(this, EventArgs.Empty);
     }

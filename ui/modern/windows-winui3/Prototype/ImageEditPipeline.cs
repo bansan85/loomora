@@ -60,7 +60,7 @@ internal static class ImageEditPipeline
 
     // The target pixels of an image under an edit: the geometry, then the adjustments. The mirror, the rotation and the
     // crop to the support go through loomora_image_crop_rotate;
-    // without a support the whole rotated image is kept. The colour adjustments then go through loomora_image_adjust.
+    // without a support the whole rotated image is kept. The color adjustments then go through loomora_image_adjust.
     // The zoom and the pan of the stage are not in it. The String overload below is the one of a String (spec 014).
     // A cache, when given, keeps the blur of the target (AdjustTargetAsync).
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage image, ImageEdit edit, SupportRow? support,
@@ -140,13 +140,13 @@ internal static class ImageEditPipeline
             return ensured;
         string merged = MergeAdjustments(JobsText(session), id, edit);
         JobsCheck check = await session.CheckJobsAsync(merged);
-        if (!check.Succeeded || check.Normalised == null)
+        if (!check.Succeeded || check.Normalized == null)
             return SessionResult.Fail(Native.ErrInvalidItem,
                 string.IsNullOrEmpty(check.Message) ? "The adjustments are refused." : check.Message, Unchanged);
-        return await session.SetComputeAsync(check.Normalised);
+        return await session.SetComputeAsync(check.Normalized);
     }
 
-    // The crop of a job: the largest rectangle of the support's proportions, centred on the canvas. (0, 0, 0, 0) (the whole
+    // The crop of a job: the largest rectangle of the support's proportions, centered on the canvas. (0, 0, 0, 0) (the whole
     // canvas) when the support has no size.
     internal static (int X, int Y, int Width, int Height) SupportCrop(int canvasWidth, int canvasHeight,
                                                                       SupportRow support)
@@ -175,7 +175,7 @@ internal static class ImageEditPipeline
         | (edit.Threshold != null ? ImageOperations.Threshold : 0u)
         | (edit.Invert ? ImageOperations.Invert : 0u);
 
-    // The colour adjustments of a target, as loomora_image_adjust takes them.
+    // The color adjustments of a target, as loomora_image_adjust takes them.
     private sealed record Levels(double Brightness, double Contrast, double Gamma, double Blur, int Threshold, uint Flags);
 
     // The target of a crop under its adjustments. Without a cache, or with the blur off, the crop and the adjustments are one call
@@ -247,7 +247,7 @@ internal static class ImageEditPipeline
         return bytes == null ? EmptyJobs : Encoding.UTF8.GetString(bytes);
     }
 
-    // The JSON object of an image of the editor (its id, name, colour mode, shape and source entry), or null.
+    // The JSON object of an image of the editor (its id, name, color mode, shape and source entry), or null.
     private static JsonObject? ImageItem(nint editor, uint id)
     {
         byte[]? items = EditorItemsJson(editor);

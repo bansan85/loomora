@@ -132,7 +132,7 @@ class HandleGuard {
 TEST_CASE("test_nailing_area_nails_stay_inside_each_of_the_eleven_shapes",
           "[shape][nailing-area][nails]") {
     Fixture f;
-    // The support of basic_project is a 500 mm square, centred on the origin, larger than every
+    // The support of basic_project is a 500 mm square, centered on the origin, larger than every
     // nailing area.
     const loomora_point support[4] = {{-250.0, -250.0}, {250.0, -250.0}, {250.0, 250.0}, {-250.0, 250.0}};
     for (std::size_t k = 0; k < 11; ++k) {

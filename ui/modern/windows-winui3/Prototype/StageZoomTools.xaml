@@ -14,6 +14,6 @@
         <Button x:Name="ZoomInButton" Content="+" Padding="10,2" Click="ZoomIn_Click"
                 ToolTipService.ToolTip="Zoom in" AutomationProperties.Name="Zoom in" />
         <Button x:Name="ResetViewButton" Content="Fit" Padding="10,2" Click="ResetView_Click"
-                ToolTipService.ToolTip="Reset the view: the whole drawing, at the centre" AutomationProperties.Name="Reset view" />
+                ToolTipService.ToolTip="Reset the view: the whole drawing, at the center" AutomationProperties.Name="Reset view" />
     </StackPanel>
 </UserControl>

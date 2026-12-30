@@ -43,7 +43,7 @@ const char kEdgeMethod[] = "\"edge\":{\"detector\":\"canny\",\"low_threshold\":5
 const char kDensityMethod[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
 
 // The members that close every params object: 100 nails and a nailing area of 200 by 100 mm around
-// the centre of the frame.
+// the center of the frame.
 const char kCommonMembers[] = ",\"count\":100,\"seed\":\"0123456789abcdef\",\"computed_name\":\"Grid\","
                               "\"min_distance_mm\":2,\"nail_diameter_mm\":2,"
                               "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}}";
@@ -99,7 +99,7 @@ std::vector<loomora_nail> nails_of(const loomora_placement *h) {
     return nails;
 }
 
-// Every pair of nails keeps the minimum distance min_mm, up to the micrometre of the output.
+// Every pair of nails keeps the minimum distance min_mm, up to the micrometer of the output.
 void check_min_distance(const std::vector<loomora_nail> &nails, double min_mm) {
     for (size_t a = 0; a < nails.size(); ++a) {
         for (size_t b = a + 1; b < nails.size(); ++b) {
@@ -310,8 +310,8 @@ TEST_CASE("nailing-area-only grid: Delaunay with outline false keeps no nail on 
     for (size_t k = 0; k < nails.size(); ++k) {
         CHECK(std::fabs(nails[k].x) <= 100.011);
         CHECK(std::fabs(nails[k].y) <= 50.011);
-        // The distance to the nearest side of the nailing area, in millimetres. A nail on the outline
-        // is within a micrometre of it, and the nails kept lie more than 1.5 micrometres away.
+        // The distance to the nearest side of the nailing area, in millimeters. A nail on the outline
+        // is within a micrometer of it, and the nails kept lie more than 1.5 micrometers away.
         const double to_outline = std::min(100.0 - std::fabs(nails[k].x), 50.0 - std::fabs(nails[k].y));
         CHECK(to_outline > 0.0015);
         ++interior;

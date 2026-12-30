@@ -6,7 +6,7 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- The drawing of the spool, its string in the real colour of the spool. -->
+        <!-- The drawing of the spool, its string in the real color of the spool. -->
         <DataTemplate x:Key="SpoolItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -75,7 +75,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="The spool holds the string." Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock Text="A spool is the reel the string is wound on. Give it a colour, a diameter and a length." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock Text="A spool is the reel the string is wound on. Give it a color, a diameter and a length." Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                             <TextBlock Text="Press + to add your first spool." Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Grid>
@@ -105,17 +105,17 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="4" HorizontalAlignment="Stretch">
-                            <TextBlock Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <Button x:Name="ColourButton" Tag="window" Click="Colour_Click"
+                            <TextBlock Text="Color" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <Button x:Name="ColorButton" Tag="window" Click="Color_Click"
                                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                    AutomationProperties.Name="Colour"
-                                    AutomationProperties.HelpText="Opens the colour picker. The spool takes the colour you confirm."
-                                    AutomationProperties.AutomationId="spools.colour-button">
+                                    AutomationProperties.Name="Color"
+                                    AutomationProperties.HelpText="Opens the color picker. The spool takes the color you confirm."
+                                    AutomationProperties.AutomationId="spools.color-button">
                                 <StackPanel Orientation="Horizontal" Spacing="12">
-                                    <Border x:Name="ColourSwatch" Width="24" Height="24" CornerRadius="4"
+                                    <Border x:Name="ColorSwatch" Width="24" Height="24" CornerRadius="4"
                                             BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
-                                    <TextBlock x:Name="ColourHex" VerticalAlignment="Center"
-                                        AutomationProperties.AutomationId="spools.colour-hex-text" />
+                                    <TextBlock x:Name="ColorHex" VerticalAlignment="Center"
+                                        AutomationProperties.AutomationId="spools.color-hex-text" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>

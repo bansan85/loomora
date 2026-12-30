@@ -1,7 +1,7 @@
 // Motif types of the vector mode (spec 010, data-model.md sections 2 and 3, ADR 0034): the pattern
 // of a motif and its parameters, the nail and edge values shared by the placement and by the string
 // and route code, the graph a pattern is routed on, and the closed list of refusal codes. Every
-// length is an integer count of micrometres. A motif holds no coordinate: the nails of a layout
+// length is an integer count of micrometers. A motif holds no coordinate: the nails of a layout
 // stay in its own nail list (data-model.md E-3). Values only, no I/O. Internal header, never
 // installed.
 #ifndef LOOMORA_PLACEMENT_MOTIF_HPP
@@ -35,7 +35,7 @@ enum class PolygonShape {
 
 // The parameters of `hatching`. Contract: the angle is in degrees from the horizontal axis of the
 // layout frame, in the range 0 to 180 once parsed. The step is the distance between two
-// consecutive lines in micrometres, in the range 1000 to 100000 once parsed. The defaults are the
+// consecutive lines in micrometers, in the range 1000 to 100000 once parsed. The defaults are the
 // ones of data-model.md section 2 (45 degrees and 5000 um).
 struct HatchingParams {
     HatchingParams() : angle_deg(45.0), step_um(5000) {}
@@ -44,14 +44,14 @@ struct HatchingParams {
 };
 
 // The parameters of `triangulation`. Contract: the spacing is the nail spacing on the outline and
-// inside, in micrometres, in the range 1000 to 100000 once parsed. The default is 10000 um.
+// inside, in micrometers, in the range 1000 to 100000 once parsed. The default is 10000 um.
 struct TriangulationParams {
     TriangulationParams() : spacing_um(10000) {}
     std::int64_t spacing_um;
 };
 
 // The parameters of `polygonal_patterns`. Contract: the cell size is the edge length of a cell and
-// the spacing of the lattice nails, in micrometres, in the range 1000 to 100000 once parsed. The
+// the spacing of the lattice nails, in micrometers, in the range 1000 to 100000 once parsed. The
 // defaults are `squares` and 10000 um.
 struct PolygonalParams {
     PolygonalParams() : shape(PolygonShape::kSquares), cell_size_um(10000) {}
@@ -60,7 +60,7 @@ struct PolygonalParams {
 };
 
 // The parameters of `eulerian_path`. Contract: the spacing is the nail spacing on the outline of
-// every outer ring and hole, in micrometres, in the range 1000 to 100000 once parsed. The default
+// every outer ring and hole, in micrometers, in the range 1000 to 100000 once parsed. The default
 // is 10000 um.
 struct EulerianParams {
     EulerianParams() : spacing_um(10000) {}
@@ -81,9 +81,9 @@ struct Motif {
     EulerianParams eulerian;
 };
 
-// A nail in the layout frame, in integer micrometres (data-model.md E-4). Contract: `index` is the
+// A nail in the layout frame, in integer micrometers (data-model.md E-4). Contract: `index` is the
 // position in the nail list, from 0, and is stable for a layout. Nails at equal coordinates merge
-// into one (research R-13). It is an aggregate, so {index, x_um, y_um} initialises it.
+// into one (research R-13). It is an aggregate, so {index, x_um, y_um} initializes it.
 struct Nail {
     std::size_t index;
     std::int64_t x_um;
@@ -92,8 +92,8 @@ struct Nail {
 
 // An edge between two nodes of a graph or two nails of a placement. Contract: `from` and `to` are
 // indices into the node (or nail) list of the owner and differ, and `length_um` is the length of
-// the segment in micrometres, computed from the rounded ends. It is an aggregate, so
-// {from, to, length_um} initialises it.
+// the segment in micrometers, computed from the rounded ends. It is an aggregate, so
+// {from, to, length_um} initializes it.
 struct GraphEdge {
     std::size_t from;
     std::size_t to;
@@ -105,7 +105,7 @@ typedef GraphEdge Edge;
 typedef Nail MotifNail;
 typedef GraphEdge MotifEdge;
 
-// A graph of nodes and edges with integer micrometre lengths, the input value of the string and
+// A graph of nodes and edges with integer micrometer lengths, the input value of the string and
 // route code (hatching parts, lattices and meshes are routed on it). Contract: the node `index`
 // equals its position in `nodes`, every edge ends on two existing nodes, and an edge appears once.
 // The order of both lists is part of the value: ties are broken by index, so the same graph always
@@ -129,7 +129,7 @@ struct MotifPlacement {
     std::size_t dropped_lines;
 };
 
-// An image of solid shapes in millimetres, in the frame convention of geometry.hpp. Contract: each entry of
+// An image of solid shapes in millimeters, in the frame convention of geometry.hpp. Contract: each entry of
 // `outers` is the closed outline of one outer ring and each entry of `holes` is the closed outline of one hole,
 // all with the last vertex joined to the first. The image is one whole: its bounding box is the box of every outer
 // ring, and the even-odd rule over all the rings (outer rings and holes together) decides what lies inside. The rings
@@ -184,11 +184,11 @@ const char *refusal_text(RefusalCode code);
 
 // ---- Placement of a motif (spec 010, research R-03 to R-07, R-13, R-14) ----
 
-// Places the nails of a motif on an image of solid shapes, in integer micrometres of the layout frame. The
+// Places the nails of a motif on an image of solid shapes, in integer micrometers of the layout frame. The
 // placement is made on the image as a whole: one bounding box over every outer ring, one hatching family, one
-// lattice centred on that box, and one triangulation, never one placement per shape.
+// lattice centered on that box, and one triangulation, never one placement per shape.
 // `min_distance_um` is the layout minimum distance. The pattern decides the result:
-//   hatching: parallel lines at `angle_deg` and `step_um`, centred on the bounding box of all the outer
+//   hatching: parallel lines at `angle_deg` and `step_um`, centered on the bounding box of all the outer
 //     rings. Each inside interval of a line, cut by every outer ring and by every hole (even-odd rule
 //     with the half-open crossing rule), is one part: two nails and one edge. A part shorter than
 //     `min_distance_um` is left out and counted in `dropped_lines`.
@@ -196,7 +196,7 @@ const char *refusal_text(RefusalCode code);
 //     corner included) and Poisson-disk nails inside at the same spacing, refined by Triangle (minimum angle 20
 //     degrees). The density is flat and the image is not read. The seed is a fixed constant,
 //     never the project `seed`.
-//   polygonal_patterns: a lattice of squares, diamonds or honeycomb centred on the bounding box of
+//   polygonal_patterns: a lattice of squares, diamonds or honeycomb centered on the bounding box of
 //     all the outer rings. An edge is kept when both its ends and its middle lie inside the image
 //     (even-odd rule over all the rings) or on an outline (1 um). The nails are the ends of the kept edges.
 //   eulerian_path: the outline nails of the triangulation, at `spacing_um` along each outline cycle
@@ -220,7 +220,7 @@ enum class ContourSide {
     kHole,
 };
 
-// A sharp corner of the image contours in integer micrometres of the layout frame (spec 010, corner nails).
+// A sharp corner of the image contours in integer micrometers of the layout frame (spec 010, corner nails).
 struct CornerPoint {
     std::int64_t x_um;
     std::int64_t y_um;
@@ -272,7 +272,7 @@ struct MotifRun {
     std::size_t dropped_min_distance;
 };
 
-// One flag per nail of `nails`, true when the nail lies at least min_distance_um micrometres from
+// One flag per nail of `nails`, true when the nail lies at least min_distance_um micrometers from
 // the support outline (clear_of_outer_contour). The support edge rule of every placement: run_motif
 // drops the nails with a false flag, and place_contour_candidates refuses them.
 std::vector<bool> nails_clear_of_edge(const std::vector<Point> &outline,
@@ -298,8 +298,8 @@ bool run_motif(const MotifRequest &request, const SolidShape &image,
 // named by `pattern` is the one the run uses), the ranges (`parameter_out_of_range`), the
 // number format (at most 3 decimals, else `too_many_decimals`) and the `shape` token
 // (`unknown_token`). An absent member takes its default and the result always holds every member
-// of its pattern. A length is converted from mm to integer micrometres by rounding to the nearest
-// micrometre (research R-13). The lower bounds of V1 and V2 are not checked here, see the check
+// of its pattern. A length is converted from mm to integer micrometers by rounding to the nearest
+// micrometer (research R-13). The lower bounds of V1 and V2 are not checked here, see the check
 // functions below. Contract: pure, reads no file and never reads a `seed`. A text that is not a
 // JSON object, or a member that is not a number where a number is expected, is refused with
 // `parameter_out_of_range`. Returns true and sets `out` on success. Returns false and sets
@@ -312,11 +312,11 @@ bool parse_motif(const std::string &json, Motif &out, Refusal &refusal);
 // English reason with the placeholders filled in.
 
 // V1 `step_below_string_diameter`: the hatching step is below the spool string diameter (both in
-// micrometres). A motif of another pattern has no step and passes.
+// micrometers). A motif of another pattern has no step and passes.
 bool check_string_diameter(const Motif &motif, std::int64_t diameter_um, Refusal &refusal);
 
 // V2 `cell_below_min_distance`: the step (hatching), the spacing (triangulation) or the cell size
-// (polygonal_patterns) is below the layout minimum distance (micrometres).
+// (polygonal_patterns) is below the layout minimum distance (micrometers).
 bool check_min_distance(const Motif &motif, std::int64_t min_distance_um, Refusal &refusal);
 
 // V3 `nail_cap_exceeded` at Compute nails: the motif needs more nails than the cap of the layout

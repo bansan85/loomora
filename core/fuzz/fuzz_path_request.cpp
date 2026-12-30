@@ -1,6 +1,6 @@
 // Fuzz target of the path computation request (spec 006, T077, FR-011, and spec 010, T049): the request JSON of
 // compute_path (path/request.hpp) is parsed and validated over the input bytes. The parser must never crash, hang,
-// leak or leave undefined behaviour whatever the bytes are. A refusal is an error code and a message, never a fault.
+// leak or leave undefined behavior whatever the bytes are. A refusal is an error code and a message, never a fault.
 //
 //   loomora_fuzz_path_request -timeout=5 corpus-dir seed-dir...   (libFuzzer, when the compiler has it)
 //   loomora_fuzz_path_request --seconds 300 seed-dir...           (mutation loop, fuzz_loop.cpp, other hosts)

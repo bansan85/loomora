@@ -6,7 +6,7 @@
     xmlns:local="using:Loomora.WinUI.Prototype"
     Title="Loomora">
 
-    <!-- Theme resources only for colours: every theme, high contrast included, keeps its contrast. -->
+    <!-- Theme resources only for colors: every theme, high contrast included, keeps its contrast. -->
     <!-- A .loomora file dropped on the window opens as a project (Root_Drop). -->
     <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
           AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop">
@@ -44,7 +44,7 @@
                     AutomationProperties.AutomationId="shell.nav-images" />
                 <NavigationViewItem Content="Spools" Tag="spools"
                     AutomationProperties.AutomationId="shell.nav-spools">
-                    <!-- A spool with a white string: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
+                    <!-- A spool with a white string: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one color. -->
                     <NavigationViewItem.Icon>
                         <ImageIcon x:Name="SpoolsIcon" Width="16" Height="16" />
                     </NavigationViewItem.Icon>
@@ -58,8 +58,8 @@
                 <NavigationViewItem Content="String" Tag="string" Icon="Pin"
                     AutomationProperties.AutomationId="shell.nav-string" />
 
-                <NavigationViewItemHeader Content="Realisation"
-                    AutomationProperties.AutomationId="shell.nav-header-realisation" />
+                <NavigationViewItemHeader Content="Realization"
+                    AutomationProperties.AutomationId="shell.nav-header-realization" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play"
                     AutomationProperties.AutomationId="shell.nav-workshop" />
                 <NavigationViewItem Content="Nail positioning" Tag="positioning" Icon="Pin"

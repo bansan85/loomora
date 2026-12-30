@@ -1,6 +1,6 @@
 // The solid shapes of a gray raster through the public C API: loomora_placement_solid_shapes. The
 // expected rings come from the pixels of each raster (a pixel below 128 is solid, row 0 at the top,
-// the frame centred on the box), not from the tracer.
+// the frame centered on the box), not from the tracer.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -16,7 +16,7 @@
 
 namespace {
 
-// A point in micrometres, so that the rings compare without rounding noise.
+// A point in micrometers, so that the rings compare without rounding noise.
 typedef std::pair<long long, long long> MicroPoint;
 
 // The answer of one call: the code, the counts it wrote and the buffers it was given.
@@ -54,7 +54,7 @@ Answer solid_shapes(const std::vector<uint8_t> &gray, uint32_t width, uint32_t h
                               measured.ring_count);
 }
 
-// The points of a ring in micrometres, sorted, so that a ring compares without its first point.
+// The points of a ring in micrometers, sorted, so that a ring compares without its first point.
 std::vector<MicroPoint> sorted_micro_points(const Answer &answer, const loomora_solid_ring &ring) {
     std::vector<MicroPoint> out;
     for (size_t k = 0; k < ring.count; ++k) {
@@ -65,7 +65,7 @@ std::vector<MicroPoint> sorted_micro_points(const Answer &answer, const loomora_
     return out;
 }
 
-// Twice the signed area of a ring in square millimetres: positive when the ring is
+// Twice the signed area of a ring in square millimeters: positive when the ring is
 // counter-clockwise.
 double twice_area(const Answer &answer, const loomora_solid_ring &ring) {
     double sum = 0.0;
@@ -187,7 +187,7 @@ TEST_CASE("test_solid_shapes_returns_the_square_with_its_hole", "[placement][sol
     CHECK(answer.rings[1].first == 4);
     CHECK(answer.rings[1].count == 4);
 
-    // The frame is centred on the 6 by 6 mm box: the outer square is 4 mm wide, the hole 2 mm.
+    // The frame is centered on the 6 by 6 mm box: the outer square is 4 mm wide, the hole 2 mm.
     const std::vector<MicroPoint> outer = {MicroPoint(-2000, -2000), MicroPoint(-2000, 2000),
                                            MicroPoint(2000, -2000), MicroPoint(2000, 2000)};
     const std::vector<MicroPoint> hole = {MicroPoint(-1000, -1000), MicroPoint(-1000, 1000),
@@ -195,7 +195,7 @@ TEST_CASE("test_solid_shapes_returns_the_square_with_its_hole", "[placement][sol
     CHECK(sorted_micro_points(answer, answer.rings[0]) == outer);
     CHECK(sorted_micro_points(answer, answer.rings[1]) == hole);
 
-    // The outer ring is counter-clockwise (16 square millimetres) and the hole clockwise (4).
+    // The outer ring is counter-clockwise (16 square millimeters) and the hole clockwise (4).
     CHECK(twice_area(answer, answer.rings[0]) == Approx(32.0));
     CHECK(twice_area(answer, answer.rings[1]) == Approx(-8.0));
 }

@@ -6,7 +6,7 @@
 // used nail, the drawing of the layout), so a refused or corrupt result writes nothing; then the
 // pages go to the PDF writer.
 //
-// Layout of the sheet, millimetres from the top of an A4 page (210 x 297): the title and four lines
+// Layout of the sheet, millimeters from the top of an A4 page (210 x 297): the title and four lines
 // of summary; the spool table (one row per spool of the selection: length, length with the safety
 // margin, steps); the layout drawn to scale in a 180 x 120 mm box, never enlarged; the passes per
 // nail (nails with at least one pass, three columns, in identifier order). A table that does not
@@ -173,7 +173,7 @@ void write_list(const ProjectReader &reader, const format::ResultRecord &record,
             out.add(line);
         }
         if (progress && !progress(blocks.done(), total))
-            fail(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+            fail(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
     }
 }
 
@@ -185,7 +185,7 @@ double py(double top_mm) {
     return to_points(kPageHeightMm - top_mm);
 } // top_mm is measured from the top
 
-// Text whose baseline is at `baseline` millimetres from the top, its left end at `x`.
+// Text whose baseline is at `baseline` millimeters from the top, its left end at `x`.
 void text_at(Content &c, double x, double baseline, double size, const std::string &ascii) {
     c.text(px(x), py(baseline), size, ascii);
 }
@@ -199,7 +199,7 @@ void circle_at(Content &c, double cx, double cy, double radius) {
 }
 
 // The pages of the sheet, filled from the top. `y` is the line where the next item starts
-// (millimetres from the top of the page).
+// (millimeters from the top of the page).
 class Sheet {
   public:
     Sheet() : y_(kTopMm) { new_page(); }
@@ -208,7 +208,7 @@ class Sheet {
     void advance(double mm) { y_ += mm; }
     void move_to(double y) { y_ = y; }
 
-    // True when `mm` millimetres fit above the bottom line of the table area.
+    // True when `mm` millimeters fit above the bottom line of the table area.
     bool fits(double mm) const { return y_ + mm <= kBottomMm; }
 
     void new_page() {
@@ -225,7 +225,7 @@ class Sheet {
     double y_;
 };
 
-// The extent of the layout: its nails with their diameters, in millimetres of the layout.
+// The extent of the layout: its nails with their diameters, in millimeters of the layout.
 struct Extent {
     double minx, miny, maxx, maxy;
 };
@@ -453,7 +453,7 @@ void write_document(const std::vector<Content> &pages, ByteSink &sink,
         writer.object(page, body);
         kids.push_back(page);
         if (progress && !progress(i + 1, pages.size()))
-            fail(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+            fail(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
     }
 
     std::string kids_text = "<< /Type /Pages /Kids [";

@@ -1,11 +1,11 @@
 // Nails at the singular points of the image (spec 008, US1 to US4; research R2 to R10): the
 // placement "Along the singular points of the image" (kEdge) run through place(), the selection,
-// the binarisation and the Otsu default of singular.hpp, the default threshold of
+// the binarization and the Otsu default of singular.hpp, the default threshold of
 // loomora_placement.h, and the adjusted luminance of loomora_image.h. The fixtures are built in
 // code (no image file). The image type is not inferred from the luminance raster: each fixture
 // sets image_type in its params (FR-002, stored with the image). The Solid fixtures use
-// solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with grey
-// levels (40, 100, 128, 200), and so does every grey image, uniform ones included.
+// solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with gray
+// levels (40, 100, 128, 200), and so does every gray image, uniform ones included.
 //
 // Internal interface assumed by these tests (declared by the implementation, tasks T008 to T010,
 // T014, T017c):
@@ -63,7 +63,7 @@ namespace {
 
 const double kPi = 3.14159265358979323846;
 
-// The frame is a square of 24 mm centred on the origin; the layout outline is the frame.
+// The frame is a square of 24 mm centered on the origin; the layout outline is the frame.
 const double kFrameMm = 24.0;
 const double kLayoutMm = 12.0;
 // A support wider than the image: the image border lies inside the support, so the nails on it keep
@@ -73,12 +73,12 @@ const double kWideLayoutMm = 20.0;
 // Raster sides: 0.25 mm per pixel for the Solid shapes, 0.125 mm for the Photographs (SC-003 needs 0.48 mm).
 const std::uint32_t kSolidSide = 96;
 const std::uint32_t kPhotoSide = 192;
-// Tolerance, in millimetres, between a nail and the singular point it sits on (a few pixels).
+// Tolerance, in millimeters, between a nail and the singular point it sits on (a few pixels).
 const double kCornerTol = 1.0;
-// Half a pixel of the Solid raster, in millimetres (the kind rule of research R5).
+// Half a pixel of the Solid raster, in millimeters (the kind rule of research R5).
 const double kHalfPixelMm = kFrameMm / kSolidSide / 2.0;
 
-// A shape: true for the points (frame millimetres, y up) that belong to it.
+// A shape: true for the points (frame millimeters, y up) that belong to it.
 typedef std::function<bool(double, double)> Shape;
 
 Shape box(double x0, double y0, double x1, double y1) {
@@ -97,7 +97,7 @@ Shape union_of(const Shape &a, const Shape &b) {
     return [a, b](double x, double y) { return a(x, y) || b(x, y); };
 }
 
-// A closed square of half side h, counter-clockwise from the bottom-left corner, in millimetres.
+// A closed square of half side h, counter-clockwise from the bottom-left corner, in millimeters.
 std::vector<Point> square_points(double h) {
     std::vector<Point> p;
     p.push_back(Point{-h, -h});
@@ -179,7 +179,7 @@ std::vector<Point> cat_tips() {
 }
 
 // The image of a shape at a raster side: inside_luma where the shape is, outside_luma elsewhere. The pixel
-// centres are sampled in frame millimetres (row 0 at the top, y up).
+// centers are sampled in frame millimeters (row 0 at the top, y up).
 Raster raster_of(const Shape &inside, std::uint32_t side, std::uint8_t inside_luma, std::uint8_t outside_luma) {
     Raster raster = Raster();
     raster.width = side;
@@ -202,8 +202,8 @@ Geometry geometry_of(const Raster &raster, double layout_mm) {
     Geometry g = Geometry();
     g.width_mm = kFrameMm;
     g.height_mm = kFrameMm;
-    g.centre_x_mm = 0.0;
-    g.centre_y_mm = 0.0;
+    g.center_x_mm = 0.0;
+    g.center_y_mm = 0.0;
     g.outline = square_points(layout_mm);
     g.raster = raster;
     return g;
@@ -236,7 +236,7 @@ Params singular_params(std::uint32_t count, placement::ImageType image_type, dou
 
 Result run(const Params &params, const Geometry &geometry) {
     const Result result = place(params, geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     return result;
 }
 
@@ -248,7 +248,7 @@ double gap_mm(const PlacedNail &nail, double x, double y) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// True when a nail lies within tol millimetres of (x, y).
+// True when a nail lies within tol millimeters of (x, y).
 bool has_nail_at(const Result &result, double x, double y, double tol) {
     for (std::size_t i = 0; i < result.nails.size(); ++i)
         if (gap_mm(result.nails[i], x, y) <= tol)
@@ -256,7 +256,7 @@ bool has_nail_at(const Result &result, double x, double y, double tol) {
     return false;
 }
 
-// True when every nail lies within tol millimetres of one of the points.
+// True when every nail lies within tol millimeters of one of the points.
 bool every_nail_near_a_point(const Result &result, const std::vector<Point> &points, double tol) {
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         bool near = false;
@@ -315,7 +315,7 @@ bool min_distance_holds(const Result &result, double min_mm) {
     return true;
 }
 
-// Distance in millimetres from (x, y) to the closed polygon's outline.
+// Distance in millimeters from (x, y) to the closed polygon's outline.
 double distance_to_outline(double x, double y, const std::vector<Point> &polygon) {
     double best = 1.0e30;
     for (std::size_t i = 0; i < polygon.size(); ++i) {
@@ -361,7 +361,7 @@ bool open_chain_ends_at(const std::vector<Outline> &outlines, std::int32_t x, st
     return false;
 }
 
-// True when a nail lies exactly on a side of the frame (kFrameMm square, in micrometres).
+// True when a nail lies exactly on a side of the frame (kFrameMm square, in micrometers).
 bool on_frame_border(const PlacedNail &nail) {
     const std::int64_t half_um = static_cast<std::int64_t>(kFrameMm / 2.0 * 1000.0);
     return nail.x_um == -half_um || nail.x_um == half_um || nail.y_um == -half_um ||
@@ -377,8 +377,8 @@ SingularPoint candidate(std::int64_t x_um, std::int64_t y_um, std::int64_t stren
     return p;
 }
 
-// A colour image of grey levels: red, green, blue equal to the level, alpha 255.
-std::vector<std::uint8_t> rgba_of_grey(const std::vector<std::uint8_t> &luma) {
+// A color image of gray levels: red, green, blue equal to the level, alpha 255.
+std::vector<std::uint8_t> rgba_of_gray(const std::vector<std::uint8_t> &luma) {
     std::vector<std::uint8_t> rgba;
     for (std::size_t i = 0; i < luma.size(); ++i) {
         rgba.push_back(luma[i]);
@@ -421,7 +421,7 @@ TEST_CASE("singular: ties go to the top (larger y) first, then by x", "[placemen
 }
 
 TEST_CASE("singular: the minimum distance is squared, at least is kept and less is dropped", "[placement][singular]") {
-    // Minimum distance 1000 micrometres. B is 998.4 um from A (dropped); C and D are exactly 1000 um from A
+    // Minimum distance 1000 micrometers. B is 998.4 um from A (dropped); C and D are exactly 1000 um from A
     // (kept, the distance is at least the minimum); E is 1000 um from A and far from C and D (kept).
     const std::vector<SingularPoint> candidates = {
         candidate(0, 0, 10),        // A
@@ -496,7 +496,7 @@ TEST_CASE("singular: a black cloud with 40 nails is spread along the whole outli
     CHECK(every_nail_near_outline(result, shape, 0.75));
     CHECK(min_distance_holds(result, 1.0));
     // No stretch of outline longer than one fifth of the perimeter is left without a nail: seen from the
-    // centre of the cloud, the largest gap between consecutive nails is at most one fifth of the turn.
+    // center of the cloud, the largest gap between consecutive nails is at most one fifth of the turn.
     CHECK(largest_angular_gap(result, 0.0, 0.0) <= 2.0 * kPi / 5.0);
 }
 
@@ -520,9 +520,9 @@ TEST_CASE("singular: a uniform image gives no nail and the reason no_singular", 
     CHECK(solid.report.placed == 0u);
     CHECK(solid.report.reason == placement::kNoSingular);
 
-    // A grey Photograph with no shape outline gets none either.
-    const Raster grey = raster_of(box(-100, -100, 100, 100), kPhotoSide, 128, 128);
-    const Result photo = run(singular_params(10, placement::kPhotograph), geometry_of(grey, kLayoutMm));
+    // A gray Photograph with no shape outline gets none either.
+    const Raster gray = raster_of(box(-100, -100, 100, 100), kPhotoSide, 128, 128);
+    const Result photo = run(singular_params(10, placement::kPhotograph), geometry_of(gray, kLayoutMm));
     CHECK(photo.nails.empty());
     CHECK(photo.report.placed == 0u);
     CHECK(photo.report.reason == placement::kNoSingular);
@@ -540,7 +540,7 @@ TEST_CASE("singular: the Otsu default of a known histogram lies between the two 
         three.push_back(100);
     for (int i = 0; i < 10; ++i)
         three.push_back(255);
-    std::vector<std::uint8_t> rgba = rgba_of_grey(three);
+    std::vector<std::uint8_t> rgba = rgba_of_gray(three);
     const std::uint32_t t3 = loomora_placement_default_threshold(rgba.data(), 30, 1);
     CHECK(t3 >= 101u);
     CHECK(t3 <= 255u);
@@ -551,7 +551,7 @@ TEST_CASE("singular: the Otsu default of a known histogram lies between the two 
         two.push_back(50);
     for (int i = 0; i < 10; ++i)
         two.push_back(200);
-    std::vector<std::uint8_t> rgba2 = rgba_of_grey(two);
+    std::vector<std::uint8_t> rgba2 = rgba_of_gray(two);
     const std::uint32_t t2 = loomora_placement_default_threshold(rgba2.data(), 20, 1);
     CHECK(t2 >= 51u);
     CHECK(t2 <= 200u);
@@ -599,7 +599,7 @@ TEST_CASE("singular: a bright rectangle on a dark background gets nails on its c
 }
 
 TEST_CASE("singular: a detailed area receives more nails than a flat area", "[placement][singular]") {
-    // The left half is flat grey; the right half is a checkerboard of 1 mm cells, grey 60 and 200.
+    // The left half is flat gray; the right half is a checkerboard of 1 mm cells, gray 60 and 200.
     const Shape checker = [](double x, double y) {
         const int cx = static_cast<int>(std::floor(x));
         const int cy = static_cast<int>(std::floor(y));
@@ -643,33 +643,33 @@ TEST_CASE("singular: a disc has no corner, and its nails are spread along the di
     CHECK(largest_angular_gap(result, 0.0, 0.0) <= 2.0 * kPi / 5.0);
 }
 
-TEST_CASE("singular: the luminance of a colour image and of its grey twin give the same nails",
+TEST_CASE("singular: the luminance of a color image and of its gray twin give the same nails",
           "[placement][singular]") {
     const Shape shape = box(-6, -6, 6, 6);
-    const Raster grey = raster_of(shape, kPhotoSide, 200, 40);
-    // A colour image whose adjusted luminance is the grey level: (G + 10, G, G - 29) has the Rec. 709 luma G.
-    std::vector<std::uint8_t> colour(static_cast<std::size_t>(kPhotoSide) * kPhotoSide * 4, 255);
-    for (std::size_t i = 0; i < grey.luma.size(); ++i) {
-        const int g = grey.luma[i];
-        colour[4 * i + 0] = static_cast<std::uint8_t>(g + 10);
-        colour[4 * i + 1] = static_cast<std::uint8_t>(g);
-        colour[4 * i + 2] = static_cast<std::uint8_t>(g - 29);
+    const Raster gray = raster_of(shape, kPhotoSide, 200, 40);
+    // A color image whose adjusted luminance is the gray level: (G + 10, G, G - 29) has the Rec. 709 luma G.
+    std::vector<std::uint8_t> color(static_cast<std::size_t>(kPhotoSide) * kPhotoSide * 4, 255);
+    for (std::size_t i = 0; i < gray.luma.size(); ++i) {
+        const int g = gray.luma[i];
+        color[4 * i + 0] = static_cast<std::uint8_t>(g + 10);
+        color[4 * i + 1] = static_cast<std::uint8_t>(g);
+        color[4 * i + 2] = static_cast<std::uint8_t>(g - 29);
     }
-    std::vector<std::uint8_t> adjusted(colour.size(), 0);
-    const std::int64_t written = loomora_image_adjust(colour.data(), static_cast<int32_t>(kPhotoSide),
+    std::vector<std::uint8_t> adjusted(color.size(), 0);
+    const std::int64_t written = loomora_image_adjust(color.data(), static_cast<int32_t>(kPhotoSide),
                                                  static_cast<int32_t>(kPhotoSide), 0.0, 0.0, 1.0, 0.0, 0,
                                                  LOOMORA_IMAGE_ADJ_GRAYSCALE, adjusted.data(), adjusted.size(),
                                                  nullptr, 0);
     REQUIRE(written == static_cast<std::int64_t>(adjusted.size()));
-    Raster from_colour = Raster();
-    from_colour.width = kPhotoSide;
-    from_colour.height = kPhotoSide;
-    for (std::size_t i = 0; i < grey.luma.size(); ++i)
-        from_colour.luma.push_back(adjusted[4 * i]);
-    REQUIRE(from_colour.luma == grey.luma);
+    Raster from_color = Raster();
+    from_color.width = kPhotoSide;
+    from_color.height = kPhotoSide;
+    for (std::size_t i = 0; i < gray.luma.size(); ++i)
+        from_color.luma.push_back(adjusted[4 * i]);
+    REQUIRE(from_color.luma == gray.luma);
 
-    const Result a = run(singular_params(4, placement::kPhotograph), geometry_of(grey, kLayoutMm));
-    const Result b = run(singular_params(4, placement::kPhotograph), geometry_of(from_colour, kLayoutMm));
+    const Result a = run(singular_params(4, placement::kPhotograph), geometry_of(gray, kLayoutMm));
+    const Result b = run(singular_params(4, placement::kPhotograph), geometry_of(from_color, kLayoutMm));
     REQUIRE(a.nails.size() == b.nails.size());
     for (std::size_t i = 0; i < a.nails.size(); ++i) {
         CHECK(a.nails[i].x_um == b.nails[i].x_um);
@@ -694,7 +694,7 @@ TEST_CASE("singular: the nails beyond the singular points are spread along the w
 }
 
 TEST_CASE("singular: a Photograph fill follows the cloud outline at the threshold 128", "[placement][singular]") {
-    // A grey cloud (200) on a dark background (40). The black-and-white threshold 128 gives the cloud outline.
+    // A gray cloud (200) on a dark background (40). The black-and-white threshold 128 gives the cloud outline.
     const Shape shape = cloud();
     const Raster raster = raster_of(shape, kPhotoSide, 200, 40);
     Params params = singular_params(40, placement::kPhotograph, 1.0);
@@ -841,7 +841,7 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
 
 TEST_CASE("singular: a disc cut by the image border is an open arc (FR-002b)",
           "[placement][singular]") {
-    // Centred on the top edge, the disc gives an open chain with both ends on the border.
+    // Centered on the top edge, the disc gives an open chain with both ends on the border.
     // The border is not part of the shape: the arc stays open and no nail lies on the top edge of
     // the image.
     const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);
@@ -899,7 +899,7 @@ TEST_CASE("singular: two lobes cut by the top edge are not closed along the ligh
 
 TEST_CASE("singular: a solid shape touching the left and right borders keeps its contour nails",
           "[placement][singular]") {
-    // Two discs of 8 mm radius, 6 mm either side of the centre: both reach the left and right
+    // Two discs of 8 mm radius, 6 mm either side of the center: both reach the left and right
     // borders, so the outline is made of open chains, each from the left border to the right one.
     const Shape shape = union_of(disc(-6.0, 0.0, 8.0), disc(6.0, 0.0, 8.0));
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
@@ -941,8 +941,8 @@ TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[plac
 TEST_CASE("singular: a node on a slanted outline is an outline node with no half-pixel tolerance",
           "[placement][singular]") {
     // The side from (0, 0) to (10, 7) mm is slanted. The point (3.333, 2.333) mm lies 0.08
-    // micrometre inside it and (3.333, 2.334) mm lies 0.74 micrometre outside it: the rounding of a
-    // mesh node to whole micrometres. The tolerance of a support without a pixel is zero, and the
+    // micrometer inside it and (3.333, 2.334) mm lies 0.74 micrometer outside it: the rounding of a
+    // mesh node to whole micrometers. The tolerance of a support without a pixel is zero, and the
     // kind is still the outline kind.
     Geometry geometry = Geometry();
     geometry.outline.push_back(Point{0.0, 0.0});

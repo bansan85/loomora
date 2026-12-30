@@ -117,7 +117,7 @@ Geometry geometry_with_hole(const std::vector<Point> &contour) {
     return geometry_with_exclusions(std::vector<std::vector<Point> >(1, contour));
 }
 
-// Millimetres of a value in micrometres.
+// Millimeters of a value in micrometers.
 double mm_of(std::int64_t um) { return static_cast<double>(um) / 1000.0; }
 
 Point position_mm(const PlacedNail &nail) {
@@ -125,7 +125,7 @@ Point position_mm(const PlacedNail &nail) {
     return p;
 }
 
-// Distance in millimetres from (x, y) to the boundary of the closed polygon.
+// Distance in millimeters from (x, y) to the boundary of the closed polygon.
 double distance_to_contour(double x, double y, const std::vector<Point> &polygon) {
     double best = 1.0e300;
     const std::size_t n = polygon.size();
@@ -149,7 +149,7 @@ double distance_to_contour(double x, double y, const std::vector<Point> &polygon
     return best;
 }
 
-// True when every pair of nails is at least min_um micrometres apart, with the squared integer check.
+// True when every pair of nails is at least min_um micrometers apart, with the squared integer check.
 bool keeps_minimum_distance(const std::vector<PlacedNail> &nails, std::int64_t min_um) {
     for (std::size_t i = 0; i < nails.size(); ++i) {
         for (std::size_t j = i + 1; j < nails.size(); ++j) {
@@ -174,13 +174,13 @@ TEST_CASE("a circle of 200 nails: each nail one two-hundredth of the outline aft
 
     const Result result =
         run_outline(params_of(200, 5.0, false, true), geometry_with_hole(outline));
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE(result.report.requested == 200u);
     REQUIRE(result.report.placed == 200u);
     REQUIRE(result.report.reason == kNone);
     REQUIRE(result.nails.size() == 200u);
 
-    // The angle of each nail about the centre, in [0, 2 pi): the arc from one nail to the next is the
+    // The angle of each nail about the center, in [0, 2 pi): the arc from one nail to the next is the
     // radius times the turn between their angles.
     const double two_pi = 2.0 * kPi;
     std::vector<double> angle(200);
@@ -375,7 +375,7 @@ TEST_CASE("no selected nailing area gives reason no_nailing_area and no nail",
 
     // No target checked at all.
     const Result none = run_outline(params_of(50, 5.0, false, false), geometry_of(outer, exclusions));
-    REQUIRE_FALSE(none.cancelled);
+    REQUIRE_FALSE(none.canceled);
     REQUIRE(none.report.reason == kNoNailingArea);
     REQUIRE(none.report.placed == 0u);
     REQUIRE(none.report.requested == 50u);
@@ -429,7 +429,7 @@ TEST_CASE("place_on_open_arc: the ends sit half a step in from the first and las
     REQUIRE(nails[2].x == 8333);
     for (std::size_t k = 0; k < nails.size(); ++k)
         REQUIRE(nails[k].y == 0);
-    // The two spacings are equal to the micrometre.
+    // The two spacings are equal to the micrometer.
     REQUIRE(nails[1].x - nails[0].x == nails[2].x - nails[1].x);
 }
 
@@ -731,7 +731,7 @@ TEST_CASE("a plain support keeps no outline nail on its edge, under the minimum 
     // kept: the refusals leave the run short, and the reason is min_distance.
     const std::vector<Point> outline = rectangle(-100.0, -100.0, 100.0, 100.0);
     const Result result = run_outline(params_of(40, 5.0, true, false), geometry_of(outline, {}));
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE(result.report.requested == 40u);
     REQUIRE(result.report.placed == 0u);
     REQUIRE(result.report.reason == kMinDistance);
@@ -774,7 +774,7 @@ TEST_CASE("the outline fill of a nailing area keeps its nails off the shared edg
     params.nailing_area.push_back(std::make_pair(100.0, 50.0));
     params.nailing_area.push_back(std::make_pair(-100.0, 50.0));
     const Result result = run_outline(params, geometry_of(outline, {}));
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE(result.report.reason == kMinDistance);
     REQUIRE(result.report.placed > 0u);
     REQUIRE(result.report.placed < 40u);

@@ -815,7 +815,7 @@ TEST_CASE("the progress callback cancels a read", "[zip][progress]") {
             r.read_all(*r.find("big.bin"), 1u << 20, &p);
             FAIL("expected cancellation");
         } catch (const FormatError &e2) {
-            CHECK(e2.code() == LOOMORA_ERR_CANCELLED);
+            CHECK(e2.code() == LOOMORA_ERR_CANCELED);
         }
         CHECK(calls == 1);
     }
@@ -827,7 +827,7 @@ TEST_CASE("the progress callback cancels a read", "[zip][progress]") {
             r.open(&p);
             FAIL("expected cancellation");
         } catch (const FormatError &e2) {
-            CHECK(e2.code() == LOOMORA_ERR_CANCELLED);
+            CHECK(e2.code() == LOOMORA_ERR_CANCELED);
         }
     }
 }

@@ -28,9 +28,9 @@ namespace {
 // Largest number of cells the refinement may have: the initial points and the triangles, about area / s^2
 // (research R10: four times the count limit). Above it the spacing is refused (decision D4).
 const double kMaxDelaunayCells = 4.0 * static_cast<double>(kMaxCount);
-// Smallest spacing, in micrometres (0.002 mm): a smaller one is not a distance the placement can keep.
+// Smallest spacing, in micrometers (0.002 mm): a smaller one is not a distance the placement can keep.
 const std::int64_t kMinSpacingUm = 2;
-// The features of the input are at least this far apart, in micrometres (check C3, 0.001 mm).
+// The features of the input are at least this far apart, in micrometers (check C3, 0.001 mm).
 const double kMinFeatureDistanceUm = 1.0;
 // Cells of the edge grid along the longer side of the bounding box.
 const std::int64_t kGridSide = 64;
@@ -64,7 +64,7 @@ bool refuse(std::string *field, std::string *reason, const char *member, const s
     return false;
 }
 
-// The millimetre polygon as integer micrometres, with the repeated vertices merged (C1). False when a
+// The millimeter polygon as integer micrometers, with the repeated vertices merged (C1). False when a
 // coordinate is not finite or beyond the frame limit, or when fewer than three vertices remain.
 bool to_ring(const std::vector<Point> &poly, const char *member, std::vector<PointUm> &ring, std::string *field,
              std::string *reason) {
@@ -96,7 +96,7 @@ std::vector<Point> to_points(const std::vector<PointUm> &ring) {
     return out;
 }
 
-// Area of a ring in square micrometres (shoelace formula, absolute value).
+// Area of a ring in square micrometers (shoelace formula, absolute value).
 double ring_area_um2(const std::vector<PointUm> &ring) {
     double twice = 0.0;
     for (std::size_t i = 0; i < ring.size(); ++i) {
@@ -108,7 +108,7 @@ double ring_area_um2(const std::vector<PointUm> &ring) {
 }
 
 // Orientation of c with respect to the line ab: the sign of the cross product, exact in int64 (the
-// coordinates are within 1e9 micrometres, so every product and difference fits).
+// coordinates are within 1e9 micrometers, so every product and difference fits).
 std::int64_t orient(const PointUm &a, const PointUm &b, const PointUm &c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
@@ -142,7 +142,7 @@ bool closed_cross(const PointUm &a, const PointUm &b, const PointUm &c, const Po
     return false;
 }
 
-// Distance in micrometres from p to the closed segment of e.
+// Distance in micrometers from p to the closed segment of e.
 double distance_to_edge(double px, double py, const Edge &e) {
     const double ax = static_cast<double>(e.a.x);
     const double ay = static_cast<double>(e.a.y);
@@ -165,7 +165,7 @@ double distance_to_edge(double px, double py, const Edge &e) {
 
 // The edges of all rings, bucketed on a grid of at most kGridSide cells along the longer side of their
 // bounding box. A query returns the edges of the cells around a point, which is enough for the tests of
-// C2 and C3 (a feature within one micrometre of a point lies in a neighbouring cell) and for the
+// C2 and C3 (a feature within one micrometer of a point lies in a neighboring cell) and for the
 // initial points, which are checked against the boundary.
 class EdgeGrid {
 public:
@@ -238,7 +238,7 @@ private:
     std::vector<std::vector<std::size_t> > cells_;
 };
 
-// True when the point lies inside the ring (even-odd rule on the micrometre coordinates).
+// True when the point lies inside the ring (even-odd rule on the micrometer coordinates).
 bool inside_ring(const PointUm &p, const std::vector<Point> &ring) {
     return point_in_polygon(static_cast<double>(p.x), static_cast<double>(p.y), ring);
 }
@@ -256,7 +256,7 @@ const char *member_of(std::size_t ring) {
     return ring == 0 ? "outline" : "exclusions";
 }
 
-// The checks of the input on the rings in micrometres (C2, C3 and C5). rings[0] is the outline.
+// The checks of the input on the rings in micrometers (C2, C3 and C5). rings[0] is the outline.
 bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vector<std::vector<Point> > &rings_um,
                  const EdgeGrid &grid, std::int64_t spacing_um, std::string *field, std::string *reason) {
     const std::vector<Edge> &edges = grid.edges();
@@ -284,7 +284,7 @@ bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vec
             if (s != r && point_in_polygon(first.x, first.y, rings_um[s]))
                 return refuse(field, reason, "exclusions", "exclusion zones overlap");
     }
-    // C3: every vertex is at least one micrometre from every edge it does not belong to.
+    // C3: every vertex is at least one micrometer from every edge it does not belong to.
     std::vector<std::size_t> near;
     for (std::size_t r = 0; r < rings.size(); ++r)
         for (std::size_t i = 0; i < rings[r].size(); ++i) {
@@ -303,7 +303,7 @@ bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vec
         }
     // No angle rule (decision D5, 2026-11-26): a corner is refused only where Triangle would fail. Triangle 1.6
     // terminated without error for every apex angle tested, from 90 degrees down to 0.01 degree, and the
-    // degenerate corners (a vertex on an edge, or on the line of its neighbour) are refused by C2 and C3.
+    // degenerate corners (a vertex on an edge, or on the line of its neighbor) are refused by C2 and C3.
     // C5: the spacing is at least 0.002 mm, and the refinement stays under its cell cap.
     if (spacing_um < kMinSpacingUm)
         return refuse(field, reason, "grid_spacing_mm", "the spacing is below 0.002 mm");
@@ -314,7 +314,7 @@ bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vec
     return true;
 }
 
-// A point strictly inside the zone, at least one micrometre from every edge and outside the other zones
+// A point strictly inside the zone, at least one micrometer from every edge and outside the other zones
 // (the hole of Triangle, research R15). The horizontal line through the middle of two consecutive vertex
 // heights crosses the zone; the middle of its widest interval is taken. False when no such point is found.
 bool hole_point(const std::vector<PointUm> &zone, const std::vector<std::vector<Point> > &rings_um,
@@ -355,7 +355,7 @@ bool hole_point(const std::vector<PointUm> &zone, const std::vector<std::vector<
             if (width < 4 || (found && width <= best_width))
                 continue;
             const PointUm p = PointUm{xs[i] + width / 2, y};
-            // The midpoint of an interval of at least 4 micrometres, rounded, stays inside it.
+            // The midpoint of an interval of at least 4 micrometers, rounded, stays inside it.
             if (!inside_ring(p, zone_points))
                 continue;
             grid.near(p, near);
@@ -381,7 +381,7 @@ bool hole_point(const std::vector<PointUm> &zone, const std::vector<std::vector<
     return found;
 }
 
-// The rings of an input that delaunay_check accepted: the outline in integer micrometres first, then the
+// The rings of an input that delaunay_check accepted: the outline in integer micrometers first, then the
 // exclusion zones; the float copy of each ring for the point tests; and the edges of all rings. The checks
 // and the run build them the same way, so they see the same integers.
 struct Rings {
@@ -420,7 +420,7 @@ bool find_holes(const Rings &built, const EdgeGrid &grid, std::vector<PointUm> &
     return true;
 }
 
-// The value of a Triangle coordinate rounded to the nearest micrometre, ties away from zero (research R4).
+// The value of a Triangle coordinate rounded to the nearest micrometer, ties away from zero (research R4).
 std::int64_t round_um(double v) {
     return v < 0.0 ? -static_cast<std::int64_t>(-v + 0.5) : static_cast<std::int64_t>(v + 0.5);
 }
@@ -457,7 +457,7 @@ bool keeps_distance(const Edge &e, const Edge &f) {
            distance_to_edge(static_cast<double>(f.b.x), static_cast<double>(f.b.y), e) >= kMinFeatureDistanceUm;
 }
 
-// The cells of the box of a side, enlarged by 1 micrometre: the cells where a side that keeps its distance from it can lie.
+// The cells of the box of a side, enlarged by 1 micrometer: the cells where a side that keeps its distance from it can lie.
 std::vector<CellKey> cell_keys(const Edge &e) {
     std::vector<CellKey> keys;
     const std::int64_t x0 = floor_div(std::min(e.a.x, e.b.x) - 1, kContourCellUm);
@@ -514,7 +514,7 @@ std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built, std
     return kept;
 }
 
-// True when a point of the triangulation lies on a constraint side of the solid shape, at the distance of one micrometre
+// True when a point of the triangulation lies on a constraint side of the solid shape, at the distance of one micrometer
 // (the contour nodes of the shape). The sides of the shape have a ring number from first_shape on.
 bool on_shape_side(const PointUm &p, const EdgeGrid &grid, const std::vector<Edge> &edges, std::size_t first_shape,
                    std::vector<std::size_t> &near) {
@@ -530,7 +530,7 @@ bool on_shape_side(const PointUm &p, const EdgeGrid &grid, const std::vector<Edg
 }
 
 // True when a point of the triangulation lies on the outer ring (ring 0) at the distance of one
-// micrometre.
+// micrometer.
 bool on_outer_ring(const PointUm &p, const EdgeGrid &grid, const std::vector<Edge> &edges,
                    std::vector<std::size_t> &near) {
     grid.near(p, near);
@@ -635,7 +635,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     if (!delaunay_check(in, &field, &reason))
         throw std::invalid_argument(field + ": " + reason);
 
-    // The rings in micrometres, the outline first. They are rebuilt here, so that the checks and the run see
+    // The rings in micrometers, the outline first. They are rebuilt here, so that the checks and the run see
     // the same integers.
     Rings built;
     build_rings(in, built);
@@ -769,7 +769,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     triangulate(switches, &input, &output, &vorout);
     g_target = NULL;
 
-    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in
+    // The nails: the vertices of the refined triangulation, rounded to the micrometer, in
     // Triangle's order. An interior vertex (marker 0) is kept when it lies inside the outline and
     // outside the zones. A contour vertex (marker 1, on the outline or an exclusion contour) is
     // kept as it is (research R7): the rounding moves it by less than 1 um, and the input checks
@@ -802,7 +802,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     free_output(&output);
 
     // A vertex closer than s to a nail already kept is dropped (research R8, reason min_distance). The
-    // spatial hash has cells of side s: a neighbour of a point lies in the 3 by 3 cells around it.
+    // spatial hash has cells of side s: a neighbor of a point lies in the 3 by 3 cells around it.
     DelaunayResult result;
     result.dropped_min_distance = refused;
     result.dropped_constraint_sides = dropped_sides;

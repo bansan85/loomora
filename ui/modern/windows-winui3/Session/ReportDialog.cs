@@ -184,7 +184,7 @@ internal static class ReportDialog
         button.Content = new SymbolIcon(Symbol.Copy);
     }
 
-    // Writes the plain text to a file the person chooses. A cancelled picker is not an error.
+    // Writes the plain text to a file the person chooses. A canceled picker is not an error.
     private static async Task ExportAsync(SessionReport report, ReportContent content)
     {
         nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;

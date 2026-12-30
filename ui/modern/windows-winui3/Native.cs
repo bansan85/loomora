@@ -124,7 +124,7 @@ internal static unsafe partial class Native
     // convention: the length needed (or a negative LOOMORA_ERR_*), bytes written when cap suffices.
 
     internal const int ErrNotFound = -18;        // LOOMORA_ERR_NOT_FOUND
-    internal const int ErrCancelled = -19;       // LOOMORA_ERR_CANCELLED
+    internal const int ErrCanceled = -19;       // LOOMORA_ERR_CANCELED
     internal const int ErrHasDependents = -20;   // LOOMORA_ERR_HAS_DEPENDENTS
     internal const int ErrInvalidItem = -21;     // LOOMORA_ERR_INVALID_ITEM
     internal const int ErrReadOnlyProject = -17; // LOOMORA_ERR_READ_ONLY_PROJECT
@@ -526,7 +526,7 @@ internal static unsafe partial class Native
     internal static partial long ShapeFrameJson([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
                                                 byte* buffer, nuint capacity);
 
-    // Image operations (spec 004, loomora_image.h): pixel maths on RGBA8 buffers (4 bytes per pixel, straight
+    // Image operations (spec 004, loomora_image.h): pixel math on RGBA8 buffers (4 bytes per pixel, straight
     // alpha, row by row, top to bottom). Each returns the byte length of its result, or a negative error code;
     // with out null and cap 0 it only measures (and reports the size of the result).
     [LibraryImport(Library, EntryPoint = "loomora_image_adjust")]
@@ -553,8 +553,8 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ImageDetect(byte* rgba, int width, int height, out int type, out int mode);
 
-    // The compute parameters (compute.json, ADR 0025 and 0029): validates and normalises the text against the items of
-    // the editor, which is only read. Returns the length of the normalised JSON, written to buffer when capacity is
+    // The compute parameters (compute.json, ADR 0025 and 0029): validates and normalizes the text against the items of
+    // the editor, which is only read. Returns the length of the normalized JSON, written to buffer when capacity is
     // enough (a call with a null buffer and capacity 0 measures it), or a negative code. report names the refused
     // field; free it with ReportFree.
     [LibraryImport(Library, EntryPoint = "loomora_jobs_validate")]
@@ -607,7 +607,7 @@ internal static unsafe partial class Native
     internal static partial int CompositionFitCheck(nint editor, uint frame, uint layout,
                                                     byte* field, nuint fieldCap, byte* message, nuint messageCap);
 
-    // loomora_point (loomora_placement.h): millimetres, frame convention.
+    // loomora_point (loomora_placement.h): millimeters, frame convention.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LoomoraPoint
     {
@@ -664,7 +664,7 @@ internal static unsafe partial class Native
     internal static partial void PlacementFree(nint placement);
 
     // loomora_placement_solid_shapes (loomora_placement.h): the outer rings and the holes of the solid shapes of a gray raster, in mm from
-    // the centre of the box. A call with NULL buffers and capacity 0 measures them (LOOMORA_ERR_CAPACITY sets the counts), then a call
+    // the center of the box. A call with NULL buffers and capacity 0 measures them (LOOMORA_ERR_CAPACITY sets the counts), then a call
     // with buffers of those sizes fills them. Traces the whole raster on each call.
     [LibraryImport(Library, EntryPoint = "loomora_placement_solid_shapes")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
@@ -753,7 +753,7 @@ internal static unsafe partial class Native
         internal fixed byte UpdatedAt[40];
     }
 
-    // loomora_pdf_template_options: 48 bytes. All lengths are millimetres.
+    // loomora_pdf_template_options: 48 bytes. All lengths are millimeters.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LoomoraPdfTemplateOptions
     {
@@ -869,7 +869,7 @@ internal static unsafe partial class Native
     // PathComputationSession refuses to start when it differs.
     internal static readonly int PathProgressSize = sizeof(LoomoraPathProgress);
 
-    // loomora_path_segment: 32 bytes, four doubles. One string: its start (ax, ay) and its end (bx, by), in mm from the centre
+    // loomora_path_segment: 32 bytes, four doubles. One string: its start (ax, ay) and its end (bx, by), in mm from the center
     // of the frame, y up.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LoomoraPathSegment

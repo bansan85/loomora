@@ -114,7 +114,7 @@ int integer_at(const Value &obj, const char *name, const std::string &prefix, in
     return static_cast<int>(d);
 }
 
-// The "form" member of a clover: "through_centre" or no member is the clover. Any other value is refused,
+// The "form" member of a clover: "through_center" or no member is the clover. Any other value is refused,
 // "central_disk" included.
 void check_form(const Value &obj, const std::string &prefix) {
     const Value *v = find(obj, "form");
@@ -123,8 +123,8 @@ void check_form(const Value &obj, const std::string &prefix) {
     if (!v->IsString())
         refuse("shape.type", join(prefix, "form"), "must be a string, found " + type_name(*v));
     const std::string token(v->GetString(), v->GetStringLength());
-    if (token != "through_centre")
-        refuse("shape.token", join(prefix, "form"), "must be through_centre");
+    if (token != "through_center")
+        refuse("shape.token", join(prefix, "form"), "must be through_center");
 }
 
 // The members of a clover: the petals, and the petal width when the member is given.
@@ -247,7 +247,7 @@ std::vector<Point> rounded_rectangle(double width, double height, double corner_
     return p;
 }
 
-// The unit disc minus a disc of radius r centred at (d, 0): the outer arc from the upper to the lower
+// The unit disc minus a disc of radius r centered at (d, 0): the outer arc from the upper to the lower
 // intersection of the two circles, then the inner arc back (the circles cross: r + d > 1, checked before).
 std::vector<Point> crescent(double r, double d) {
     const double xi = (1 + d * d - r * r) / (2 * d);
@@ -275,12 +275,12 @@ std::vector<Point> crescent(double r, double d) {
 }
 
 // The radius of a petal at x radians from its axis: cos x - cot(alpha) |sin x|, zero beyond |x| = alpha (the arcs of
-// the petal are circles through the centre). cot_alpha is cot(alpha), see petal_cot.
+// the petal are circles through the center). cot_alpha is cot(alpha), see petal_cot.
 double petal(double x, double cot_alpha) {
     return std::max(0.0, std::cos(x) - cot_alpha * std::fabs(std::sin(x)));
 }
 
-// The cot(alpha) of the petals. A width given: the petal arc passes the centre, the tip (1, 0) and the point (1/2, h) of
+// The cot(alpha) of the petals. A width given: the petal arc passes the center, the tip (1, 0) and the point (1/2, h) of
 // the half width h at half the length, so cot(alpha) = (1/4 - h^2) / h. Without a width: alpha = pi / (2 n).
 double petal_cot(const Spec &s) {
     if (s.petal_width_given) {

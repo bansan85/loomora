@@ -9,7 +9,7 @@
     "path-export.text-or-csv-list-button is the one button of both the text list and the CSV list. The scenario assumes that the format follows the extension of the file the picker returns: text-list.txt for the text list, list.csv for the CSV list.",
     "The illustrated data sheet has no extension fixed by the page: the scenario assumes illustrated-sheet.pdf. Change the pick and the expect_file together if the format is different.",
     "The machine file is one of the radios of path-export.machine-file-group, chosen with set on its radio id before each export; path-export.export-machine-file-button writes it, through the save picker (pick).",
-    "The PDF template is exported from the Nail template panel of the Nail positioning page (positioning.nail-template-button opens it; positioning.pdf-file-radio selects the PDF output; positioning.template-export-button, labelled Export PDF..., writes it). The template is assumed to use the result selected on the Path export page.",
+    "The PDF template is exported from the Nail template panel of the Nail positioning page (positioning.nail-template-button opens it; positioning.pdf-file-radio selects the PDF output; positioning.template-export-button, labeled Export PDF..., writes it). The template is assumed to use the result selected on the Path export page.",
     "The feed rate, the safety margin and the other machine options keep their defaults; the independent expected content of each file must use the same defaults.",
     "Not covered, on purpose: the instructions and the nail files (positioning.export-nail-file-button and the nail file radios) that the contract's exports-content row also names. The request lists eight files; add them as further expect_file steps once their checks exist.",
     "The ids used are in tests/ui/automation-ids.md (shell.nav-path-export, shell.nav-positioning, project.open-project-button, project.title-box, path-export.*, positioning.nail-template-button, positioning.pdf-file-radio, positioning.template-export-button). None is missing."
@@ -21,7 +21,7 @@
     {"pick": "matrix/matrix.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-    {"expect": "project.warnings-list", "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centred at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "value": "warn.unknown_entry: the entry x-acme/notes.txt is not defined by this version of the format. It is kept (x-acme/notes.txt)\nwarn.origin_offset: the bounding box of the frame is centered at x = 0.5 mm, not at the origin (tolerance 0.01 mm) (frames/12/frame.json)", "timeout_ms": 10000},
     {"invoke": "project.close-report-button"},
     {"expect_absent": "project.report-panel", "timeout_ms": 2000},
     {"go": "shell.nav-path-export"},

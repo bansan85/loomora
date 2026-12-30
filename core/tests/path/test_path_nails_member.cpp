@@ -197,7 +197,7 @@ int32_t create_job(const loomora_project *project, const std::string &request, l
                                    job);
 }
 
-// The progress callback of a run that is not cancelled.
+// The progress callback of a run that is not canceled.
 int32_t ignore_progress(void *user, std::uint64_t done, std::uint64_t total) {
     (void)user;
     (void)done;

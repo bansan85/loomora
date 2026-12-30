@@ -1,6 +1,6 @@
 // The zone where no nail of a fixed nail set fits: the part of the nailing area that lies inside the support and closer than the
-// minimum distance to the support outline. A nail centre must lie at least the minimum distance from the edge of the support,
-// measured to its unclipped outline. Pure: the points are in mm from the centre of the support (X to the right, Y up).
+// minimum distance to the support outline. A nail center must lie at least the minimum distance from the edge of the support,
+// measured to its unclipped outline. Pure: the points are in mm from the center of the support (X to the right, Y up).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,12 +9,12 @@ namespace Loomora.WinUI.Prototype;
 
 internal static class NoNailZone
 {
-    // Whether a nail centre at (x, y) lies in the zone: inside the nailing area and the support, and closer than minDistanceMm to
-    // the outline. A centre at exactly the minimum distance is allowed, so it is not in the zone.
+    // Whether a nail center at (x, y) lies in the zone: inside the nailing area and the support, and closer than minDistanceMm to
+    // the outline. A center at exactly the minimum distance is allowed, so it is not in the zone.
     internal static bool Contains(SupportOutlineMm outline, SupportOutlineMm area, double minDistanceMm, double x, double y) =>
         Contains(outline, new[] { area }, minDistanceMm, x, y);
 
-    // The same test for an area of several rings (a solid shape and its holes): a centre is in the area when an odd number of the rings
+    // The same test for an area of several rings (a solid shape and its holes): a center is in the area when an odd number of the rings
     // holds it, the even-odd rule.
     internal static bool Contains(SupportOutlineMm outline, IReadOnlyList<SupportOutlineMm> areas, double minDistanceMm,
                                   double x, double y) =>
@@ -24,7 +24,7 @@ internal static class NoNailZone
     internal static SupportOutlineMm Moved(SupportOutlineMm area, (double X, double Y) offset) =>
         new(area.Points.Select(p => (p.X + offset.X, p.Y + offset.Y)).ToList());
 
-    // The zone as rectangles (X, Y, Width, Height, in mm, Y up) covering the cells of cellMm whose centres lie in the zone and in
+    // The zone as rectangles (X, Y, Width, Height, in mm, Y up) covering the cells of cellMm whose centers lie in the zone and in
     // window (Left, Bottom, Right, Top, in mm): one rectangle per run of cells in a row. The cells are laid out from the corner of
     // the box where the area and the outline meet, whatever the window, so a window only selects cells. A run cut by the edge of
     // the window ends there. Empty when the minimum distance is not positive, the cell is not positive, or the outline or the area
@@ -84,7 +84,7 @@ internal static class NoNailZone
         return rectangles;
     }
 
-    // The cells of a row inside a closed outline, as ranges [From, To) of cell indices. The even-odd rule of Contains: a centre on
+    // The cells of a row inside a closed outline, as ranges [From, To) of cell indices. The even-odd rule of Contains: a center on
     // a crossing is inside from the left crossing of a pair, not from the right one.
     private static List<(int From, int To)> InsideCells(List<double> crossings, double left, double cellMm)
     {
@@ -165,13 +165,13 @@ internal static class NoNailZone
         return low <= high ? (low, high) : null;
     }
 
-    // The position of x among the cell centres: the cell with index c has its centre at left + (c + 0.5) * cellMm.
+    // The position of x among the cell centers: the cell with index c has its center at left + (c + 0.5) * cellMm.
     private static double CellAt(double x, double left, double cellMm) => (x - left) / cellMm - 0.5;
 
-    // The first cell whose centre is at or after x.
+    // The first cell whose center is at or after x.
     private static int CellAtOrAfter(double x, double left, double cellMm) => ToIndex(Math.Ceiling(CellAt(x, left, cellMm)));
 
-    // The first cell whose centre is after x.
+    // The first cell whose center is after x.
     private static int CellAfter(double x, double left, double cellMm) => ToIndex(Math.Floor(CellAt(x, left, cellMm)) + 1);
 
     // Clamped to a range an int holds, so a far span cannot overflow the conversion.

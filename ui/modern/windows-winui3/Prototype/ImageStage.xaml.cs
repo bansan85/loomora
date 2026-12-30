@@ -1,6 +1,6 @@
-// The stage of the Images editor: the image as customised in its frame, the anchored nails of the image, and the millimetre rulers and
+// The stage of the Images editor: the image as customized in its frame, the anchored nails of the image, and the millimeter rulers and
 // the zoom of the support stage (JobStage). The frame is the box of the image: it has no support outline and keeps no nail from its
-// edge. Its centre is 0 mm, at the centre of the base view. The page sets the picture, the frame and the nails. The
+// edge. Its center is 0 mm, at the center of the base view. The page sets the picture, the frame and the nails. The
 // stage owns the view: the zoom buttons, the wheel zooms around the pointer, and a drag moves the view. Thread affinity: the UI thread.
 using System;
 using System.Collections.Generic;
@@ -13,8 +13,8 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
 
-// The stage of the Images editor. Its frame and its nails are in mm: the frame is centred on the base view, and the nails are in mm
-// from the centre of the frame, y up, as the nails of a support are from its centre.
+// The stage of the Images editor. Its frame and its nails are in mm: the frame is centered on the base view, and the nails are in mm
+// from the center of the frame, y up, as the nails of a support are from its center.
 internal sealed partial class ImageStage : UserControl
 {
     // The side of the frame when none is shown, in mm: the default width of an image (10 cm).
@@ -26,7 +26,7 @@ internal sealed partial class ImageStage : UserControl
     private readonly PendingWheelZoom _pendingWheel = new PendingWheelZoom();
     private bool _wheelScheduled;
 
-    // The frame of the image in mm (zero while none is shown), and the anchored nails in mm from the centre of the frame.
+    // The frame of the image in mm (zero while none is shown), and the anchored nails in mm from the center of the frame.
     private (double Width, double Height) _frameMm;
     private IReadOnlyList<Native.LoomoraNail> _nails = Array.Empty<Native.LoomoraNail>();
 
@@ -63,7 +63,7 @@ internal sealed partial class ImageStage : UserControl
     // True while a picture is shown.
     internal bool HasPicture => PreviewImage.Source != null;
 
-    // The fill of the nail dots: the nail colour of DrawingStyle.
+    // The fill of the nail dots: the nail color of DrawingStyle.
     internal Brush? NailFill => NailsPath.Fill;
 
     // Show nails: the anchored nails are drawn when true.
@@ -88,17 +88,17 @@ internal sealed partial class ImageStage : UserControl
         }
     }
 
-    // Shows the picture of the image as customised, or none (null). The picture fills the frame set by SetFrame.
+    // Shows the picture of the image as customized, or none (null). The picture fills the frame set by SetFrame.
     internal void SetPicture(ImageSource? picture) => PreviewImage.Source = picture;
 
-    // Sets the frame of the image in mm: its box, centred on the stage. A zero frame hides it.
+    // Sets the frame of the image in mm: its box, centered on the stage. A zero frame hides it.
     internal void SetFrame(double widthMm, double heightMm)
     {
         _frameMm = (widthMm, heightMm);
         Render();
     }
 
-    // Sets the anchored nails in mm from the centre of the frame, y up. An empty list draws none.
+    // Sets the anchored nails in mm from the center of the frame, y up. An empty list draws none.
     internal void SetNails(IReadOnlyList<Native.LoomoraNail> nails)
     {
         _nails = nails;
@@ -110,8 +110,8 @@ internal sealed partial class ImageStage : UserControl
     {
         _view.SetBase(BaseScale(_frameMm.Width, _frameMm.Height), Stage.ActualWidth / 2, Stage.ActualHeight / 2);
         double scale = _view.Scale;
-        double centreX = _view.CentreX;
-        double centreY = _view.CentreY;
+        double centerX = _view.CenterX;
+        double centerY = _view.CenterY;
         bool framed = _frameMm.Width > 0 && _frameMm.Height > 0;
         FrameBorder.Visibility = framed ? Visibility.Visible : Visibility.Collapsed;
         if (framed)
@@ -120,16 +120,16 @@ internal sealed partial class ImageStage : UserControl
             double height = _frameMm.Height * scale;
             FrameBorder.Width = width;
             FrameBorder.Height = height;
-            Canvas.SetLeft(FrameBorder, centreX - width / 2);
-            Canvas.SetTop(FrameBorder, centreY - height / 2);
+            Canvas.SetLeft(FrameBorder, centerX - width / 2);
+            Canvas.SetTop(FrameBorder, centerY - height / 2);
         }
         NailLayerScale.ScaleX = scale;
         NailLayerScale.ScaleY = -scale;
-        NailLayerMove.X = centreX;
-        NailLayerMove.Y = centreY;
+        NailLayerMove.X = centerX;
+        NailLayerMove.Y = centerY;
         NailsPath.Data = NailsGeometry(scale);
         NailLayer.Visibility = _showNails && _nails.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, centreX, centreY, scale);
+        _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, centerX, centerY, scale);
         ViewTools.Show(_view.Zoom);
         ViewTools.PlaceTopRight(Stage.ActualWidth);
     }

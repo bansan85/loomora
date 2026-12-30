@@ -47,7 +47,7 @@ std::size_t next_vertex(std::size_t v, std::size_t stride, int dir) {
     }
 }
 
-// The box of the image in micrometres: the pixel grid of w by h pixels laid over width_um by height_um, with its lower
+// The box of the image in micrometers: the pixel grid of w by h pixels laid over width_um by height_um, with its lower
 // left corner at (origin_x, origin_y).
 struct ImageBox {
     std::uint32_t w;
@@ -73,7 +73,7 @@ placement::PixelPoint pixel_of(std::size_t vertex, std::size_t stride) {
     return p;
 }
 
-// The micrometre position of a pixel corner on the box.
+// The micrometer position of a pixel corner on the box.
 Point corner_um(const ImageBox &box, const placement::PixelPoint &corner) {
     Point p;
     p.x = box.origin_x +
@@ -144,7 +144,7 @@ std::vector<PixelLoop> walk_loops(const std::vector<std::uint8_t> &luma, std::ui
     return loops;
 }
 
-// The ring of a loop in micrometres: its corners where the direction changes, collinear points dropped.
+// The ring of a loop in micrometers: its corners where the direction changes, collinear points dropped.
 Polygon ring_of(const ImageBox &box, const PixelLoop &loop, std::size_t stride) {
     Polygon ring;
     const std::size_t n = loop.vertices.size();
@@ -165,7 +165,7 @@ placement::Outline outline_of(const PixelLoop &loop, std::size_t stride) {
     return outline;
 }
 
-// Appends to `out` the sharp corners of a closed pixel outline, in micrometres, in the order of the outline.
+// Appends to `out` the sharp corners of a closed pixel outline, in micrometers, in the order of the outline.
 void append_corners(const ImageBox &box, const placement::Outline &outline, std::vector<Point> &out) {
     const std::vector<placement::PixelPoint> corners = placement::sharp_corners(outline);
     for (std::size_t k = 0; k < corners.size(); ++k)
@@ -274,7 +274,7 @@ double ring_distance(const Polygon &ring, double x, double y) {
     return best;
 }
 
-std::vector<placement::Point> millimetres_of(const Polygon &ring) {
+std::vector<placement::Point> millimeters_of(const Polygon &ring) {
     std::vector<placement::Point> out;
     for (std::size_t k = 0; k < ring.size(); ++k) {
         const placement::Point p = {static_cast<double>(ring[k].x) / 1000.0, static_cast<double>(ring[k].y) / 1000.0};
@@ -302,16 +302,16 @@ std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, doub
 placement::SolidShape solid_image_of(const std::vector<VectorShape> &shapes) {
     placement::SolidShape solid;
     for (std::size_t s = 0; s < shapes.size(); ++s) {
-        solid.outers.push_back(millimetres_of(shapes[s].outer));
+        solid.outers.push_back(millimeters_of(shapes[s].outer));
         for (std::size_t h = 0; h < shapes[s].holes.size(); ++h)
-            solid.holes.push_back(millimetres_of(shapes[s].holes[h]));
+            solid.holes.push_back(millimeters_of(shapes[s].holes[h]));
     }
     return solid;
 }
 
 namespace {
 
-// The outline of a geometry as one shape, its exclusions as the holes, in micrometres.
+// The outline of a geometry as one shape, its exclusions as the holes, in micrometers.
 VectorShape outline_shape_of(const placement::Geometry &geometry) {
     VectorShape shape;
     for (std::size_t i = 0; i < geometry.outline.size(); ++i) {

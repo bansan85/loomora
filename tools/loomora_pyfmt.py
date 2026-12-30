@@ -585,7 +585,7 @@ def two_frames_project():
     return add_frame2(basic_project())
 
 
-# A closed tetrahedron whose bounding box is centred on the origin, and a cube.
+# A closed tetrahedron whose bounding box is centered on the origin, and a cube.
 TETRA_V = [(50, 50, 50), (50, -50, -50), (-50, 50, -50), (-50, -50, 50)]
 TETRA_T = [(0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)]
 CUBE_V = [(x, y, z) for x in (-50, 50) for y in (-50, 50) for z in (-50, 50)]

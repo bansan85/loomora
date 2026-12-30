@@ -3,7 +3,7 @@
 // the nails of a layout. Every function takes its input as values (nails, graphs, regions) and returns values.
 // The lattice edges and the hatching parts are produced elsewhere (placement of the motif), they are inputs here.
 // The result is deterministic (FR-015): nails and edges are ordered by index, with no hash container, no clock
-// and no pointer value in any ordering. Every length is an integer count of micrometres. Internal header, never
+// and no pointer value in any ordering. Every length is an integer count of micrometers. Internal header, never
 // installed.
 #ifndef LOOMORA_PATH_VECTOR_PATTERN_HPP
 #define LOOMORA_PATH_VECTOR_PATTERN_HPP
@@ -18,13 +18,13 @@
 namespace loomora {
 namespace path {
 
-// The tolerance of the outline contact, in micrometres (research R-13, K-2). A point within this distance of an
+// The tolerance of the outline contact, in micrometers (research R-13, K-2). A point within this distance of an
 // outline counts as on it.
 const double kOutlineToleranceUm = 1.0;
 
 // One string of a pattern: it joins two nails of the layout. Contract: `from` and `to` are nail indices of the
-// layout (the `index` of a placement::Nail), and `length_um` is the distance between the two nail centres,
-// rounded to whole micrometres. The order of `from` and `to` is the order of the source edge or cycle.
+// layout (the `index` of a placement::Nail), and `length_um` is the distance between the two nail centers,
+// rounded to whole micrometers. The order of `from` and `to` is the order of the source edge or cycle.
 struct PatternString {
     std::size_t from;
     std::size_t to;
@@ -43,10 +43,10 @@ struct PatternStrings {
     std::size_t left_out;
 };
 
-// What the check of a string reads. Contract: `region` is the frame of the layout in micrometres, `table` is
+// What the check of a string reads. Contract: `region` is the frame of the layout in micrometers, `table` is
 // the admissibility table built on the nails of the layout (its nail index is the nail `index`, so it was built
 // for every nail the strings may name), and `min_distance_um` is the layout minimum distance. The table must
-// outlive the value. It is an aggregate, so {region, table, min_distance_um} initialises it.
+// outlive the value. It is an aggregate, so {region, table, min_distance_um} initializes it.
 struct StringRules {
     RegionGeometry region;
     const AdmissibilityTable &table;
@@ -73,7 +73,7 @@ PatternStrings lattice_strings(const placement::Graph &lattice, const std::vecto
 
 // The Delaunay triangulation of the nails, without refinement and without added point (D5, FR-002). The nodes
 // are the nails, with the index equal to the position. The edges are the sides of the triangles, each once with
-// from < to, ordered by (from, to), and their length is in micrometres. The nails within kOutlineToleranceUm of
+// from < to, ordered by (from, to), and their length is in micrometers. The nails within kOutlineToleranceUm of
 // the outer outline, and of each exclusion, are taken as one cycle each, ordered along the outline. Each side
 // between two consecutive nails of a cycle is a constrained edge, so it is an edge of the result (FR-005, K-3),
 // and the triangles outside the outer cycle or inside a closed exclusion cycle are removed, so no edge crosses

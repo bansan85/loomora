@@ -1,6 +1,6 @@
 // The window: end-of-life banner (when needed), text field, greeting in the middle. Frames are
 // computed by hand (no Auto Layout on 10.6) in -layoutContent, called at start, on resize and when
-// the banner is dismissed. Colours are the system ones.
+// the banner is dismissed. Colors are the system ones.
 #import "AppDelegate.h"
 
 #include <string.h>
@@ -69,7 +69,7 @@ static CGFloat GreetingFontSize(NSString *greeting) {
     return length <= 250 ? 20.0 : 13.0;
 }
 
-// A text field cell that centres its text vertically: the greeting is "in the middle".
+// A text field cell that centers its text vertically: the greeting is "in the middle".
 @interface LMGreetingCell : NSTextFieldCell
 @end
 
@@ -87,7 +87,7 @@ static CGFloat GreetingFontSize(NSString *greeting) {
 
 @end
 
-// The end-of-life banner: a rounded rectangle with a warning-colour border.
+// The end-of-life banner: a rounded rectangle with a warning-color border.
 @interface LMBannerView : NSView
 @end
 

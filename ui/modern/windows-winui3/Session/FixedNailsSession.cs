@@ -323,7 +323,7 @@ internal sealed class FixedNailsSession
 
     internal static string RunRefusal(PlacementRunOutcome outcome)
     {
-        if (outcome.Code == Native.ErrCancelled)
+        if (outcome.Code == Native.ErrCanceled)
             return "Stopped. No nails were created.";
         if (outcome.Field.Length > 0)
             return "No nails were created: the computation refused \"" + outcome.Field + "\".";

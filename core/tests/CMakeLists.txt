@@ -59,7 +59,7 @@ add_test(NAME selftest COMMAND loomora_selftest)
 
 # --- loomora_format_selftest: the .loomora format, plain C++11 without a framework -----------
 # Same special cases as loomora_selftest (the Windows 2000 GetThreadId shim, LOOMORA_AVOID_IOSTREAM
-# honoured by format_selftest.cpp, the Emscripten exported main). Cross-compiled and run on every
+# honored by format_selftest.cpp, the Emscripten exported main). Cross-compiled and run on every
 # target. It uses the internal headers of core/src (limits(), testing.hpp) through the static
 # library, so it needs no compile definition.
 add_executable(loomora_format_selftest format_selftest.cpp)
@@ -155,7 +155,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_lazy_equals_full.cpp
     path/test_greedy_vectors.cpp
     path/test_greedy_layers.cpp
-    path/test_greedy_colour.cpp
+    path/test_greedy_color.cpp
     path/test_line_search.cpp
     path/test_job_chunks.cpp
     path/test_job_stop.cpp

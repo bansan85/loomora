@@ -94,9 +94,9 @@ internal static class Navigation
     // Inputs: the data entered once (images, supports, spools). Computation: the jobs built from them.
     public static readonly Part Inputs = new Part("inputs", "Inputs", PartState.InProgress);
     public static readonly Part Computation = new Part("computation", "Computation", PartState.NotStarted);
-    public static readonly Part Realisation = new Part("realisation", "Realisation", PartState.NotStarted);
+    public static readonly Part Realization = new Part("realization", "Realization", PartState.NotStarted);
 
-    public static readonly IReadOnlyList<Part> Parts = new[] { Inputs, Computation, Realisation };
+    public static readonly IReadOnlyList<Part> Parts = new[] { Inputs, Computation, Realization };
 
     public static readonly IReadOnlyList<Section> Sections = new[]
     {
@@ -106,10 +106,10 @@ internal static class Navigation
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("network", "Network", Computation, false, typeof(NetworkPage)),
         new Section("string", "String", Computation, false, typeof(StringPage)),
-        new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
-        new Section("positioning", "Nail positioning", Realisation, false, typeof(PositioningPage)),
-        new Section("pathexport", "Path export", Realisation, false, typeof(PathExportPage)),
-        new Section("transfer", "Transfer", Realisation, false, typeof(TransferPage)),
+        new Section("workshop", "Workshop", Realization, false, typeof(WorkshopPage)),
+        new Section("positioning", "Nail positioning", Realization, false, typeof(PositioningPage)),
+        new Section("pathexport", "Path export", Realization, false, typeof(PathExportPage)),
+        new Section("transfer", "Transfer", Realization, false, typeof(TransferPage)),
         new Section("settings", "Settings", null, false, typeof(SettingsPage)),
     };
 

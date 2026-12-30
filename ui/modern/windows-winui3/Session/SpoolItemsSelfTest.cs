@@ -1,4 +1,4 @@
-// The length of a spool is stored in millimetres as typed in metres: 0.1 m is 100 mm, and the digits of a typed length are kept
+// The length of a spool is stored in millimeters as typed in meters: 0.1 m is 100 mm, and the digits of a typed length are kept
 // (no rounding). Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;

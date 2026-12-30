@@ -13,7 +13,7 @@ Exit status: 0 on success (or --check identical), 1 on a failed check (--check d
 or a rule below is violated by the fixed data), 2 on a usage error or an unreadable file.
 
 Model (docs/requirements-specification.md §6.3; the fields are those of the stored loomora_step):
-- A layout holds nails with a 1-based id and (x, y) in millimetres, y pointing up, the board seen from
+- A layout holds nails with a 1-based id and (x, y) in millimeters, y pointing up, the board seen from
   the front. No two nails of a layout are at the same distance on both axes (|dx| == |dy| is refused),
   so the side of a nail is never a tie.
 - A stored step is (nail, spool, rotation, type). rotation 0 = CW, 1 = CCW: the winding of the string
@@ -24,7 +24,7 @@ Model (docs/requirements-specification.md §6.3; the fields are those of the sto
 Winding lines, one per convention, for each step:
 - "relative" (relative to travel, u = AB / |AB|, A = previous nail, B = this nail): the string passes
   the nail on the left of u when it wraps CW and on the right when it wraps CCW (a CW wrap runs over
-  the left side of the nail as seen by the traveller). Lines: "go around on the left" / "go around on
+  the left side of the nail as seen by the traveler). Lines: "go around on the left" / "go around on
   the right". The first step has no travel: "start".
 - "dial" (clock, absolute): the arrival side is where A lies seen from B, with d = A - B. If |dx| > |dy|
   the arrival is 9 o'clock when dx < 0 and 3 o'clock when dx > 0; otherwise it is 6 o'clock when dy < 0
@@ -50,7 +50,7 @@ VERSION = 1
 WINDOW = 20
 FRAME_MM = [500, 500]
 
-# Nail id, x, y in millimetres.
+# Nail id, x, y in millimeters.
 NAILS = [
     (1, 180, 60),
     (2, 120, 150),

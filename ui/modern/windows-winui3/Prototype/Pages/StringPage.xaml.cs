@@ -109,7 +109,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     // The number of the last stage request: an answer that arrives after a newer one is dropped.
     private int _stageTicket;
 
-    // The placement of a new String: at 100 %, centred, with the whole image (the same as the stage starts with).
+    // The placement of a new String: at 100 %, centered, with the whole image (the same as the stage starts with).
     private static readonly StringPlacement DefaultPlacement = new StringPlacement(100, new PlacementPoint(0, 0),
         new PlacementCrop(0, 0, 1, 1));
 
@@ -341,7 +341,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
         ApplyState();
     }
 
-    // Returns to the list. The editor's choices are dropped, and the anchored run in progress is cancelled.
+    // Returns to the list. The editor's choices are dropped, and the anchored run in progress is canceled.
     private void CloseEditor()
     {
         _editing = false;
@@ -360,7 +360,7 @@ public sealed partial class StringPage : Page, IEditorTab, ISubWindowTab
     private async Task DeleteAsync(StringParams stored)
     {
         (SessionResult result, string? problem) = await JobsEntry.DeleteStringAsync(Session, stored.Id);
-        if (!result.Succeeded && !result.Cancelled)
+        if (!result.Succeeded && !result.Canceled)
             ShowRefusal(problem ?? result.Reason);
         ReloadStrings();
     }

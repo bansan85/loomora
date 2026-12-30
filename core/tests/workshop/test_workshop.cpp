@@ -82,7 +82,7 @@ void load_vectors(rapidjson::Document &doc) {
     REQUIRE(doc["version"].GetInt() == 1);
 }
 
-// The nails of the layout: [id, x, y] in millimetres.
+// The nails of the layout: [id, x, y] in millimeters.
 std::vector<loomora_nail> nails_of(const rapidjson::Value &layout) {
     const rapidjson::Value &list = layout["nails"];
     std::vector<loomora_nail> nails;
@@ -133,10 +133,10 @@ std::vector<loomora_step> steps_of(const rapidjson::Value &steps) {
 }
 
 int32_t add_spools(loomora_editor *e, uint32_t out[3]) {
-    const char *colours[3] = {"#000000", "#ff0000", "#0000ff"};
+    const char *colors[3] = {"#000000", "#ff0000", "#0000ff"};
     for (int i = 0; i < 3; ++i) {
         const std::string json = "{\"name\":\"Spool " + basic_project::num(static_cast<unsigned long>(i + 1)) +
-                                 "\",\"color\":\"" + colours[i] +
+                                 "\",\"color\":\"" + colors[i] +
                                  "\",\"opacity\":1,\"diameter_mm\":0.3,\"available_length_mm\":200000," +
                                  "\"material\":\"cotton\",\"domain\":\"exterior\"}";
         const int32_t rc = loomora_editor_add_spool(e, json.c_str(), &out[i]);

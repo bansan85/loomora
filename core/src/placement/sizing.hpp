@@ -15,8 +15,8 @@ constexpr double kSizingRhoFloor = 0.02;
 // The cap of the target size, in multiples of the spacing (research R8).
 constexpr double kSizingCapFactor = 4.0;
 
-// The target size in micrometres at the point of density rho (rho 1 gives the spacing, rho 0 the cap): the spacing
-// s, in micrometres, over the square root of max(rho, 0.02), and at most 4 s. The floor only matters for rho at
+// The target size in micrometers at the point of density rho (rho 1 gives the spacing, rho 0 the cap): the spacing
+// s, in micrometers, over the square root of max(rho, 0.02), and at most 4 s. The floor only matters for rho at
 // or below zero: below 1/16 the cap is reached first.
 double target_size_um(double rho, std::int64_t spacing_um);
 

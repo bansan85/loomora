@@ -5,20 +5,20 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The stage of the Images editor: the image as customised in its frame, the anchored nails over it, and the millimetre rulers
-         and the zoom of the support stage (JobStage). The frame is centred on the stage, at 0 mm. The code behind places the drawings. -->
+    <!-- The stage of the Images editor: the image as customized in its frame, the anchored nails over it, and the millimeter rulers
+         and the zoom of the support stage (JobStage). The frame is centered on the stage, at 0 mm. The code behind places the drawings. -->
     <local:StageCanvas x:Name="Stage" Background="Transparent" SizeChanged="Stage_SizeChanged"
                        PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                        PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                        PointerWheelChanged="Stage_PointerWheelChanged">
-        <!-- The image as customised, in its frame: the box of the frame at the zoom of the view. -->
+        <!-- The image as customized, in its frame: the box of the frame at the zoom of the view. -->
         <Border x:Name="FrameBorder" Visibility="Collapsed" IsHitTestVisible="False">
             <Image x:Name="PreviewImage" Stretch="Fill"
-                   AutomationProperties.Name="Preview of the customised image"
-                   AutomationProperties.AutomationId="images.customisation-preview" />
+                   AutomationProperties.Name="Preview of the customized image"
+                   AutomationProperties.AutomationId="images.customization-preview" />
         </Border>
 
-        <!-- The anchored nails: dots in mm from the centre of the frame, y up. The layer has the transform of the view, as the nail layer
+        <!-- The anchored nails: dots in mm from the center of the frame, y up. The layer has the transform of the view, as the nail layer
              of the support stage has, so the dots scale with the zoom. -->
         <Canvas x:Name="NailLayer" Visibility="Collapsed" IsHitTestVisible="False"
                 AutomationProperties.Name="Anchored nails preview"
@@ -32,7 +32,7 @@
             <Path x:Name="NailsPath" IsHitTestVisible="False" />
         </Canvas>
 
-        <!-- The millimetre rulers on the top and left edges: their bands, ticks and labels. They come after the drawings, so that a zoomed
+        <!-- The millimeter rulers on the top and left edges: their bands, ticks and labels. They come after the drawings, so that a zoomed
              drawing passes under them. -->
         <Rectangle x:Name="RulerTop" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" IsHitTestVisible="False" />
         <Rectangle x:Name="RulerLeft" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" IsHitTestVisible="False" />

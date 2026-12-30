@@ -24,7 +24,7 @@ struct GreedyStep {
     std::size_t nail;
     Rotation winding;
     std::size_t spool;      // the spool that draws the step: its index in the spools of the run
-    std::int64_t length_um; // length of the segment, micrometres (0 for a start)
+    std::int64_t length_um; // length of the segment, micrometers (0 for a start)
 };
 
 // Stop reasons, in the order of the stop conditions of data-model.md and the numbers of loomora_path.h.
@@ -62,7 +62,7 @@ class LineSearch {
     // stays valid until the next call of run.
     virtual const std::vector<GreedyStep> &steps() const = 0;
     virtual std::size_t lines() const = 0;
-    virtual double length_um() const = 0; // string used, micrometres
+    virtual double length_um() const = 0; // string used, micrometers
     virtual double
     error_percent() const = 0; // transmittance error, percent (GreedyResult::error_percent)
 

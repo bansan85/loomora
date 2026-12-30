@@ -53,7 +53,7 @@ internal static unsafe class LossyDouble
     // The ways to lose a member, in the order they are tried: removed, emptied, replaced by another value.
     private enum Loss { Remove, Empty, Other }
 
-    // Values of a text member that a closed list allows (the outline type of a frame, a colour mode, ...): tried
+    // Values of a text member that a closed list allows (the outline type of a frame, a color mode, ...): tried
     // one after the other when the text with a suffix is refused.
     private static readonly string[] Alternatives =
         { "rectangle", "polygon", "circle", "ellipse", "heart", "star", "svg", "gray", "color", "bw" };

@@ -21,7 +21,7 @@ namespace {
 
 const double kBoundaryToleranceMm = 0.05;
 const double kCaptionSizePt = 7.0; // the caption of the template, 7 pt (pdf_template.cpp)
-// The frame of basic_project: a 500 mm square centred on the origin. It is the outline of the
+// The frame of basic_project: a 500 mm square centered on the origin. It is the outline of the
 // placement, and each nailing area of the tests lies inside it.
 const double kFrameMm = 500.0;
 

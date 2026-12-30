@@ -187,7 +187,7 @@ void import_dxf(const char *data, std::size_t len, Collector &c) {
                 const std::string units = trimmed(g.value);
                 if (units != "0" && units != "4")
                     c.error(value_line, "nails.unit",
-                            "the drawing unit (INSUNITS " + units + ") is not millimetres or unitless");
+                            "the drawing unit (INSUNITS " + units + ") is not millimeters or unitless");
             }
             continue;
         }

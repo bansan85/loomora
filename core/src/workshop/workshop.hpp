@@ -25,7 +25,7 @@ const std::uint64_t kUnweaveWindow = 20;
 // The longest time stamp a progress record keeps.
 const std::size_t kMaxUpdatedAt = 39;
 
-// A position of a nail, in millimetres, y pointing up.
+// A position of a nail, in millimeters, y pointing up.
 struct Point {
     double x;
     double y;

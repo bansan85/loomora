@@ -29,11 +29,11 @@ using placement::Result;
 namespace {
 
 const double kPi = 3.14159265358979323846;
-const double kFrameMm = 24.0; // the support: a square of 24 mm centred on the origin
+const double kFrameMm = 24.0; // the support: a square of 24 mm centered on the origin
 const std::uint32_t kSide = 96; // 0.25 mm per pixel
 
 // The heart of shape.cpp (x = 16 sin^3 t, y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t), its bounding box stretched to
-// width by height and centred on the origin, with y UP: the cleft is at the top and the tip at the bottom.
+// width by height and centered on the origin, with y UP: the cleft is at the top and the tip at the bottom.
 std::vector<Point> heart_yup(double width, double height) {
     const int samples = 720;
     std::vector<Point> raw;
@@ -60,7 +60,7 @@ std::vector<Point> heart_yup(double width, double height) {
     return out;
 }
 
-// Distance in millimetres from (x, y) to the closed polygon's outline.
+// Distance in millimeters from (x, y) to the closed polygon's outline.
 double distance_to_outline(double x, double y, const std::vector<Point> &polygon) {
     double best = 1.0e30;
     for (std::size_t i = 0; i < polygon.size(); ++i) {
@@ -102,8 +102,8 @@ Geometry geometry_of(const Raster &raster) {
     Geometry g = Geometry();
     g.width_mm = kFrameMm;
     g.height_mm = kFrameMm;
-    g.centre_x_mm = 0.0;
-    g.centre_y_mm = 0.0;
+    g.center_x_mm = 0.0;
+    g.center_y_mm = 0.0;
     const double h = kFrameMm / 2.0;
     g.outline.push_back(Point{-h, -h});
     g.outline.push_back(Point{h, -h});
@@ -170,9 +170,9 @@ TEST_CASE("singular nailing area: the nails follow the heart image all around it
     const Params params = params_of(50);
     const Geometry geometry = geometry_of(raster_of(image));
     const Result result = placement::place(params, geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     // Most of the requested nails are placed: a nail on the pixel outline that lies less than half
-    // a pixel outside the nailing area is refused (layout_kind keeps a 1 micrometre tolerance on
+    // a pixel outside the nailing area is refused (layout_kind keeps a 1 micrometer tolerance on
     // the outline), so one or two may be missing.
     REQUIRE(result.nails.size() >= 45);
 
@@ -217,10 +217,10 @@ TEST_CASE("singular nailing area: a circle nailing area that cuts the image keep
     REQUIRE(circle.nailing_area.size() >= 3);
     const Geometry geometry = geometry_of(raster_of(image));
     const Result result = placement::place(circle, geometry, NULL, NULL);
-    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.canceled);
     REQUIRE(result.nails.size() >= 30);
 
-    // Every nail lies inside the circle (6 mm radius, a hundredth of a millimetre of tolerance).
+    // Every nail lies inside the circle (6 mm radius, a hundredth of a millimeter of tolerance).
     double worst_radius = 0.0;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const double r = std::sqrt(to_mm(result.nails[i].x_um) * to_mm(result.nails[i].x_um) +
@@ -228,7 +228,7 @@ TEST_CASE("singular nailing area: a circle nailing area that cuts the image keep
         if (r > worst_radius)
             worst_radius = r;
     }
-    INFO("largest distance of a nail from the centre: " << worst_radius << " mm");
+    INFO("largest distance of a nail from the center: " << worst_radius << " mm");
     CHECK(worst_radius <= 6.01);
 
     // The outline of the heart inside the circle, sampled, has a nail near it: the nails are spread along it.

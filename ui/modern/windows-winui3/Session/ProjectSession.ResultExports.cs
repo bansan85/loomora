@@ -1,7 +1,7 @@
 // The manual instructions and the machine files of one result (loomora_export_instructions and
 // loomora_export_machine, core/include/loomora_export.h), written to a file the person chose. The backend streams
 // the bytes into a partial file next to the destination, and the destination is replaced only when the whole file
-// is written. A cancelled or failed export removes the partial file: no file is written, and a file already at the
+// is written. A canceled or failed export removes the partial file: no file is written, and a file already at the
 // destination stays intact. The export runs on a worker thread as the session operation, so the progress dialog
 // shows its progress and its Cancel button. Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T082.
 using System;

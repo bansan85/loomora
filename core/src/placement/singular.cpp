@@ -171,7 +171,7 @@ std::vector<Outline> trace_shape(const std::vector<std::uint8_t> &shape, std::ui
     return outlines;
 }
 
-// A candidate on the pixel grid before its conversion to micrometres.
+// A candidate on the pixel grid before its conversion to micrometers.
 struct Candidate {
     PixelPoint at;
     std::int64_t strength;
@@ -291,9 +291,9 @@ bool ranks_before(const SingularPoint &a, const SingularPoint &b) {
 
 Point corner_mm(const RasterFrame &frame, const PixelPoint &corner) {
     Point p;
-    p.x = frame.centre_x_mm - frame.width_mm / 2.0 +
+    p.x = frame.center_x_mm - frame.width_mm / 2.0 +
           static_cast<double>(corner.x) * (frame.width_mm / static_cast<double>(frame.columns));
-    p.y = frame.centre_y_mm + frame.height_mm / 2.0 -
+    p.y = frame.center_y_mm + frame.height_mm / 2.0 -
           static_cast<double>(corner.y) * (frame.height_mm / static_cast<double>(frame.rows));
     return p;
 }
@@ -432,12 +432,12 @@ std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> 
 
 namespace {
 
-// The centre of a pixel of the frame, in millimetres (frame convention, as corner_mm).
-Point pixel_centre_mm(const RasterFrame &frame, std::uint32_t x, std::uint32_t y) {
+// The center of a pixel of the frame, in millimeters (frame convention, as corner_mm).
+Point pixel_center_mm(const RasterFrame &frame, std::uint32_t x, std::uint32_t y) {
     Point p;
-    p.x = frame.centre_x_mm - frame.width_mm / 2.0 +
+    p.x = frame.center_x_mm - frame.width_mm / 2.0 +
           (static_cast<double>(x) + 0.5) * (frame.width_mm / static_cast<double>(frame.columns));
-    p.y = frame.centre_y_mm + frame.height_mm / 2.0 -
+    p.y = frame.center_y_mm + frame.height_mm / 2.0 -
           (static_cast<double>(y) + 0.5) * (frame.height_mm / static_cast<double>(frame.rows));
     return p;
 }
@@ -509,7 +509,7 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
             }
             if (!largest)
                 continue;
-            const Point p = pixel_centre_mm(frame, x, y);
+            const Point p = pixel_center_mm(frame, x, y);
             SingularPoint s = {round_to_um(p.x), round_to_um(p.y), r, kEdgeCorner};
             out.push_back(s);
         }
@@ -574,7 +574,7 @@ std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates
 std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::int64_t x_um, std::int64_t y_um) {
     const double x = static_cast<double>(x_um) / 1000.0;
     const double y = static_cast<double>(y_um) / 1000.0;
-    // A point within one micrometre of a contour is on it: the nodes are integer micrometres, and the rounding of a
+    // A point within one micrometer of a contour is on it: the nodes are integer micrometers, and the rounding of a
     // contour node of the mesh (delaunay_refine.cpp) moves it by less than that.
     const double on_contour = kOnContourMm;
     const double to_outer = distance_to_contour_mm(x, y, geometry.outline);
@@ -600,8 +600,8 @@ std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::i
 } // namespace loomora
 
 // The default black-and-white threshold of an image (spec 008, FR-010, research R10): the Otsu value of its 8-bit
-// luminance histogram. The luminance is the one of the image adjustment (image_ops.cpp, the grey image of the UI),
-// so the default matches the grey image; a pixel with a luminance at or above the threshold is white. Returns 0 for
+// luminance histogram. The luminance is the one of the image adjustment (image_ops.cpp, the gray image of the UI),
+// so the default matches the gray image; a pixel with a luminance at or above the threshold is white. Returns 0 for
 // a NULL image or a size that is not positive, and when the luminance cannot be allocated (no exception crosses C).
 extern "C" uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height) {
     if (rgba == nullptr || width < 1 || height < 1)

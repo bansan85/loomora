@@ -1,7 +1,7 @@
 // The strings of a computed path on the stage (the Compute path preview): the segments the core computes, one per string, in the
 // order of its steps. JobStage.xaml.cs draws the support, the nails and the image; this part adds the strings above the nails.
-// The strings are in the same frame as the nails: mm from the centre of the support, with the layout offset already in them (the
-// core's job works on the moved nails), so the offset is not applied again. The strings take the colour of the job's spool, drawn
+// The strings are in the same frame as the nails: mm from the center of the support, with the layout offset already in them (the
+// core's job works on the moved nails), so the offset is not applied again. The strings take the color of the job's spool, drawn
 // with the spool's opacity, and the layer shows
 // the first lines of the path. Each segment is its own element, so the strokes of overlapping segments add up as the layers of the
 // core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k. Zoomed out, a stage pixel
@@ -18,13 +18,13 @@ using Windows.UI;
 
 namespace Loomora.WinUI.Prototype;
 
-// What the stage draws of a computed path: its strings in the order of its steps (mm from the centre of the support, the layout
-// offset included), the colour and the opacity of its spool (a null colour is the fallback red), the string diameter in mm, the
+// What the stage draws of a computed path: its strings in the order of its steps (mm from the center of the support, the layout
+// offset included), the color and the opacity of its spool (a null color is the fallback red), the string diameter in mm, the
 // resolution level (ImageEditPipeline.Resolution*), and the canvas of the job in pixels when the job has one (null: computed from
 // the frame).
 internal sealed record PathView(
     IReadOnlyList<(double Ax, double Ay, double Bx, double By)> Strings,
-    string? SpoolColour,
+    string? SpoolColor,
     double? SpoolOpacity,
     double DiameterMm,
     int Level,
@@ -32,7 +32,7 @@ internal sealed record PathView(
 
 public sealed partial class JobStage
 {
-    // The colour of the strings when the spool is unknown: the fixed string colour of NailImage.xaml.
+    // The color of the strings when the spool is unknown: the fixed string color of NailImage.xaml.
     private const string FallbackStringHex = "#C42B1C";
     private static readonly Color FallbackStringColor = Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
     private const double StringThickness = 1.5;
@@ -40,14 +40,14 @@ public sealed partial class JobStage
     // The container of the strings (the path strings of the view) and its segments: one Line each, in the container.
     private Canvas? _strings;
     private readonly List<Line> _segments = new List<Line>();
-    // The stroke of the segments: the spool's colour, with the opacity of the spool. It is made again for each new path.
+    // The stroke of the segments: the spool's color, with the opacity of the spool. It is made again for each new path.
     private SolidColorBrush? _stroke;
     private PathView? _path;
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
     private int? _lines;
-    // The placement the segments were last laid out for: the path, and the scale and the centre of the stage.
-    private (PathView Path, double Scale, double CentreX, double CentreY)? _laidOut;
+    // The placement the segments were last laid out for: the path, and the scale and the center of the stage.
+    private (PathView Path, double Scale, double CenterX, double CenterY)? _laidOut;
 
     // Shows the path of the job on the stage, or removes it (null). A path with no string draws none.
     internal void SetPath(PathView? path)
@@ -101,12 +101,12 @@ public sealed partial class JobStage
         // One Line per string of the path.
         int total = _path.Strings.Count;
         int shown = LinesShown(_lines, total);
-        (Color colour, double opacity, string hex) = StringLook(_path);
-        AutomationProperties.SetName(_strings, "Path strings, spool colour " + hex + ", opacity "
+        (Color color, double opacity, string hex) = StringLook(_path);
+        AutomationProperties.SetName(_strings, "Path strings, spool color " + hex + ", opacity "
             + opacity.ToString("0.##", CultureInfo.InvariantCulture) + ", lines shown " + shown);
         if (ViewIdPrefix.Length > 0)
             AutomationProperties.SetAutomationId(_strings, ViewIdPrefix + ".path-strings");
-        LaySegments(colour, opacity, total);
+        LaySegments(color, opacity, total);
         for (int i = 0; i < _segments.Count; i++)
             _segments[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
         // The strings are drawn on the Compute path only (the layout mode). The container stays visible with no line shown (every
@@ -114,10 +114,10 @@ public sealed partial class JobStage
         _strings.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // The opacity of a string at the current view (ReducedOpacity): the job's canvas over the stage, in pixels per millimetre.
+    // The opacity of a string at the current view (ReducedOpacity): the job's canvas over the stage, in pixels per millimeter.
     private double ViewOpacity(double opacity) => ReducedOpacity(opacity, CanvasPixelsPerMm(), MmScale);
 
-    // The canvas of the job in pixels per millimetre: the pixels per string of its resolution level over the string's diameter.
+    // The canvas of the job in pixels per millimeter: the pixels per string of its resolution level over the string's diameter.
     // Zero without a path or a diameter, which leaves the opacity unchanged.
     private double CanvasPixelsPerMm() =>
         _path is { DiameterMm: > 0 } path ? PixelsPerString(path.Level) / path.DiameterMm : 0;
@@ -143,15 +143,15 @@ public sealed partial class JobStage
 
     // Lays the strings out on the stage: one Line per string, from its start to its end. The lines are kept while the path and
     // the placement do not change, so a drag or a change of the layer does not lay them out again.
-    private void LaySegments(Color colour, double opacity, int total)
+    private void LaySegments(Color color, double opacity, int total)
     {
         if (_strings == null || _path == null)
             return;
         if (_laidOut is { } laid && ReferenceEquals(laid.Path, _path) && laid.Scale == MmScale
-            && laid.CentreX == CentreX && laid.CentreY == CentreY)
+            && laid.CenterX == CenterX && laid.CenterY == CenterY)
             return;
         if (_laidOut is not { } previous || !ReferenceEquals(previous.Path, _path) || _stroke == null)
-            _stroke = new SolidColorBrush(colour);
+            _stroke = new SolidColorBrush(color);
         // The opacity depends on the view as well as on the path: a zoom out stacks more strings on each stage pixel.
         _stroke.Opacity = ViewOpacity(opacity);
         // The segments: the missing ones are added to the container, the extra ones are removed.
@@ -178,22 +178,22 @@ public sealed partial class JobStage
             line.Y2 = to.Y;
             line.Stroke = _stroke;
         }
-        _laidOut = (_path, MmScale, CentreX, CentreY);
+        _laidOut = (_path, MmScale, CenterX, CenterY);
     }
 
-    // The colour, the opacity and the text of the colour of the strings: the spool's colour (the fallback red when it is not
+    // The color, the opacity and the text of the color of the strings: the spool's color (the fallback red when it is not
     // known), and the spool's opacity, else opaque, clamped to 0 to 1.
-    private static (Color Colour, double Opacity, string Hex) StringLook(PathView path)
+    private static (Color Color, double Opacity, string Hex) StringLook(PathView path)
     {
-        Color? colour = ColourOf(path.SpoolColour);
+        Color? color = ColorOf(path.SpoolColor);
         double alpha = path.SpoolOpacity is { } value && double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 1;
-        if (colour is { } known)
-            return (known, alpha, path.SpoolColour!);
+        if (color is { } known)
+            return (known, alpha, path.SpoolColor!);
         return (FallbackStringColor, alpha, FallbackStringHex);
     }
 
-    // A colour written "#rrggbb" (the hex digits of either case), or null when the text is not one.
-    internal static Color? ColourOf(string? hex)
+    // A color written "#rrggbb" (the hex digits of either case), or null when the text is not one.
+    internal static Color? ColorOf(string? hex)
     {
         if (hex is not { Length: 7 } || hex[0] != '#')
             return null;

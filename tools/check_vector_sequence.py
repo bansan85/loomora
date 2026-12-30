@@ -8,7 +8,7 @@ from the spec text, not from the core code:
     different nails at least min_distance_um apart, and no other nail lies closer to the string than
     the nail radius plus half the string diameter (requirements section 3.1).
   - FR-003 (spec 010): a string lies inside the shape or on its outline. The tolerance is one
-    micrometre, inclusive (research R-13).
+    micrometer, inclusive (research R-13).
   - FR-009 (spec 010): each step leaves the nail where the previous step reached.
 
 Each violation is printed with its rule and its step index. Exit status: 0 when every step passes,
@@ -20,7 +20,7 @@ Usage:
 
 --selftest writes sequence documents with known answers and runs this file on each of them.
 
-Sequence document (JSON, every length an integer number of micrometres):
+Sequence document (JSON, every length an integer number of micrometers):
   {
     "min_distance_um": 1000,
     "string_diameter_um": 200,
@@ -122,14 +122,14 @@ def test_string_crossing_hole_is_rejected(workdir: Path) -> None:
     expect_rejected(run_checker(workdir, "crossing-hole", sequence_document(nails, [(0, 1)])), "FR-003")
 
 
-def test_string_one_micrometre_outside_is_accepted(workdir: Path) -> None:
-    """Nails 1 micrometre below the bottom side: the string is on the outline within the tolerance."""
+def test_string_one_micrometer_outside_is_accepted(workdir: Path) -> None:
+    """Nails 1 micrometer below the bottom side: the string is on the outline within the tolerance."""
     nails = [[10000, -1], [40000, -1]]
     expect_accepted(run_checker(workdir, "outside-1um", sequence_document(nails, [(0, 1)])))
 
 
-def test_string_two_micrometres_outside_is_rejected(workdir: Path) -> None:
-    """Nails 2 micrometres below the bottom side: the string is outside the tolerance (FR-003)."""
+def test_string_two_micrometers_outside_is_rejected(workdir: Path) -> None:
+    """Nails 2 micrometers below the bottom side: the string is outside the tolerance (FR-003)."""
     nails = [[10000, -2], [40000, -2]]
     expect_rejected(run_checker(workdir, "outside-2um", sequence_document(nails, [(0, 1)])), "FR-003")
 
@@ -141,7 +141,7 @@ def test_broken_continuity_is_rejected(workdir: Path) -> None:
 
 
 def test_chord_below_minimum_distance_is_rejected(workdir: Path) -> None:
-    """Two nails 500 micrometres apart, under the minimum distance of 1000 micrometres (spec 006 FR-002)."""
+    """Two nails 500 micrometers apart, under the minimum distance of 1000 micrometers (spec 006 FR-002)."""
     nails = [[10000, 10000], [10500, 10000]]
     expect_rejected(run_checker(workdir, "short-chord", sequence_document(nails, [(0, 1)])), "FR-002")
 
@@ -149,8 +149,8 @@ def test_chord_below_minimum_distance_is_rejected(workdir: Path) -> None:
 SELFTEST_CASES: Final = (
     test_valid_sequence_is_accepted,
     test_string_crossing_hole_is_rejected,
-    test_string_one_micrometre_outside_is_accepted,
-    test_string_two_micrometres_outside_is_rejected,
+    test_string_one_micrometer_outside_is_accepted,
+    test_string_two_micrometers_outside_is_rejected,
     test_broken_continuity_is_rejected,
     test_chord_below_minimum_distance_is_rejected,
 )
@@ -199,7 +199,7 @@ class Sequence:
 def integer_of(value: object, what: str) -> int:
     """Return value when it is an integer (a boolean is not), else raise SequenceError."""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise SequenceError(f"{what} must be an integer number of micrometres")
+        raise SequenceError(f"{what} must be an integer number of micrometers")
     return value
 
 

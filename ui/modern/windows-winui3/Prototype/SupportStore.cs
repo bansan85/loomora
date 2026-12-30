@@ -19,7 +19,7 @@ internal static unsafe class SupportStore
 {
     private const int ErrCapacity = -2; // LOOMORA_ERR_CAPACITY
     private const string FreeSilhouette = "CSV coordinates";
-    // The colour of a new support.
+    // The color of a new support.
     public const string DefaultBackground = "#ffffff";
 
     // The names of the shapes of the panel and the "shape" tokens of the shape module.
@@ -115,7 +115,7 @@ internal static unsafe class SupportStore
             uint id = root.TryGetProperty("id", out JsonElement idElement) && idElement.TryGetUInt32(out uint value) ? value : 0;
             string name = Text(root, "name") ?? string.Empty;
             bool is3D = Text(root, "kind") == "3d";
-            string background = NormaliseColour(Text(root, "background")) ?? DefaultBackground;
+            string background = NormalizeColor(Text(root, "background")) ?? DefaultBackground;
             double width = 200, height = 200;
             if (root.TryGetProperty("dimensions", out JsonElement dimensions) && dimensions.ValueKind == JsonValueKind.Object)
             {
@@ -210,17 +210,17 @@ internal static unsafe class SupportStore
         JsonElement parameters = element.TryGetProperty("params", out JsonElement p) ? p : default;
         bool own = parameters.ValueKind == JsonValueKind.Object && Text(parameters, "shape") != null;
 
-        // The position: stored in the parameters of a zone this application made, else the centre of the placed
-        // polyline. The polyline a free silhouette keeps is the one around its centre.
+        // The position: stored in the parameters of a zone this application made, else the center of the placed
+        // polyline. The polyline a free silhouette keeps is the one around its center.
         double x = own ? Number(parameters, "x_mm") ?? 0 : bounds.X + bounds.Width / 2;
         double y = own ? Number(parameters, "y_mm") ?? 0 : bounds.Y + bounds.Height / 2;
-        double[] centred = new double[placed.Length];
+        double[] centered = new double[placed.Length];
         for (int i = 0; i + 1 < placed.Length; i += 2)
         {
-            centred[i] = placed[i] - x;
-            centred[i + 1] = placed[i + 1] - y;
+            centered[i] = placed[i] - x;
+            centered[i + 1] = placed[i + 1] - y;
         }
-        ShapeSpec spec = ReadShape(element, centred, Math.Max(bounds.Width, 0.01), Math.Max(bounds.Height, 0.01), out double[]? polyline);
+        ShapeSpec spec = ReadShape(element, centered, Math.Max(bounds.Width, 0.01), Math.Max(bounds.Height, 0.01), out double[]? polyline);
         return new ZoneItem(0, spec, polyline, x, y);
     }
 
@@ -311,11 +311,11 @@ internal static unsafe class SupportStore
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    // ---- the colour ----
+    // ---- the color ----
 
-    // The colour as the file stores it: "#RRGGBB" with the letter case typed. Null for any other text: the # sign
+    // The color as the file stores it: "#RRGGBB" with the letter case typed. Null for any other text: the # sign
     // and exactly six hexadecimal digits are required (no space, no short form, no alpha).
-    public static string? NormaliseColour(string? text)
+    public static string? NormalizeColor(string? text)
     {
         if (text == null || text.Length != 7 || text[0] != '#')
             return null;
@@ -329,12 +329,12 @@ internal static unsafe class SupportStore
         return text;
     }
 
-    // A line of colour `line` reads on a fill of colour `fill` when their contrast ratio is at least 3:1 (the WCAG threshold for
-    // graphics). A line that does not read takes black or white instead, whichever reads better on the fill: only its colour
+    // A line of color `line` reads on a fill of color `fill` when their contrast ratio is at least 3:1 (the WCAG threshold for
+    // graphics). A line that does not read takes black or white instead, whichever reads better on the fill: only its color
     // changes, never its style or its meaning.
     public static Windows.UI.Color LineOn(Windows.UI.Color fill, Windows.UI.Color line) => Reads(fill, line) ? line : Contrasting(fill);
 
-    // True when a line of colour `line` reads on a fill of colour `fill` (a contrast ratio of at least 3:1).
+    // True when a line of color `line` reads on a fill of color `fill` (a contrast ratio of at least 3:1).
     private static bool Reads(Windows.UI.Color fill, Windows.UI.Color line) => Contrast(Luminance(fill), Luminance(line)) >= 3;
 
     // Black or white, whichever contrasts more with `fill`.
@@ -344,14 +344,14 @@ internal static unsafe class SupportStore
         return Contrast(background, 0) >= Contrast(background, 1) ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
     }
 
-    // The colour of the outline of a support of colour `fill`: the accent colour when it reads on the fill, else black or white.
-    internal static Windows.UI.Color OutlineColour(Windows.UI.Color fill, Windows.UI.Color accent) =>
+    // The color of the outline of a support of color `fill`: the accent color when it reads on the fill, else black or white.
+    internal static Windows.UI.Color OutlineColor(Windows.UI.Color fill, Windows.UI.Color accent) =>
         Reads(fill, accent) ? accent : Contrasting(fill);
 
-    // The relative luminance of a colour (WCAG 2), in 0 to 1.
-    private static double Luminance(Windows.UI.Color colour)
+    // The relative luminance of a color (WCAG 2), in 0 to 1.
+    private static double Luminance(Windows.UI.Color color)
     {
-        return 0.2126 * Linear(colour.R) + 0.7152 * Linear(colour.G) + 0.0722 * Linear(colour.B);
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
     }
 
     private static double Linear(byte channel)
@@ -467,7 +467,7 @@ internal static unsafe class SupportStore
         return null;
     }
 
-    // The closed polyline of one shape (flat x, y pairs in mm, origin at the centre of the bounding box), or null with
+    // The closed polyline of one shape (flat x, y pairs in mm, origin at the center of the bounding box), or null with
     // the refusal of the module in `problem`.
     public static double[]? Resolve(ShapeSpec spec, double[]? polyline, out string? problem)
     {

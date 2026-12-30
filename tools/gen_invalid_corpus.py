@@ -239,7 +239,7 @@ def _():
 
 
 @case("warning", "warn.origin_offset", severity="warning", entry="frames/1/frame.json",
-      note="the outline (and its nails) is shifted by 10 mm: bounding-box centre not at the origin")
+      note="the outline (and its nails) is shifted by 10 mm: bounding-box center not at the origin")
 def _():
     return pf.basic_project(offset=(10, 0)).build()
 
@@ -552,7 +552,7 @@ def _():
     return p.build()
 
 
-@case("invalid", "nail.outside_frame", "exclusion", entry="frames/1/layouts/1/nails.json", note="nail 7 at the centre of an exclusion")
+@case("invalid", "nail.outside_frame", "exclusion", entry="frames/1/layouts/1/nails.json", note="nail 7 at the center of an exclusion")
 def _():
     p = pf.basic_project()
     hole = OrderedDict([("type", "rectangle"), ("params", OrderedDict()),

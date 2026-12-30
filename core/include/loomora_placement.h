@@ -14,7 +14,7 @@
    False, a Delaunay mesh keeps no nail on that outline. Its optional support_edge_rule boolean
    (true when absent) turns off the minimum distance to the outline of the support when false: the
    minimum distance then holds between nails only, and every nail still lies in the outline. Its
-   optional layout_offset object (x_mm, y_mm, finite, in mm from the centre of the support, y up)
+   optional layout_offset object (x_mm, y_mm, finite, in mm from the center of the support, y up)
    gives the offset of the layout for the run: a layout that is not stored yet has none in the
    editor. Without it the stored offset of the layout is used, and no shift when the layout is not
    stored. */
@@ -28,7 +28,7 @@ extern "C" {
 /* The result of a run: the nails and the JSON report (data-model.md section 4). */
 typedef struct loomora_placement loomora_placement;
 
-/* A point of an outline or an exclusion, in millimetres, frame convention: the origin at the centre of
+/* A point of an outline or an exclusion, in millimeters, frame convention: the origin at the center of
    the bounding box, X to the right, Y up. */
 typedef struct {
     double x;
@@ -91,7 +91,7 @@ LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const lo
    LOOMORA_ERR_INVALID for a NULL editor, input, output, params_json or outline, or a params_json that is
    not UTF-8; LOOMORA_ERR_INVALID_ITEM for a rule refused, with the JSON name of the first refused member in
    `field` (NUL-terminated, truncated to field_cap - 1; for example "density.percent", "computed_name",
-   "image", "count"); LOOMORA_ERR_CANCELLED when `progress` returns non-zero (no partial output);
+   "image", "count"); LOOMORA_ERR_CANCELED when `progress` returns non-zero (no partial output);
    LOOMORA_ERR_INTERNAL when memory runs out. `field` may be NULL when field_cap is 0. `progress` is
    called as described in research R10: done is the number of nails accepted, total the requested count. */
 LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_input *in,
@@ -124,7 +124,7 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 
 /* Writes up to cap records of the result, in generation order (id 1 to N, kind 1, 2 or 3, flags 0 or
-   LOOMORA_NAIL_FLAG_CORNER for a corner nail of the motif method, the 3D fields zero, positions quantised to
+   LOOMORA_NAIL_FLAG_CORNER for a corner nail of the motif method, the 3D fields zero, positions quantized to
    0.001 mm), and returns the number written. Returns
    LOOMORA_ERR_CAPACITY when cap is smaller than the count (nothing is written), LOOMORA_ERR_INVALID for a
    NULL handle, or for a NULL buf when the result has nails and cap holds them. */
@@ -170,7 +170,7 @@ typedef struct {
 } loomora_solid_ring;
 
 /* The solid shapes of a gray raster, in the frame of loomora_placement_input: the origin at the
-   centre of the width_mm by height_mm box, X to the right, Y up, in millimetres. The raster is
+   center of the width_mm by height_mm box, X to the right, Y up, in millimeters. The raster is
    gray_width by gray_height pixels, row 0 at the top, in gray_len bytes, which must be gray_width *
    gray_height. A pixel below 128 is solid, as the vector run and the motif run trace it, so the
    shapes are the same. The sides are from 1 to 4096 pixels, and the frame sizes are finite, above 0
@@ -179,8 +179,8 @@ typedef struct {
    Each shape is an outer ring, counter-clockwise, followed by its holes, clockwise. The rings of a
    shape are consecutive, and the shapes come in the order of the lowest, then leftmost, vertex of
    their outer rings. A ring has 3 points or more. Filled with the even-odd rule, the rings give the
-   solid area. Each point is a whole number of micrometres, in millimetres. Two consecutive points
-   can be equal only when a pixel is under 1 micrometre.
+   solid area. Each point is a whole number of micrometers, in millimeters. Two consecutive points
+   can be equal only when a pixel is under 1 micrometer.
 
    The points go to `points` (cap_points loomora_point) and the rings to `rings` (cap_rings
    loomora_solid_ring). `point_count` and `ring_count` (each may be NULL) are set on 0 and on

@@ -381,15 +381,15 @@ public sealed partial class PositioningPage : Page
         string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(Session.Title) + "-template",
                                                        "PDF document", ".pdf");
         if (path == null)
-            return; // a cancelled picker is not an error
+            return; // a canceled picker is not an error
         string name = "\"" + System.IO.Path.GetFileName(path) + "\"";
         _busy = true;
         ApplyState();
         try
         {
             SessionResult result = await Session.ExportTemplateAsync(path, source, TemplateSettingsOf());
-            if (result.Cancelled)
-                Notify("Export of the nail template to " + name + " cancelled. " + result.Unchanged);
+            if (result.Canceled)
+                Notify("Export of the nail template to " + name + " canceled. " + result.Unchanged);
             else if (!result.Succeeded)
                 Notice.Error("Export of the nail template to " + name, result.Reason, result.Unchanged,
                              NailExports.NextStep(result.Code));
@@ -424,8 +424,8 @@ public sealed partial class PositioningPage : Page
             SessionResult made = await Session.ExportTemplateAsync(temporary, source, TemplateSettingsOf());
             if (!made.Succeeded)
             {
-                if (made.Cancelled)
-                    Notify("Printing of the nail template cancelled. " + made.Unchanged);
+                if (made.Canceled)
+                    Notify("Printing of the nail template canceled. " + made.Unchanged);
                 else
                     Notice.Error("Printing of the nail template", made.Reason, made.Unchanged,
                                  NailExports.NextStep(made.Code));
@@ -468,8 +468,8 @@ public sealed partial class PositioningPage : Page
         try
         {
             SessionResult result = await Session.ExportNailFileAsync(path, source, format, feed);
-            if (result.Cancelled)
-                Notify("Export of the nail file to " + name + " cancelled. " + result.Unchanged);
+            if (result.Canceled)
+                Notify("Export of the nail file to " + name + " canceled. " + result.Unchanged);
             else if (!result.Succeeded)
                 Notice.Error("Export of the nail file to " + name, result.Reason, result.Unchanged,
                              NailExports.NextStep(result.Code));

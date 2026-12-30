@@ -7,7 +7,7 @@
 //   enum class PolygonShape: kSquares, kDiamonds, kHoneycomb
 //   struct Motif with the fields pattern, hatching (angle_deg as a double, step_um), triangulation
 //     (spacing_um), polygonal (shape, cell_size_um) and eulerian (spacing_um). Every length is an
-//     integer count of micrometres (ADR 0034).
+//     integer count of micrometers (ADR 0034).
 //   enum class RefusalCode (the closed list of T013), const char *refusal_token(RefusalCode)
 //   struct Refusal with the fields code and reason (the English text of data-model.md section 3)
 //   bool parse_motif(const std::string &json, Motif &out, Refusal &refusal), the members of the
@@ -27,8 +27,8 @@
 // A lattice placement returns the nodes inside the bounding box of the outer outline and the edges
 // between them. place_motif refuses with no_string_fits (V4) when no string fits the shape. A
 // lattice edge fits when both its ends lie inside the shape or on its outline (1 um) and its middle
-// lies inside. The tests use the 50 mm square of the quickstart, centred on the origin, in
-// micrometres: [-25000, 25000].
+// lies inside. The tests use the 50 mm square of the quickstart, centered on the origin, in
+// micrometers: [-25000, 25000].
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -49,7 +49,7 @@ namespace {
 
 const double kPi = 3.14159265358979323846;
 
-// The square of side_mm centred on the origin, without hole.
+// The square of side_mm centered on the origin, without hole.
 placement::SolidShape square_shape(double side_mm) {
     const double h = side_mm / 2.0;
     const Point corners[4] = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
@@ -127,7 +127,7 @@ void require_refusal_part(const placement::Refusal &r, placement::RefusalCode co
 
 std::int64_t abs64(std::int64_t v) { return v < 0 ? -v : v; }
 
-// Length of an edge in micrometres, computed from the rounded ends of the edge.
+// Length of an edge in micrometers, computed from the rounded ends of the edge.
 double edge_length_um(const placement::MotifPlacement &p, const placement::MotifEdge &e) {
     const placement::MotifNail &a = p.nails[e.from];
     const placement::MotifNail &b = p.nails[e.to];
@@ -190,7 +190,7 @@ bool same_placement(const placement::MotifPlacement &a, const placement::MotifPl
     return true;
 }
 
-// The offsets of the hatching lines along the normal of the lines, in micrometres, in increasing
+// The offsets of the hatching lines along the normal of the lines, in micrometers, in increasing
 // order. Each line has two nails with the same offset (2 um tolerance), so the sorted nails come in
 // pairs.
 std::vector<double> line_offsets(const placement::MotifPlacement &p, double angle_deg) {
@@ -211,15 +211,15 @@ std::vector<double> line_offsets(const placement::MotifPlacement &p, double angl
     return lines;
 }
 
-// Consecutive lines are step_um apart (2 um tolerance) and the set is centred on the origin.
-void require_lines_centred_and_step_apart(const std::vector<double> &lines, double step_um) {
+// Consecutive lines are step_um apart (2 um tolerance) and the set is centered on the origin.
+void require_lines_centered_and_step_apart(const std::vector<double> &lines, double step_um) {
     REQUIRE(lines.size() >= 2);
     for (std::size_t i = 0; i + 1 < lines.size(); ++i)
         REQUIRE(std::fabs((lines[i + 1] - lines[i]) - step_um) <= 2.0);
     REQUIRE(std::fabs(lines.front() + lines.back()) <= 2.0);
 }
 
-bool has_node_at_centre(const placement::MotifPlacement &p) {
+bool has_node_at_center(const placement::MotifPlacement &p) {
     for (std::size_t i = 0; i < p.nails.size(); ++i) {
         if (p.nails[i].x_um == 0 && p.nails[i].y_um == 0)
             return true;
@@ -280,7 +280,7 @@ TEST_CASE("test_motif_refuses_more_than_three_decimals", "[placement][motif]") {
         require_refusal(r, placement::RefusalCode::kTooManyDecimals,
                         "hatching.step_mm has more than 3 decimals");
     }
-    SECTION("three decimals are accepted, to the micrometre") {
+    SECTION("three decimals are accepted, to the micrometer") {
         REQUIRE(placement::parse_motif(
             "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":2.125}}", m, r));
         REQUIRE(m.hatching.step_um == 2125);
@@ -312,10 +312,10 @@ TEST_CASE("test_motif_refuses_foreign_member", "[placement][motif]") {
         require_refusal_part(r, placement::RefusalCode::kParameterOutOfRange, "triangulation.spacing_mm");
     }
     SECTION("an unknown member of the motif object") {
-        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"hatching\",\"colour\":\"red\","
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"hatching\",\"color\":\"red\","
                                              "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}",
                                              m, r));
-        require_refusal_part(r, placement::RefusalCode::kForeignMember, "colour");
+        require_refusal_part(r, placement::RefusalCode::kForeignMember, "color");
     }
 }
 
@@ -573,7 +573,7 @@ TEST_CASE("test_motif_mismatch_eulerian_spacing", "[placement][motif]") {
 
 // ---- Placement of the four patterns (research R-03 to R-07) ----
 
-TEST_CASE("test_hatching_lines_are_centred_and_step_apart", "[placement][motif]") {
+TEST_CASE("test_hatching_lines_are_centered_and_step_apart", "[placement][motif]") {
     // The 50 mm solid square of quickstart Q-1 (the layout's 40 outline nails of spec US1 are the
     // run's input, not the placement's), with a 5 mm step and a 2 mm minimum distance.
     SECTION("horizontal lines") {
@@ -583,7 +583,7 @@ TEST_CASE("test_hatching_lines_are_centred_and_step_apart", "[placement][motif]"
         REQUIRE(p.nails.size() == 20);
         const std::vector<double> lines = line_offsets(p, 0.0);
         REQUIRE(lines.size() == 10);
-        require_lines_centred_and_step_apart(lines, 5000.0);
+        require_lines_centered_and_step_apart(lines, 5000.0);
         // Each line joins the left side and the right side of the square.
         for (std::size_t i = 0; i < p.nails.size(); ++i)
             REQUIRE((p.nails[i].x_um == 25000 || p.nails[i].x_um == -25000));
@@ -595,12 +595,12 @@ TEST_CASE("test_hatching_lines_are_centred_and_step_apart", "[placement][motif]"
         REQUIRE(p.nails.size() == 28);
         const std::vector<double> lines = line_offsets(p, 45.0);
         REQUIRE(lines.size() == 14);
-        require_lines_centred_and_step_apart(lines, 5000.0);
+        require_lines_centered_and_step_apart(lines, 5000.0);
     }
 }
 
 TEST_CASE("test_hatching_parts_stop_at_holes", "[placement][motif]") {
-    // A 10 mm hole at the centre. The lines at -2.5 mm and 2.5 mm cross it, and each gives two
+    // A 10 mm hole at the center. The lines at -2.5 mm and 2.5 mm cross it, and each gives two
     // parts.
     placement::SolidShape shape = square_shape(50.0);
     shape.holes.push_back(rectangle(-5.0, -5.0, 5.0, 5.0));
@@ -693,7 +693,7 @@ TEST_CASE("test_triangulation_outline_sides_are_edges", "[placement][motif]") {
 
 namespace {
 
-// True when a nail of the placement lies at these micrometres.
+// True when a nail of the placement lies at these micrometers.
 bool has_nail_at(const placement::MotifPlacement &p, std::int64_t x_um, std::int64_t y_um) {
     for (std::size_t i = 0; i < p.nails.size(); ++i) {
         if (p.nails[i].x_um == x_um && p.nails[i].y_um == y_um)
@@ -855,17 +855,17 @@ TEST_CASE("test_squares_spacing_equals_cell_size", "[placement][motif]") {
             ++inside;
     }
     REQUIRE(inside == 40);
-    // A node lies at the centre of the lattice (research R-07).
-    REQUIRE(has_node_at_centre(p));
+    // A node lies at the center of the lattice (research R-07).
+    REQUIRE(has_node_at_center(p));
 }
 
-TEST_CASE("test_diamonds_edge_within_one_micrometre", "[placement][motif]") {
+TEST_CASE("test_diamonds_edge_within_one_micrometer", "[placement][motif]") {
     const placement::MotifPlacement p = place_ok(
         square_shape(50.0), polygonal_motif(placement::PolygonShape::kDiamonds, 10000), 2000);
     REQUIRE_FALSE(p.edges.empty());
     for (std::size_t i = 0; i < p.edges.size(); ++i)
         REQUIRE(std::fabs(edge_length_um(p, p.edges[i]) - 10000.0) <= 1.0);
-    REQUIRE(has_node_at_centre(p));
+    REQUIRE(has_node_at_center(p));
 }
 
 TEST_CASE("test_honeycomb_edge_equals_cell_size", "[placement][motif]") {
@@ -897,7 +897,7 @@ TEST_CASE("test_motif_is_deterministic", "[placement][motif]") {
 // ---- An image of several outer rings is placed as a whole (R-03, R-07) ----
 
 // Two 20 mm squares, one at the origin and one at (30, 30), in mm: the image two_squares of the reference vectors.
-// Its bounding box over both outer rings is [0, 50] by [0, 50], so its centre is (25, 25).
+// Its bounding box over both outer rings is [0, 50] by [0, 50], so its center is (25, 25).
 placement::SolidShape two_squares() {
     placement::SolidShape shape;
     shape.outers.push_back(rectangle(0.0, 0.0, 20.0, 20.0));
@@ -915,7 +915,7 @@ bool in_two_squares(const placement::MotifNail &n) {
 }
 
 TEST_CASE("test_hatching_of_two_outer_rings_shares_one_family", "[placement][motif]") {
-    // 7 mm step: the box height is 50 mm, so 7 lines centred on y = 25 mm, at 4, 11, 18, 25, 32, 39 and 46 mm. The
+    // 7 mm step: the box height is 50 mm, so 7 lines centered on y = 25 mm, at 4, 11, 18, 25, 32, 39 and 46 mm. The
     // lines at 4, 11 and 18 cross the first square and those at 32, 39 and 46 cross the second one. A family of its
     // own for each square would put 2 lines on each square.
     const placement::MotifPlacement p = place_ok(two_squares(), hatching_motif(0.0, 7000), 2000);
@@ -943,7 +943,7 @@ TEST_CASE("test_hatching_of_two_outer_rings_stops_at_a_hole", "[placement][motif
 }
 
 TEST_CASE("test_polygonal_of_two_outer_rings_shares_one_lattice", "[placement][motif]") {
-    // One lattice of 10 mm squares centred on (25, 25) mm has its nodes at 5, 15, 25, 35 and 45 mm. The first square
+    // One lattice of 10 mm squares centered on (25, 25) mm has its nodes at 5, 15, 25, 35 and 45 mm. The first square
     // holds the nodes at 5 and 15 in x and y, the second one those at 35 and 45: 4 nails and 4 edges in each.
     const placement::MotifPlacement p =
         place_ok(two_squares(), polygonal_motif(placement::PolygonShape::kSquares, 10000), 2000);

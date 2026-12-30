@@ -7,7 +7,7 @@
     xmlns:pages="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
-        <!-- The outline of a support is solid, filled with the colour of the support. Its stroke and its thickness are the support
+        <!-- The outline of a support is solid, filled with the color of the support. Its stroke and its thickness are the support
              outline of DrawingStyle, through SupportItem (OutlineStroke, OutlineThickness): the same drawing as the editor's preview. -->
         <DataTemplate x:Key="SupportItemTemplate">
             <Grid Style="{StaticResource ListRow}">
@@ -88,7 +88,7 @@
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="The nails sit on a support." Style="{StaticResource SubtitleTextBlockStyle}"
                                    TextWrapping="Wrap" />
-                        <TextBlock Text="A support is the board your nails go into. Give it a shape, a size and a colour."
+                        <TextBlock Text="A support is the board your nails go into. Give it a shape, a size and a color."
                                    Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock Text="Press + to add your first support." Style="{StaticResource Hint}" />
                     </StackPanel>
@@ -254,7 +254,7 @@
                          AutomationProperties.AutomationId="supports.shape-problem-notice" />
 
                 <!-- The workbench: one stage of the support for both sub-tabs, and beside it the sub-tabs over the rail they show. Shape
-                     draws the support alone, at scale and filled with its colour, read only. Fixed nails adds the nailing area and the
+                     draws the support alone, at scale and filled with its color, read only. Fixed nails adds the nailing area and the
                      nails of the chosen set (ShowFixedStageAsync). -->
                 <Grid x:Name="Workbench" Grid.Row="1" ColumnSpacing="24" RowSpacing="12">
                     <Grid.ColumnDefinitions>
@@ -315,7 +315,7 @@
                         <ScrollViewer x:Name="OptionsScroll" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel x:Name="EditorPanel" Spacing="16" Margin="2,0,12,0">
-                                <TextBlock Text="Set the name, the colour and the size of the support."
+                                <TextBlock Text="Set the name, the color and the size of the support."
                                            Style="{StaticResource Lead}" />
                                 <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
                                            Text="No preview for CSV coordinates: the outline comes from a CSV file."
@@ -332,24 +332,24 @@
                                              AutomationProperties.AutomationId="supports.name-box" />
                                 </Grid>
 
-                                <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
-                                     and the hex text of the colour. -->
-                                <Grid x:Name="ColourRow" RowSpacing="4">
+                                <!-- The color of the support, as on the Spools page: the button opens the color picker, and shows the swatch
+                                     and the hex text of the color. -->
+                                <Grid x:Name="ColorRow" RowSpacing="4">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="Colour" Style="{StaticResource FieldLabel}" />
-                                    <Button x:Name="ColourButton" Grid.Row="1" Tag="window" Click="Colour_Click"
+                                    <TextBlock Text="Color" Style="{StaticResource FieldLabel}" />
+                                    <Button x:Name="ColorButton" Grid.Row="1" Tag="window" Click="Color_Click"
                                             HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                            AutomationProperties.Name="Colour"
-                                            AutomationProperties.HelpText="Opens the colour picker. The support takes the colour you confirm."
-                                            AutomationProperties.AutomationId="supports.colour-button">
+                                            AutomationProperties.Name="Color"
+                                            AutomationProperties.HelpText="Opens the color picker. The support takes the color you confirm."
+                                            AutomationProperties.AutomationId="supports.color-button">
                                         <StackPanel Orientation="Horizontal" Spacing="12">
-                                            <Border x:Name="ColourSwatch" Width="24" Height="24" CornerRadius="4"
+                                            <Border x:Name="ColorSwatch" Width="24" Height="24" CornerRadius="4"
                                                     BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
-                                            <TextBlock x:Name="ColourHex" VerticalAlignment="Center"
-                                                       AutomationProperties.AutomationId="supports.colour-hex-text" />
+                                            <TextBlock x:Name="ColorHex" VerticalAlignment="Center"
+                                                       AutomationProperties.AutomationId="supports.color-hex-text" />
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -414,7 +414,7 @@
                                         </StackPanel>
 
                                         <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
-                                             and its centre. -->
+                                             and its center. -->
                                         <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
                                             <Grid x:Name="ZoneSupportRow" RowSpacing="4">
                                                 <Grid.RowDefinitions>
@@ -445,7 +445,7 @@
                                                         <RowDefinition Height="Auto" />
                                                         <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
-                                                    <TextBlock Text="X (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                                    <TextBlock Text="X (mm from the center)" Style="{StaticResource FieldLabel}" />
                                                     <Border x:Name="ZoneXFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                                                         <NumberBox x:Name="ZoneXBox" Value="0"
                                                                    SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone X (mm)"
@@ -457,7 +457,7 @@
                                                         <RowDefinition Height="Auto" />
                                                         <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
-                                                    <TextBlock Text="Y (mm from the centre)" Style="{StaticResource FieldLabel}" />
+                                                    <TextBlock Text="Y (mm from the center)" Style="{StaticResource FieldLabel}" />
                                                     <Border x:Name="ZoneYFrame" Grid.Row="1" Style="{StaticResource RailFieldFrame}">
                                                         <NumberBox x:Name="ZoneYBox" Value="0"
                                                                    SpinButtonPlacementMode="Compact" AutomationProperties.Name="Zone Y (mm)"
@@ -544,7 +544,7 @@
                                         <StackPanel Spacing="16">
                                             <NumberBox x:Name="FixedGridSpacingBox" Header="Grid spacing (mm)" SmallChange="0.5"
                                                        SpinButtonPlacementMode="Compact" ValueChanged="FixedNumber_ValueChanged" Visibility="Collapsed"
-                                                       AutomationProperties.Name="Grid spacing in millimetres"
+                                                       AutomationProperties.Name="Grid spacing in millimeters"
                                                        AutomationProperties.AutomationId="supports.fixed-grid-spacing-number" />
 
                                             <!-- The sizes and the details of the shape, as the shape panel of the Shape tab. The Shape dropdown
@@ -563,11 +563,11 @@
                                                 </Grid.ColumnDefinitions>
                                                 <NumberBox x:Name="FixedOffsetXBox" Header="X (mm)" SmallChange="0.1"
                                                            SpinButtonPlacementMode="Compact"
-                                                           AutomationProperties.Name="Nailing area x offset in millimetres"
+                                                           AutomationProperties.Name="Nailing area x offset in millimeters"
                                                            AutomationProperties.AutomationId="supports.fixed-area-offset-x-number" />
                                                 <NumberBox x:Name="FixedOffsetYBox" Grid.Column="1" Header="Y (mm)" SmallChange="0.1"
                                                            SpinButtonPlacementMode="Compact"
-                                                           AutomationProperties.Name="Nailing area y offset in millimetres"
+                                                           AutomationProperties.Name="Nailing area y offset in millimeters"
                                                            AutomationProperties.AutomationId="supports.fixed-area-offset-y-number" />
                                             </Grid>
                                         </StackPanel>
@@ -582,7 +582,7 @@
                                                        AutomationProperties.AutomationId="supports.fixed-count-number" />
                                             <NumberBox x:Name="FixedDiameterBox" Header="Diameter (mm)" SmallChange="0.1"
                                                        SpinButtonPlacementMode="Compact"
-                                                       AutomationProperties.Name="Nail diameter in millimetres"
+                                                       AutomationProperties.Name="Nail diameter in millimeters"
                                                        AutomationProperties.AutomationId="supports.fixed-diameter-number" />
                                             <!-- The header and the accessible name are set by InitFixedNails. -->
                                             <NumberBox x:Name="FixedMinDistanceBox" SmallChange="0.1"

@@ -1,7 +1,7 @@
 // What the model headers share: size limits of the data model, text patterns, enum helpers and
 // the way a rule violation is recorded.
 //
-// The model structs are plain data (no behaviour beyond small helpers): the project editor, the
+// The model structs are plain data (no behavior beyond small helpers): the project editor, the
 // reader, the writer and the validator all use them directly. Every struct has a check function
 // `check_<struct>(item, entry, report)` that adds one error Issue per violated rule of
 // data-model.md (nothing when the item is valid) and never throws (apart from std::bad_alloc).

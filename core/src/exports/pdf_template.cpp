@@ -1,11 +1,11 @@
 // The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
 //
-// Geometry, in millimetres of paper. The drawing is the bounding box of the outline at the scale
+// Geometry, in millimeters of paper. The drawing is the bounding box of the outline at the scale
 // (the box of the options without a nailing area), its bottom left corner at (0, 0), and the origin
 // of the template is its middle. A tile is a window of the page: the printable area, the page less
 // the print margin on each edge (there is no glue margin: gluing is done by the overlap only). The
-// windows advance by the window size less the overlap, so two neighbouring tiles share `overlap`
-// millimetres. The number of tiles along an axis is the smallest one whose windows cover the
+// windows advance by the window size less the overlap, so two neighboring tiles share `overlap`
+// millimeters. The number of tiles along an axis is the smallest one whose windows cover the
 // drawing: one when the drawing fits the window, else ceil((extent - overlap) / (window -
 // overlap)), at least 2.
 //
@@ -43,9 +43,9 @@ const double kMaxMarginMm = 50.0; // the print margin, on each edge of the page
 const double kEpsilon = 1e-9; // absorbs the rounding of the quotient of the tile count
 const double kNumberSizePt = 6.0;       // the nail numbers
 const double kNumberGapMm = 0.5;        // clearance between a nail and its number, on the paper
-const double kNumberHalfHeightMm = 1.5; // bounds the glyphs of a number above and below its centre
+const double kNumberHalfHeightMm = 1.5; // bounds the glyphs of a number above and below its center
 const double kGlyphEm = 1.1;            // bounds the advance of a glyph: Helvetica advances are about 1 em at most
-const double kCapHeightEm = 0.718;      // Helvetica capital height: a number is centred on its capitals
+const double kCapHeightEm = 0.718;      // Helvetica capital height: a number is centered on its capitals
 
 struct PageSize {
     double width_mm;
@@ -72,8 +72,8 @@ struct Plan {
     double window_height_mm;
     double step_x_mm;        // distance between the origins of two tiles, on the drawing
     double step_y_mm;
-    double centre_x_mm;      // the centre of the box of the outline, in the frame of the nails: the origin
-    double centre_y_mm;
+    double center_x_mm;      // the center of the box of the outline, in the frame of the nails: the origin
+    double center_y_mm;
     double extent_width_mm;  // the box of the outline at the scale. The origin is at its middle
     double extent_height_mm;
     double scale;            // scale_percent / 100
@@ -90,10 +90,10 @@ double tiles_along(double extent, double window, double overlap) {
     return std::max(2.0, std::ceil((extent - overlap) / step - kEpsilon));
 }
 
-// A point of an outline, in millimetres in the frame of the nails.
+// A point of an outline, in millimeters in the frame of the nails.
 typedef std::pair<double, double> MmPoint;
 
-// The bounding box of an outline, in millimetres in the frame of the nails.
+// The bounding box of an outline, in millimeters in the frame of the nails.
 struct Bounds {
     double min_x;
     double min_y;
@@ -102,7 +102,7 @@ struct Bounds {
 };
 
 // The outline of the sheets: the outline of the nailing area or, without one, the corners of the
-// box of the options, centred on the origin.
+// box of the options, centered on the origin.
 std::vector<MmPoint> outline_of(const TemplateOptions &options,
                                 const TemplateNailingArea &nailing_area) {
     if (!nailing_area.outline.empty())
@@ -154,8 +154,8 @@ Plan make_plan(const TemplateOptions &options, const Bounds &box) {
     plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
     plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
     plan.scale = options.scale_percent / 100.0;
-    plan.centre_x_mm = (box.min_x + box.max_x) / 2;
-    plan.centre_y_mm = (box.min_y + box.max_y) / 2;
+    plan.center_x_mm = (box.min_x + box.max_x) / 2;
+    plan.center_y_mm = (box.min_y + box.max_y) / 2;
     plan.extent_width_mm = (box.max_x - box.min_x) * plan.scale;
     plan.extent_height_mm = (box.max_y - box.min_y) * plan.scale;
 
@@ -169,24 +169,24 @@ Plan make_plan(const TemplateOptions &options, const Bounds &box) {
     return plan;
 }
 
-// A nail in drawing coordinates (paper millimetres at the scale), with its number.
+// A nail in drawing coordinates (paper millimeters at the scale), with its number.
 struct DrawnNail {
     double x;
     double y;
     double radius;
     std::string number;
-    double number_mm; // a bound on the width of the number, paper millimetres
+    double number_mm; // a bound on the width of the number, paper millimeters
 };
 
 double to_points(double mm) { return mm * kPointsPerMm; }
 
-// The drawing point of a point of the frame: the centre of the box goes to the middle of the drawing.
+// The drawing point of a point of the frame: the center of the box goes to the middle of the drawing.
 MmPoint to_drawing(const Plan &plan, double x, double y) {
-    return MmPoint((x - plan.centre_x_mm) * plan.scale + plan.extent_width_mm / 2,
-                   (y - plan.centre_y_mm) * plan.scale + plan.extent_height_mm / 2);
+    return MmPoint((x - plan.center_x_mm) * plan.scale + plan.extent_width_mm / 2,
+                   (y - plan.center_y_mm) * plan.scale + plan.extent_height_mm / 2);
 }
 
-// One overlap band: the dashed outline of the rectangle (x, y, width, height), in millimetres of the page.
+// One overlap band: the dashed outline of the rectangle (x, y, width, height), in millimeters of the page.
 void overlap_band(Content &content, double x, double y, double width, double height) {
     content.comment("overlap band");
     content.stroke_rect(to_points(x), to_points(y), to_points(width), to_points(height));
@@ -265,7 +265,7 @@ std::vector<std::string> wrap_caption(const std::string &text, std::size_t capac
     return lines;
 }
 
-// The nail in drawing millimetres. A position that is not finite or a negative diameter is refused with the index
+// The nail in drawing millimeters. A position that is not finite or a negative diameter is refused with the index
 // of the nail.
 DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &nail) {
     if (!(std::isfinite(nail.x) && std::isfinite(nail.y) && std::isfinite(nail.diameter) && nail.diameter >= 0)) {
@@ -274,10 +274,10 @@ DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &na
         message += ": x and y must be finite and the diameter a number of 0 or more";
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
     }
-    const MmPoint centre = to_drawing(plan, nail.x, nail.y);
+    const MmPoint center = to_drawing(plan, nail.x, nail.y);
     DrawnNail d;
-    d.x = centre.first;
-    d.y = centre.second;
+    d.x = center.first;
+    d.y = center.second;
     d.radius = nail.diameter * plan.scale / 2;
     d.number = nail.number;
     d.number_mm = literal_bytes(nail.number) * kNumberSizePt * kGlyphEm / kPointsPerMm;
@@ -285,7 +285,7 @@ DrawnNail drawn_nail(const Plan &plan, std::size_t index, const TemplateNail &na
 }
 
 // What the sheets of one template share: the options, the plan, the outline and the nails in
-// drawing millimetres, and the nailing area name.
+// drawing millimeters, and the nailing area name.
 struct Drawing {
     TemplateOptions options;
     Plan plan;
@@ -298,7 +298,7 @@ struct Drawing {
 struct Tile {
     std::uint64_t column;
     std::uint64_t row;
-    double origin_x_mm; // lower left corner of the window, in drawing millimetres
+    double origin_x_mm; // lower left corner of the window, in drawing millimeters
     double origin_y_mm;
     double shift_x_mm;
     double shift_y_mm;
@@ -338,7 +338,7 @@ bool may_meet_window(const DrawnNail &nail, const Plan &plan, const Tile &tile) 
 }
 
 // The circles of the nails and their numbers, for the nails that may meet the window of the tile. The number
-// starts right of the circle and its capitals are centred on the nail.
+// starts right of the circle and its capitals are centered on the nail.
 void draw_nails(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
     for (std::size_t i = 0; i < drawing.nails.size(); ++i) {
@@ -366,13 +366,13 @@ void draw_crosshair(Content &content, const Drawing &drawing, const Tile &tile) 
     content.cross(to_points(x + tile.shift_x_mm), to_points(y + tile.shift_y_mm), to_points(kMarkArmMm));
 }
 
-// The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
-// tile. The zone on the left and at the bottom is the first `overlap` millimetres of the window, the one on
-// the right and at the top the last ones (the same drawing as the neighbour's). None when the overlap is 0.
+// The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighboring
+// tile. The zone on the left and at the bottom is the first `overlap` millimeters of the window, the one on
+// the right and at the top the last ones (the same drawing as the neighbor's). None when the overlap is 0.
 void draw_bands(Content &content, const Drawing &drawing, const Tile &tile) {
     const Plan &plan = drawing.plan;
     const double overlap = drawing.options.overlap_mm;
-    // The window on the page, in millimetres: from the margin to the page less the margin.
+    // The window on the page, in millimeters: from the margin to the page less the margin.
     const double left = plan.margin_mm;
     const double bottom = plan.margin_mm;
     const double right = plan.page_width_mm - plan.margin_mm;
@@ -530,7 +530,7 @@ void write_nail_template(const TemplateOptions &options, const std::vector<Templ
             writer.object(page_num, body);
             kids.push_back(page_num);
             if (progress && !progress(index + 1, total))
-                throw FormatError(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+                throw FormatError(LOOMORA_ERR_CANCELED, "the progress callback stopped the export");
         }
     }
 

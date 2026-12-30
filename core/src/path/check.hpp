@@ -28,7 +28,7 @@ struct Checked {
     format::model::NailTable nails;
     std::size_t start;              // index in nails of the start nail (0 when the request names none)
     double min_distance_mm;         // layouts.<id>.min_distance_mm, or the rule of the anchored set
-    format::json::Document compute; // compute.json, normalised by the jobs module (image adjustments, research D2)
+    format::json::Document compute; // compute.json, normalized by the jobs module (image adjustments, research D2)
     std::uint32_t frame = 0;
     std::uint32_t layout = 0;       // the layout of the job, 0 with anchored nails
     std::uint32_t image = 0;

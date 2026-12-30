@@ -6,8 +6,8 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
 
-// The millimetre rulers of a drawing stage (the Composition tab and the support editor): a band on the top edge and one
-// on the left edge, marked from the centre of the drawing (0 mm) with a label every fifth mark. The step between two marks is
+// The millimeter rulers of a drawing stage (the Composition tab and the support editor): a band on the top edge and one
+// on the left edge, marked from the center of the drawing (0 mm) with a label every fifth mark. The step between two marks is
 // 10 mm at the usual scale; a stage that zooms (StageView) gets a finer step when zoomed in and a coarser one when zoomed out,
 // so that the marks are never closer than MinMarkSpacingPx. The elements belong to the stage's XAML (one rectangle per band,
 // one path for the ticks, one canvas for the labels); this class only fills them. Thread affinity: the UI thread.
@@ -29,7 +29,7 @@ internal sealed class MmRulers
     private readonly Canvas _labels;
 
     // The marks are rebuilt only when the stage's size, the position of 0 mm or the scale changes (this key).
-    private (double Width, double Height, double CentreX, double CentreY, double Scale) _key = (-1, -1, 0, 0, -1);
+    private (double Width, double Height, double CenterX, double CenterY, double Scale) _key = (-1, -1, 0, 0, -1);
 
     internal MmRulers(Rectangle top, Rectangle left, Path ticks, Canvas labels)
     {
@@ -39,13 +39,13 @@ internal sealed class MmRulers
         _labels = labels;
     }
 
-    // Draws the rulers for a stage of `width` x `height` px whose 0 mm is at (centreX, centreY), at `mmScale` px per mm (positive).
+    // Draws the rulers for a stage of `width` x `height` px whose 0 mm is at (centerX, centerY), at `mmScale` px per mm (positive).
     // The y labels grow upwards: y is up in mm, as on the stage (StageMapping).
-    internal void Render(double width, double height, double centreX, double centreY, double mmScale)
+    internal void Render(double width, double height, double centerX, double centerY, double mmScale)
     {
-        if ((width, height, centreX, centreY, mmScale) == _key)
+        if ((width, height, centerX, centerY, mmScale) == _key)
             return;
-        _key = (width, height, centreX, centreY, mmScale);
+        _key = (width, height, centerX, centerY, mmScale);
         _top.Width = width;
         _top.Height = TopPx;
         _left.Width = LeftPx;
@@ -60,14 +60,14 @@ internal sealed class MmRulers
         double step = StepMm(mmScale);
         double stepPx = step * mmScale;
         // The visible marks, as multiples of the step (k times the step), from the first one at or after each edge of the stage.
-        for (int k = (int)System.Math.Ceiling(-centreX / stepPx); k * stepPx <= width - centreX; k++)
+        for (int k = (int)System.Math.Ceiling(-centerX / stepPx); k * stepPx <= width - centerX; k++)
         {
-            double x = centreX + k * stepPx;
+            double x = centerX + k * stepPx;
             AddMark(ticks, k, step, new Point(x, TopPx - (k % 5 == 0 ? 10 : 5)), new Point(x, TopPx), x + 3, 3);
         }
-        for (int k = (int)System.Math.Ceiling((centreY - height) / stepPx); k * stepPx <= centreY; k++)
+        for (int k = (int)System.Math.Ceiling((centerY - height) / stepPx); k * stepPx <= centerY; k++)
         {
-            double y = StageMapping.PixelY(centreY, k * step, mmScale);
+            double y = StageMapping.PixelY(centerY, k * step, mmScale);
             AddMark(ticks, k, step, new Point(LeftPx - (k % 5 == 0 ? 10 : 5), y), new Point(LeftPx, y), 3, y - 2);
         }
         _ticks.Data = ticks;

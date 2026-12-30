@@ -11,7 +11,7 @@ namespace Loomora.WinUI.Session;
 internal sealed partial class ProjectSession
 {
     // Computes the nails on a worker thread with the editor. `progress` receives (placed, requested) on the UI context;
-    // cancelling `cancel` stops the run at its next progress report (LOOMORA_ERR_CANCELLED, no nails).
+    // canceling `cancel` stops the run at its next progress report (LOOMORA_ERR_CANCELED, no nails).
     public async Task<PlacementRunOutcome> RunPlacementAsync(PlacementRequest request, Action<ulong, ulong>? progress,
                                                             CancellationToken cancel)
     {

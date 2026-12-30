@@ -1,4 +1,4 @@
-// The drawing of a spool (SpoolIcon.xaml): its string takes the colour of the spool, the rest follows the theme.
+// The drawing of a spool (SpoolIcon.xaml): its string takes the color of the spool, the rest follows the theme.
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -15,7 +15,7 @@ public sealed partial class SpoolIcon : UserControl
         InitializeComponent();
     }
 
-    // The colour of the string wound on the spool.
+    // The color of the string wound on the spool.
     public Brush? WoundString
     {
         get => (Brush?)GetValue(WoundStringProperty);

@@ -37,7 +37,7 @@ internal enum ExportResults
 // The Transfer page: the profile, the results choice and the checked results (ids of results of the project).
 internal sealed record ExportTransfer(ExportProfile Profile, ExportResults Results, IReadOnlyList<uint> Checked);
 
-// The Positioning page template: paper, output, printer (empty: the first system printer), margin and overlap in millimetres.
+// The Positioning page template: paper, output, printer (empty: the first system printer), margin and overlap in millimeters.
 internal sealed record ExportTemplate(ExportPaper Paper, ExportOutput Output, string Printer, double MarginMm, double OverlapMm);
 
 // The Positioning page nail file: its format and the feed rate of the G-code format.

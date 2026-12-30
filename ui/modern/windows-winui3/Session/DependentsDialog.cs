@@ -27,7 +27,7 @@ internal static class DependentsDialog
     // Runs `call` (the editor call, which gets the editor handle and confirm_dependents) on the session
     // with the confirmation: nothing is asked when no result depends on the change. `description` is the
     // change in words, for example "Removing the frame \"Heart\"", and `title` the dialog title (null for
-    // "Remove the dependent results?"). A result that is Cancelled was refused by the person: nothing changed
+    // "Remove the dependent results?"). A result that is Canceled was refused by the person: nothing changed
     // and nothing is to be reported. A question refused because another dialog is open is a refusal with its reason.
     internal static async Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
                                                         int kind, uint id, DependentsChange change, string description, string? title = null)

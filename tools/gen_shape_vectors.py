@@ -11,7 +11,7 @@ and the generator fails when they disagree, so the reference does not depend on 
 The geometry follows the contract of the module (the shapes of section 3.2 of the requirements):
 
   - the outline is drawn in its own units, then stretched (not scaled uniformly) to the bounding box of the
-    support, centred at the origin; y points up (the frame of the support, spec 002 FR-015);
+    support, centered at the origin; y points up (the frame of the support, spec 002 FR-015);
   - a regular shape (circle, square, regular polygon, star, crescent) fills a square whose side is the shorter
     of width and height; the others fill width x height;
   - rectangle and square are already in mm: only the corner radius (a percentage of the shorter side) matters;
@@ -19,7 +19,7 @@ The geometry follows the contract of the module (the shapes of section 3.2 of th
     The clover has `petals` petals (n). The petal at angle x from its axis has radius cos x - cot(alpha) |sin x|
     with alpha = pi / (2 n). The clover takes the largest petal radius.
     The drop is x = sin t sin^m(t/2), y = cos t: the tip at the top, the round end at the bottom. The crescent is the unit disc minus a disc of
-    radius `crescent_percent` % centred `offset_percent` % to the right. The heart is x = 16 sin^3 t,
+    radius `crescent_percent` % centered `offset_percent` % to the right. The heart is x = 16 sin^3 t,
     y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (the cleft at the top, the tip at the bottom).
 
 The output is core/tests/shape/shape_reference.json: the cases (the JSON parameters of loomora_shape_resolve
@@ -107,7 +107,7 @@ def cases():
     out.append(case("star 4 points inner 1 (minimum)", "star", 200, 200, points=4, inner_percent=1))
     out.append(case("star 50 points inner 99 (maximum)", "star", 2000, 2000, points=50, inner_percent=99))
     out.append(case("star 7 points inner 38 from 300x200", "star", 300, 200, points=7, inner_percent=38))
-    # clover: 3 to 20 petals, the petals meet at the centre.
+    # clover: 3 to 20 petals, the petals meet at the center.
     out.append(case("clover 3 (minimum)", "clover", 200, 200, petals=3))
     for n in (3, 4, 5):
         out.append(case("clover %d" % n, "clover", 200, 200, petals=n))
@@ -123,7 +123,7 @@ def cases():
                     offset_percent=2))
     out.append(case("crescent 50 60 (minimum size)", "crescent", 10, 10, crescent_percent=50,
                     offset_percent=60))
-    # free silhouette: a polyline in mm, centred, scaled only when a size is given
+    # free silhouette: a polyline in mm, centered, scaled only when a size is given
     l_shape = [[0, 0], [60, 0], [60, 20], [20, 20], [20, 80], [0, 80]]
     out.append({"name": "free L as given", "params": {"shape": "free", "polyline": l_shape}})
     out.append({"name": "free L scaled to 120x160",
@@ -230,7 +230,7 @@ def clover_integral(alpha, x_end):
 
 def natural_clover(n):
     """The clover of n petals: the petal at angle x from its axis has radius cos x - cot(alpha) |sin x|,
-    alpha = pi / (2 n), zero beyond |x| = alpha (each petal is two circle arcs through the centre)."""
+    alpha = pi / (2 n), zero beyond |x| = alpha (each petal is two circle arcs through the center)."""
     alpha = math.pi / (2 * n)
     cot = math.cos(alpha) / math.sin(alpha)
 
@@ -249,7 +249,7 @@ def natural_clover(n):
 
 def segment(radius, half_angle):
     """Area of a circular segment of half-angle `half_angle` and the distance of its centroid from the
-    centre of the circle, along the axis of the segment."""
+    center of the circle, along the axis of the segment."""
     area = radius * radius * (half_angle - math.sin(half_angle) * math.cos(half_angle))
     dist = 4 * radius * math.sin(half_angle) ** 3 / (3 * (2 * half_angle - math.sin(2 * half_angle)))
     return area, dist
@@ -308,7 +308,7 @@ def natural_crescent(rp, dp):
 # ---- the expected values of a case ------------------------------------------------------------------------
 
 def stretch(nat, width, height):
-    """The natural shape stretched to width x height, centred at the origin."""
+    """The natural shape stretched to width x height, centered at the origin."""
     x0, y0, x1, y1 = nat.box
     dx, dy = x1 - x0, y1 - y0
     sx, sy = width / dx, height / dy
@@ -376,7 +376,7 @@ def build():
         "generator": "tools/gen_shape_vectors.py --write (do not edit by hand)",
         "description": "Expected area, centroid and bounding box of the resolved outline of each shape, "
                        "computed from closed forms and dense numeric integration of the ideal curve, "
-                       "independently of the C++ code. y points up; the origin is the centre of the box; "
+                       "independently of the C++ code. y points up; the origin is the center of the box; "
                        "width_mm and height_mm are the extents of the resolved outline (a regular shape "
                        "is square).",
         "tolerances": {

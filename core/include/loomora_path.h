@@ -72,7 +72,7 @@ LOOMORA_API int64_t loomora_path_job_nail_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_step_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
                                                 size_t count, loomora_step *out);
-/* One piece of the string, in millimetres, in the frame of the support (the centre is the origin, X to the right, Y up):
+/* One piece of the string, in millimeters, in the frame of the support (the center is the origin, X to the right, Y up):
    (ax, ay) is where the string leaves the effective circle of the first nail, (bx, by) where it reaches the second. */
 typedef struct loomora_path_segment {
     double ax;

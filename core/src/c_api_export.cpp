@@ -92,8 +92,8 @@ std::vector<TemplateNail> template_nails(const loomora_nail *nails, const char *
         n.x = nails[i].x;
         n.y = nails[i].y;
         n.diameter = nails[i].diameter;
-        const bool labelled = labels != nullptr && labels[i] != nullptr;
-        n.number = labelled ? label_text(labels[i], nails[i].id) : decimal_text(nails[i].id);
+        const bool labeled = labels != nullptr && labels[i] != nullptr;
+        n.number = labeled ? label_text(labels[i], nails[i].id) : decimal_text(nails[i].id);
         list.push_back(n);
     }
     return list;

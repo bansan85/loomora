@@ -17,7 +17,7 @@ struct loomora_placement {
     std::string report;
 };
 
-// The handle of a result: the records of loomora_nail (each with the diameter in millimetres) and the
+// The handle of a result: the records of loomora_nail (each with the diameter in millimeters) and the
 // report. May throw std::bad_alloc.
 loomora_placement *new_placement_handle(const loomora::placement::Result &result, double diameter_mm);
 

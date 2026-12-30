@@ -1,5 +1,5 @@
 // The number fields of a page, each with the check its value must pass before the value is taken. A field that holds a value
-// out of range gets a frame in the error colour (the FieldFrame style of App.xaml) and its message as its help text. The box
+// out of range gets a frame in the error color (the FieldFrame style of App.xaml) and its message as its help text. The box
 // has no bound of its own: nothing is clamped, the check decides, so a value out of range stays visible and flagged.
 using System;
 using System.Collections.Generic;
@@ -82,7 +82,7 @@ internal sealed class FieldGate
         return box.Visibility == Visibility.Visible && frame.Visibility == Visibility.Visible;
     }
 
-    // Frames the field in the error colour with the message as its help text. A field that takes its value has neither. A disabled
+    // Frames the field in the error color with the message as its help text. A field that takes its value has neither. A disabled
     // field keeps the reason its page gave it as its help text (a run in progress), so only its frame is set.
     internal static void Mark(NumberBox box, Border frame, string? problem)
     {

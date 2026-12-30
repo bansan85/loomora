@@ -185,7 +185,7 @@ inline std::vector<Text> texts(const std::vector<Operator> &ops) {
 }
 
 // The stroked paths of a content stream, in order. A path ends at its S. Operators that are not m, l, c, h or S
-// (q, re, W, n, colours, text) do not belong to a path and are skipped.
+// (q, re, W, n, colors, text) do not belong to a path and are skipped.
 inline std::vector<Path> paths(const std::vector<Operator> &ops) {
     std::vector<Path> out;
     Path current = Path();

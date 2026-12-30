@@ -1,7 +1,7 @@
 // Path computation, geometry (spec 006): see geometry.hpp.
 //
-// Positions and radii are integer micrometres; the tangent points and the tangent lengths are computed in double
-// and rounded to whole micrometres (research D3). Only <cmath> is used.
+// Positions and radii are integer micrometers; the tangent points and the tangent lengths are computed in double
+// and rounded to whole micrometers (research D3). Only <cmath> is used.
 #include "path/geometry.hpp"
 
 #include <cmath>
@@ -34,8 +34,8 @@ bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotat
     // section 6.2).
     const bool external = from_rotation == to_rotation;
 
-    const double dx = static_cast<double>(to.centre.x - from.centre.x);
-    const double dy = static_cast<double>(to.centre.y - from.centre.y);
+    const double dx = static_cast<double>(to.center.x - from.center.x);
+    const double dy = static_cast<double>(to.center.y - from.center.y);
     const double r1 = static_cast<double>(from.radius);
     const double r2 = static_cast<double>(to.radius);
     const double d2 = dx * dx + dy * dy;
@@ -43,7 +43,7 @@ bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotat
     // Unit normal m of the tangent line at the departure point: m . u = s / D with s = r1 - r2 (external) or
     // r1 + r2 (internal), and the sine of the tangent angle h = +L / D for a clockwise departure, -L / D for a
     // counter-clockwise one, where L is the tangent length. A tangent exists only when L^2 = D^2 - s^2 is positive:
-    // an internal tangent needs the centres farther apart than the sum of the radii (research D5).
+    // an internal tangent needs the centers farther apart than the sum of the radii (research D5).
     const double s = external ? r1 - r2 : r1 + r2;
     const double length2 = d2 - s * s;
     if (!(length2 > 0.0))
@@ -60,19 +60,19 @@ bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotat
     // The string leaves the first circle at c1 + r1 m. It reaches the second circle at c2 + r2 m (external, same
     // normal) or at c2 - r2 m (internal, opposite normal).
     const double sign2 = external ? 1.0 : -1.0;
-    out.leave.x = from.centre.x + round_half_away(r1 * mx);
-    out.leave.y = from.centre.y + round_half_away(r1 * my);
-    out.arrive.x = to.centre.x + round_half_away(sign2 * r2 * mx);
-    out.arrive.y = to.centre.y + round_half_away(sign2 * r2 * my);
+    out.leave.x = from.center.x + round_half_away(r1 * mx);
+    out.leave.y = from.center.y + round_half_away(r1 * my);
+    out.arrive.x = to.center.x + round_half_away(sign2 * r2 * mx);
+    out.arrive.y = to.center.y + round_half_away(sign2 * r2 * my);
     out.length_um = round_half_away(std::sqrt(length2));
     return true;
 }
 
-double arc_angle(const Point &centre, const Point &arrival, const Point &departure, Rotation rotation) {
-    const double ax = static_cast<double>(arrival.x - centre.x);
-    const double ay = static_cast<double>(arrival.y - centre.y);
-    const double bx = static_cast<double>(departure.x - centre.x);
-    const double by = static_cast<double>(departure.y - centre.y);
+double arc_angle(const Point &center, const Point &arrival, const Point &departure, Rotation rotation) {
+    const double ax = static_cast<double>(arrival.x - center.x);
+    const double ay = static_cast<double>(arrival.y - center.y);
+    const double bx = static_cast<double>(departure.x - center.x);
+    const double by = static_cast<double>(departure.y - center.y);
 
     // The counter-clockwise angle from the arrival direction to the departure direction, in [0, 2 pi).
     double turn = std::atan2(ax * by - ay * bx, ax * bx + ay * by);

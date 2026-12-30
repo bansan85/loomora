@@ -37,7 +37,7 @@ namespace gpu {
 namespace {
 
 // Limits of the GPU buffers (data-model.md, research D10). A search holds at most kMaxLines lines,
-// so the steps buffer has kMaxLines + 1 records. Each micrometre value and the canvas extent stay
+// so the steps buffer has kMaxLines + 1 records. Each micrometer value and the canvas extent stay
 // below kCoordinateLimit (layout.hlsli).
 const std::size_t kMaxLines = 100000;
 const std::int64_t kCoordinateLimit = std::int64_t(1) << 28;
@@ -199,7 +199,7 @@ struct HostData {
     std::vector<std::uint32_t> target_mask; // bit 31 the mask, bits 0 to 23 the target layers
     std::vector<std::uint64_t>
         transmit; // T[k] in Q32 for k layers, k from 0 to the largest layer count
-    std::vector<std::int32_t> nail_records; // centre x, centre y, radius, padding, per nail
+    std::vector<std::int32_t> nail_records; // center x, center y, radius, padding, per nail
     std::vector<std::uint32_t>
         admissible;                   // the admissibility bits of AdmissibilityTable::export_bits
     std::uint32_t args[kArgWords];    // constant words, the batch line limit is set per batch
@@ -254,11 +254,11 @@ HostData prepare(const GreedyInput &input) {
     host.nail_records.reserve(4 * input.nails.size());
     for (std::size_t n = 0; n < input.nails.size(); ++n) {
         const NailGeometry &nail = input.nails[n];
-        require(within_coordinate(nail.centre.x) && within_coordinate(nail.centre.y),
-                "nail centre");
+        require(within_coordinate(nail.center.x) && within_coordinate(nail.center.y),
+                "nail center");
         require(nail.radius >= 0 && within_coordinate(nail.radius), "nail radius");
-        host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.x));
-        host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.y));
+        host.nail_records.push_back(static_cast<std::int32_t>(nail.center.x));
+        host.nail_records.push_back(static_cast<std::int32_t>(nail.center.y));
         host.nail_records.push_back(static_cast<std::int32_t>(nail.radius));
         host.nail_records.push_back(0);
     }
@@ -325,7 +325,7 @@ struct GpuSearch::Impl {
     std::size_t nail_count;
     std::vector<GreedyStep> steps;
     std::size_t lines;
-    std::uint64_t length;    // string length in micrometres
+    std::uint64_t length;    // string length in micrometers
     std::uint64_t error_sum; // Q32 units, the sum of the gaps over the mask
     std::uint64_t masked;    // number of masked pixels
     StopReason stop;         // kStopNone while the run can go on, then the final reason
@@ -550,13 +550,13 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
             broken = true;
             throw;
         }
-        const bool cancelled =
+        const bool canceled =
             outcome.drawn > 0 && callback != nullptr && callback(user, lines, max_lines) != 0;
         if (outcome.done) {
             stop = outcome.reason;
             return stop;
         }
-        if (cancelled && lines < max_lines) {
+        if (canceled && lines < max_lines) {
             stop = kStopUser;
             return stop;
         }

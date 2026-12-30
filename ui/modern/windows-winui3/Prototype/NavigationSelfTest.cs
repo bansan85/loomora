@@ -1,5 +1,5 @@
 // The checks of the navigation rules that need no UI: which tab is not available and why, when an open editor can be
-// left, the colour of the Spools icon on each theme, and the section a new project opens. Called by Settings.SelfTest. Each failing
+// left, the color of the Spools icon on each theme, and the section a new project opens. Called by Settings.SelfTest. Each failing
 // check is added to the list as a sentence.
 using System.Collections.Generic;
 using System.Linq;
@@ -17,7 +17,7 @@ internal static class NavigationSelfTest
         CheckEditorLeave(failures);
         CheckCommits(failures);
         CheckReturnToList(failures);
-        CheckSpoolIconColour(failures);
+        CheckSpoolIconColor(failures);
         CheckStartSection(failures);
         CheckStringSection(failures);
     }
@@ -43,13 +43,13 @@ internal static class NavigationSelfTest
         Expect(failures, FirstRunFlow.StartSection == "supports", "a new project opens the Supports page");
     }
 
-    // The Spools icon is mid-grey on the light theme and white on the dark theme, with no other colour (ShellWindow.SpoolSvg).
-    private static void CheckSpoolIconColour(List<string> failures)
+    // The Spools icon is mid-gray on the light theme and white on the dark theme, with no other color (ShellWindow.SpoolSvg).
+    private static void CheckSpoolIconColor(List<string> failures)
     {
         string light = ShellWindow.SpoolSvg(false);
         string dark = ShellWindow.SpoolSvg(true);
         Expect(failures, light.Contains("#555555") && !light.Contains("#FFFFFF"),
-               "the Spools icon must be mid-grey (#555555) on the light theme");
+               "the Spools icon must be mid-gray (#555555) on the light theme");
         Expect(failures, dark.Contains("#FFFFFF") && !dark.Contains("#555555"),
                "the Spools icon must be white (#FFFFFF) on the dark theme");
     }

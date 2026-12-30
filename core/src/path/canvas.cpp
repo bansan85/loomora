@@ -66,7 +66,7 @@ Polygon oriented(const Polygon &p, bool positive) {
     return out;
 }
 
-// An edge of a polygon in doubled micrometres (so that pixel centres, at odd multiples of half a pixel, are
+// An edge of a polygon in doubled micrometers (so that pixel centers, at odd multiples of half a pixel, are
 // integers), with ay < by. w is +1 when the polygon goes up the edge (y increasing) and -1 when it goes down.
 struct Edge {
     std::int64_t ax;
@@ -128,7 +128,7 @@ std::int64_t layers_of_luma(std::uint32_t luma, std::uint64_t c_q32) {
 
 CanvasSize canvas_size(std::int64_t width_um, std::int64_t height_um, std::int64_t string_diameter_um,
                        Resolution level) {
-    // pixel = e / k: k = 1 standard, k = 2 high quality (rounded to the nearest micrometre), k = 0.5 low memory.
+    // pixel = e / k: k = 1 standard, k = 2 high quality (rounded to the nearest micrometer), k = 0.5 low memory.
     std::int64_t pixel = string_diameter_um;
     if (level == kHighQuality)
         pixel = (string_diameter_um + 1) / 2;
@@ -174,7 +174,7 @@ std::vector<std::uint8_t> box_resample(const std::vector<std::uint8_t> &src, std
 }
 
 ImageWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t width_um, std::int64_t height_um) {
-    // A size of zero or less is not a frame: it is read as 1 micrometre, so that no division by zero happens.
+    // A size of zero or less is not a frame: it is read as 1 micrometer, so that no division by zero happens.
     const std::uint64_t w = width_um > 0 ? static_cast<std::uint64_t>(width_um) : 1;
     const std::uint64_t h = height_um > 0 ? static_cast<std::uint64_t>(height_um) : 1;
     ImageWindow win;
@@ -333,7 +333,7 @@ std::vector<bool> region_mask(const Region &region, const Grid &grid) {
     if (grid.nx == 0 || grid.ny == 0 || grid.pixel_um <= 0)
         return mask;
 
-    // The edges of the region, in doubled micrometres.
+    // The edges of the region, in doubled micrometers.
     std::vector<Edge> edges;
     for (std::size_t r = 0; r < region.size(); ++r) {
         const Polygon &poly = region[r];
@@ -357,9 +357,9 @@ std::vector<bool> region_mask(const Region &region, const Grid &grid) {
         }
     }
 
-    // Scanline fill, one row of pixel centres at a time. Each edge crossing the row changes the winding number of
-    // the centres to its right, from the column where it starts to the end of the row: a difference array gives
-    // the winding of every centre, and a centre is inside when the winding is not zero (nonzero rule). The edge
+    // Scanline fill, one row of pixel centers at a time. Each edge crossing the row changes the winding number of
+    // the centers to its right, from the column where it starts to the end of the row: a difference array gives
+    // the winding of every center, and a center is inside when the winding is not zero (nonzero rule). The edge
     // rule is half-open, so a vertex shared by two edges is counted once.
     const std::int64_t p = grid.pixel_um;
     const std::int64_t left2 = 2 * grid.left_um;
@@ -371,7 +371,7 @@ std::vector<bool> region_mask(const Region &region, const Grid &grid) {
             const Edge &e = edges[i];
             if (row2 < e.ay || row2 >= e.by)
                 continue;
-            // The crossing abscissa is n / d, with d > 0. The centre of column x (doubled) is left2 + (2x + 1) p;
+            // The crossing abscissa is n / d, with d > 0. The center of column x (doubled) is left2 + (2x + 1) p;
             // it lies right of the crossing when (2x + 1) m > q, with m = p d and q = n - left2 d.
             const std::int64_t d = e.by - e.ay;
             const std::int64_t n = e.ax * d + (row2 - e.ay) * (e.bx - e.ax);
@@ -439,8 +439,8 @@ std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t str
     if (hull.size() < 2 || grid.nx == 0 || grid.ny == 0 || grid.pixel_um <= 0)
         return mask;
 
-    // Each edge marks the centres within half a string of it. The box of the edge, widened by one pixel, bounds the
-    // candidates; within_segment decides, in doubled micrometres so that the centres are whole numbers (the reach is
+    // Each edge marks the centers within half a string of it. The box of the edge, widened by one pixel, bounds the
+    // candidates; within_segment decides, in doubled micrometers so that the centers are whole numbers (the reach is
     // the whole diameter in doubled units, as covers in greedy.cpp).
     const std::int64_t p = grid.pixel_um;
     const std::int64_t half = string_diameter_um / 2;
@@ -460,8 +460,8 @@ std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t str
                 const std::size_t idx = static_cast<std::size_t>(y) * grid.nx + static_cast<std::size_t>(x);
                 if (mask[idx])
                     continue;
-                const Point centre = {2 * grid.left_um + (2 * x + 1) * p, 2 * grid.top_um + (2 * y + 1) * p};
-                if (within_segment(centre, a2, b2, string_diameter_um))
+                const Point center = {2 * grid.left_um + (2 * x + 1) * p, 2 * grid.top_um + (2 * y + 1) * p};
+                if (within_segment(center, a2, b2, string_diameter_um))
                     mask[idx] = true;
             }
         }

@@ -40,7 +40,7 @@ typedef std::function<bool(std::uint64_t done, std::uint64_t total)> MachineProg
 
 // Writes the machine file of result `result` through `sink`. Throws FormatError: LOOMORA_ERR_INVALID
 // for an unknown format; LOOMORA_ERR_NOT_FOUND for an unknown result; LOOMORA_ERR_CORRUPT when the
-// stored sequence refers to a spool or a nail the result does not have; LOOMORA_ERR_CANCELLED when the
+// stored sequence refers to a spool or a nail the result does not have; LOOMORA_ERR_CANCELED when the
 // sink or the progress callback returns false. The bytes already handed to the sink are not taken back.
 void write_machine(const format::ProjectReader &reader, std::uint32_t result, int format_id,
                    const MachineOptions &options, ByteSink &sink, const MachineProgress &progress);

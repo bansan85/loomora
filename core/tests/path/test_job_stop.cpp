@@ -1,5 +1,5 @@
 // Path computation, job stop (spec 006, T066, FR-005, FR-007, FR-017; data-model.md, "Stop conditions"): a callback
-// that returns non-zero at line k cancels the run with LOOMORA_ERR_CANCELLED, keeps exactly the k lines drawn, and
+// that returns non-zero at line k cancels the run with LOOMORA_ERR_CANCELED, keeps exactly the k lines drawn, and
 // stops the job (phase stopped, stop reason user); a callback that always returns 0 runs to the line limit; a run
 // that draws no line has no step record. A spool shorter than max_length_m stops the run at the spool's length.
 // Public C API (loomora_path.h) only. Expected values come from the contract and the data model, not from the
@@ -74,7 +74,7 @@ std::string request_json(const fx::Ids &ids, uint32_t spool, uint32_t lines, uin
            "\"resolution\":\"standard\",\"start_nail\":null}";
 }
 
-// A 64 x 64 opaque RGBA8 target: a grey gradient.
+// A 64 x 64 opaque RGBA8 target: a gray gradient.
 std::vector<std::uint8_t> target_pixels() {
     const std::uint32_t side = 64;
     std::vector<std::uint8_t> rgba(side * side * 4);
@@ -147,7 +147,7 @@ TEST_CASE("path job stop: a callback returning 1 at line k keeps exactly the k l
 
     CallLog log;
     log.cancel_at = k;
-    CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == LOOMORA_ERR_CANCELLED);
+    CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == LOOMORA_ERR_CANCELED);
 
     // k + 1 calls: the preparation block (one block for 24 nails, research D6) with 0 lines, then one per line,
     // with the line limit as total; the lines drawn stay.
@@ -189,7 +189,7 @@ TEST_CASE("path job stop: a stop on the first preparation callback draws no line
     // The 24 nails make 276 pairs, one preparation block: its callback (0 lines) is the first one and asks the
     // stop. The run (the greedy) is never reached, so no line callback is made.
     CallLog log;
-    CHECK(loomora_path_job_advance(job, kLines, stop_at_once, &log) == LOOMORA_ERR_CANCELLED);
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_once, &log) == LOOMORA_ERR_CANCELED);
     REQUIRE(log.done.size() == 1u);
     CHECK(log.done[0] == 0u);
     CHECK(log.total[0] == kLines);
@@ -308,7 +308,7 @@ TEST_CASE("path job stop: a stop on the second preparation block of a multi-bloc
     CallLog stop_log;
     CHECK(loomora_path_job_advance(job, kLines, stop_at_second_call, &stop_log) == 0);
     REQUIRE(stop_log.done.size() == 1u);
-    CHECK(loomora_path_job_advance(job, kLines, stop_at_second_call, &stop_log) == LOOMORA_ERR_CANCELLED);
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_second_call, &stop_log) == LOOMORA_ERR_CANCELED);
     REQUIRE(stop_log.done.size() == 2u);
     CHECK(stop_log.done[0] == 0u);
     CHECK(stop_log.done[1] == 0u);

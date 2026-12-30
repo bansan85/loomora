@@ -40,7 +40,7 @@ const char kEdge[] =
 // The Density object of the anchored rules: blue noise at 50 %.
 const char kDensity[] = "\"density\":{\"method\":\"blue_noise\",\"percent\":50}";
 
-// A black disk of 30 % of the side, centred, on white: RGBA8, top row first.
+// A black disk of 30 % of the side, centered, on white: RGBA8, top row first.
 std::vector<std::uint8_t> solid_rgba() {
     std::vector<std::uint8_t> px(static_cast<std::size_t>(kSide) * kSide * 4u, 255);
     const double half = kSide / 2.0;

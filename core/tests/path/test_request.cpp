@@ -108,7 +108,7 @@ TEST_CASE("path request: members outside the table are not read and do not refus
     // line_count, so the default applies.
     const std::string json = request("\"lines\":7,\"nail_count\":200,\"fill_pattern\":\"hatching\",\"seed\":42,"
                                      "\"compare_strategies\":false,"
-                                     "\"least_squares\":{\"regularisation_lambda\":0.1,\"non_negative\":false}");
+                                     "\"least_squares\":{\"regularization_lambda\":0.1,\"non_negative\":false}");
     lp::Request r = {};
     std::string message;
     REQUIRE(parse(json, r, message) == 0);
@@ -246,7 +246,7 @@ TEST_CASE("path request: the refusals of a vector request carry their code", "[p
     }
     SECTION("foreign_member: the object of another pattern, an unknown member, a pairing outside the graph patterns") {
         vector_refusal("\"fill_pattern\":\"hatching\",\"triangulation\":{\"spacing_mm\":10}", "foreign_member");
-        vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"colour\":1}", "foreign_member");
+        vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"color\":1}", "foreign_member");
         vector_refusal("\"fill_pattern\":\"hatching\",\"pairing\":\"exact\"", "foreign_member");
         vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"step_mm\":5}", "foreign_member");
     }

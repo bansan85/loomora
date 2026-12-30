@@ -20,7 +20,7 @@ internal static class LatestRunnerSelfTest
         CheckFailedRun(failures);
         CheckWaitWhenIdle(failures);
         CheckWaitDuringRun(failures);
-        CheckWaitCancelled(failures);
+        CheckWaitCanceled(failures);
     }
 
     private static void CheckWaitWhenIdle(List<string> failures)
@@ -48,15 +48,15 @@ internal static class LatestRunnerSelfTest
             "a wait made during a run completes once the run and the request made during it have ended");
     }
 
-    private static void CheckWaitCancelled(List<string> failures)
+    private static void CheckWaitCanceled(List<string> failures)
     {
         var gate = new TaskCompletionSource();
         var runner = new LatestRunner(_ => gate.Task);
         _ = runner.RequestAsync();
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        Task cancelled = runner.WaitForIdleAsync(cancel.Token);
-        Expect(failures, cancelled.IsCanceled, "a wait whose token is cancelled ends cancelled");
+        Task canceled = runner.WaitForIdleAsync(cancel.Token);
+        Expect(failures, canceled.IsCanceled, "a wait whose token is canceled ends canceled");
         gate.SetResult();
     }
 

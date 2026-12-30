@@ -1,5 +1,5 @@
 // The pixel operations of the image editor, through the backend (spec 004, loomora_image.h): the mirror, the
-// rotation and the crop (loomora_image_crop_rotate) and the colour adjustments (loomora_image_adjust). Each call
+// rotation and the crop (loomora_image_crop_rotate) and the color adjustments (loomora_image_adjust). Each call
 // takes an RGBA8 image and returns a new one; the input is never changed. The work runs on a worker thread.
 //
 // The backend follows the buffer convention of the API: a call with no output buffer only measures the result
@@ -39,7 +39,7 @@ internal static class ImageOperations
         return Task.Run(() => CropRotate(source, flags, rotation, cropX, cropY, cropWidth, cropHeight));
     }
 
-    // The colour adjustments in the backend's order (blur, grayscale, brightness and contrast and gamma, threshold,
+    // The color adjustments in the backend's order (blur, grayscale, brightness and contrast and gamma, threshold,
     // invert). A neutral value skips its step; the threshold is used only when the Threshold flag is set.
     public static Task<RgbaImage> AdjustAsync(RgbaImage source, double brightness, double contrast, double gamma,
                                               double blur, int threshold, uint flags)

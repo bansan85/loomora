@@ -756,7 +756,7 @@ TEST_CASE("file sink through an absolute link to a missing file creates that fil
 }
 
 // A loop of links is not followed forever: the save ends, whatever it does with the link, and no
-// temporary file stays (POSIX reports LOOMORA_ERR_IO; Windows keeps the behaviour it had before links
+// temporary file stays (POSIX reports LOOMORA_ERR_IO; Windows keeps the behavior it had before links
 // were followed, and replaces the link).
 TEST_CASE("file sink ends on a loop of links", "[format][io][file][symlink]") {
     ScratchDir link_dir("links");

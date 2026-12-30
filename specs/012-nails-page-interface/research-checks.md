@@ -19,7 +19,7 @@ Read-only checks of research R9 (items 1 to 3), of R6, and of check 5 of task T0
 
 ## 2. Disabled look of SelectorBarItem (R9.2)
 
-**Answer.** The default template greys a disabled tab: the text and icon take the disabled foreground, the background stays transparent, and a selected tab keeps its pill in the disabled fill. This was read from the package. Nothing was rendered.
+**Answer.** The default template grays a disabled tab: the text and icon take the disabled foreground, the background stays transparent, and a selected tab keeps its pill in the disabled fill. This was read from the package. Nothing was rendered.
 
 - Package: `C:\Users\legar\.nuget\packages\microsoft.windowsappsdk.winui\2.6.5\lib\native\Microsoft.UI\Themes\generic.xaml`. The copy under `lib\net6.0-windows10.0.17763.0\Microsoft.WinUI\Themes\` is identical (checked with `cmp`). The version matches the pin of `ui/modern/windows-winui3/Loomora.WinUI.csproj`, line 81.
 - Default style `DefaultSelectorBarItemStyle`, line 23061, with its template at line 23075.
@@ -30,7 +30,7 @@ Read-only checks of research R9 (items 1 to 3), of R6, and of check 5 of task T0
 - Values per theme dictionary:
   - Default dictionary (the dark theme, white text): foreground `TextFillColorDisabledBrush`, `#5DFFFFFF` (lines 2842, 2109 and 2027). Pill `AccentFillColorDisabledBrush`, `#28FFFFFF` (lines 2832, 2146 and 2057).
   - Light dictionary: foreground `TextFillColorDisabledBrush`, `#5C000000` (lines 8571, 7835 and 7753). Pill `AccentFillColorDisabledBrush`, `#37000000` (lines 8561, 7872 and 7783).
-  - HighContrast dictionary: foreground `SystemColorGrayTextColor` (line 5698). Pill `AccentFillColorDisabledBrush`, a system colour (lines 5688 and 4938).
+  - HighContrast dictionary: foreground `SystemColorGrayTextColor` (line 5698). Pill `AccentFillColorDisabledBrush`, a system color (lines 5688 and 4938).
 
 In the default themes the disabled text has an alpha of about 36 percent. The disabled tab stays in place and is not hidden.
 

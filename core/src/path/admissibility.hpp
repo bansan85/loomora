@@ -1,5 +1,5 @@
 // Path computation, admissibility (spec 006): the nail pairs and rotations that a string may join, with the nail
-// neighbour query and the widened tangent tested against the region (FR-002, FR-022).
+// neighbor query and the widened tangent tested against the region (FR-002, FR-022).
 #ifndef LOOMORA_PATH_ADMISSIBILITY_HPP
 #define LOOMORA_PATH_ADMISSIBILITY_HPP
 
@@ -13,31 +13,31 @@
 namespace loomora {
 namespace path {
 
-// Nail in micrometres: centre, radius (half the diameter) and the corner flag of the layout nail. A corner nail takes
+// Nail in micrometers: center, radius (half the diameter) and the corner flag of the layout nail. A corner nail takes
 // no hatching part, but it stays an obstacle of the admissibility and a node of the outline. Point and Rotation come
 // from geometry.hpp. Every writer sets `corner`: the struct has no default member initializer (C++11 aggregate).
 struct NailGeometry {
-    Point centre;
+    Point center;
     std::int64_t radius;
     bool corner;
 };
 
-// Frame in micrometres: the outline and the exclusions (inner contours). Each polygon is closed and its last
+// Frame in micrometers: the outline and the exclusions (inner contours). Each polygon is closed and its last
 // point is not repeated.
 struct RegionGeometry {
     std::vector<Point> outline;
     std::vector<std::vector<Point> > exclusions;
 };
 
-// Input of the admissibility table, in micrometres (research D6).
+// Input of the admissibility table, in micrometers (research D6).
 struct AdmissibilityInput {
     RegionGeometry region;
     std::vector<NailGeometry> nails;
     std::int64_t string_diameter;  // e
-    std::int64_t min_step;         // minimum distance of two nail centres
+    std::int64_t min_step;         // minimum distance of two nail centers
 };
 
-// Admissibility of the segment from nail i to nail j (FR-002, research D6). The segment is admissible when the centres
+// Admissibility of the segment from nail i to nail j (FR-002, research D6). The segment is admissible when the centers
 // are at least min_step apart, the tangent exists, the tangent widened by e/2 + 1 um lies inside the outline and
 // crosses no exclusion, and no other nail lies within its radius plus e/2 + 1 um of the tangent. Each query is
 // computed when it is asked, from the nails and the region, with no table of bits. The nails are loaded into a
@@ -71,7 +71,7 @@ private:
 };
 
 // The tangent widened by offset on both sides with butt ends: the Clipper2 offset (delta = offset) of the
-// open path a-b (research D6). The vertices are whole micrometres.
+// open path a-b (research D6). The vertices are whole micrometers.
 std::vector<Point> widened_tangent(const Point &a, const Point &b, double offset);
 
 } // namespace path

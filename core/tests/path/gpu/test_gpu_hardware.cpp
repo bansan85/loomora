@@ -337,7 +337,7 @@ TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines
     const Clock::time_point ended = Clock::now();
     watcher.join();
 
-    CHECK(rc == LOOMORA_ERR_CANCELLED);
+    CHECK(rc == LOOMORA_ERR_CANCELED);
     REQUIRE(watch.requested); // the run reached kStopAfterLines before it ended
     const double latency = ms_between(watch.requested_at, ended);
     std::printf("stop latency on the hardware GPU: %.1f ms (SC-004 limit %.0f ms)\n", latency,

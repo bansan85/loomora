@@ -29,7 +29,7 @@ import gen_string_placements as gen  # noqa: E402
 FIXTURE_DIR = os.path.join(gen.ROOT, "tests", "placement", "composition")
 PROJECT = os.path.join(FIXTURE_DIR, "heart.loomora")
 MANIFEST = os.path.join(FIXTURE_DIR, "cases.json")
-# The coordinates of the CSV are quantised to 0.001 mm: two rounded points may be 0.0015 mm closer than the rule.
+# The coordinates of the CSV are quantized to 0.001 mm: two rounded points may be 0.0015 mm closer than the rule.
 DISTANCE_TOLERANCE_MM = 0.003
 OUTLINE_TOLERANCE_MM = 0.002
 # The image is placed on a canvas of 953 px for 200 mm: one pixel is 0.21 mm.
@@ -128,15 +128,15 @@ class StringPlacementTest(unittest.TestCase):
 
     def test_image_covers_the_zoom_of_the_string(self):
         # The crop frame of the String is larger than the image: the image covers the zoom share of the
-        # support, centred, and the rest of the frame is transparent (spec 007, data-model geometry.crop). The
+        # support, centered, and the rest of the frame is transparent (spec 007, data-model geometry.crop). The
         # image of the runs must be that one, not the image stretched over the whole support.
         expected = self.session.frame_w * self.session.zoom_percent / 100
         width, height = self.session.image_extent_mm
-        centre_x, centre_y = self.session.image_centre_mm
+        center_x, center_y = self.session.image_center_mm
         self.assertAlmostEqual(width, expected, delta=IMAGE_TOLERANCE_MM)
         self.assertAlmostEqual(height, expected, delta=IMAGE_TOLERANCE_MM)
-        self.assertAlmostEqual(centre_x, 0.0, delta=IMAGE_TOLERANCE_MM)
-        self.assertAlmostEqual(centre_y, 0.0, delta=IMAGE_TOLERANCE_MM)
+        self.assertAlmostEqual(center_x, 0.0, delta=IMAGE_TOLERANCE_MM)
+        self.assertAlmostEqual(center_y, 0.0, delta=IMAGE_TOLERANCE_MM)
 
     def test_each_case_matches_its_csv_and_report(self):
         for case in self.rows():

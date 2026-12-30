@@ -104,7 +104,7 @@ internal sealed class BlockSource<T> : IList, INotifyCollectionChanged, IItemsRa
         set => throw new NotSupportedException("The rows of a block source are read only.");
     }
 
-    // The ListView calls this when the visible range or the realised range changes: the blocks that
+    // The ListView calls this when the visible range or the realized range changes: the blocks that
     // hold the visible rows and one on each side are kept and read when missing, the others are dropped.
     public void RangesChanged(ItemIndexRange visibleRange, IReadOnlyList<ItemIndexRange> trackedItems)
     {
@@ -130,7 +130,7 @@ internal sealed class BlockSource<T> : IList, INotifyCollectionChanged, IItemsRa
             foreach (int block in outside)
                 blocks.Remove(block);
 
-        // The visible blocks first, then their neighbours.
+        // The visible blocks first, then their neighbors.
         int visibleFirst = Math.Clamp(visibleRange.FirstIndex / blockSize, 0, lastBlock);
         int visibleLast = Math.Clamp(visibleRange.LastIndex / blockSize, 0, lastBlock);
         for (int block = visibleFirst; block <= visibleLast; block++)
@@ -241,7 +241,7 @@ internal sealed class BlockSource<T> : IList, INotifyCollectionChanged, IItemsRa
         }
     }
 
-    // The shown rows of the block become the real rows (the others get them when they are realised).
+    // The shown rows of the block become the real rows (the others get them when they are realized).
     private void RaiseLoaded(int block, int first, int count)
     {
         NotifyCollectionChangedEventHandler? handler = CollectionChanged;

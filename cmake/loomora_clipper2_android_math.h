@@ -9,7 +9,7 @@
 // (clipper.engine.cpp). Every other toolchain, the Android Modern UI (NDK r30, libc++) included, does not
 // include this file.
 //
-// Adding names to namespace std is undefined behaviour in ISO C++ ([namespace.std]). A using-declaration of
+// Adding names to namespace std is undefined behavior in ISO C++ ([namespace.std]). A using-declaration of
 // functions that the C library already declares is the smallest form of it: no new function is defined, std::X
 // names the very ::X of the C library, which is what <cmath> itself does when the C99 switch is on. Only the
 // double overload of the C function is visible (the float and long double overloads of a complete <cmath> are

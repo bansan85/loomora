@@ -111,7 +111,7 @@ internal static class StringPageSelfTest
             "a String without a support must show no anchored nail");
     }
 
-    // A nail of a run is drawn as a fixed nail is: its id, its centre in mm and its diameter, in the order of the run.
+    // A nail of a run is drawn as a fixed nail is: its id, its center in mm and its diameter, in the order of the run.
     private static void CheckAnchoredNailsLayout(List<string> failures)
     {
         var nails = new[]
@@ -122,7 +122,7 @@ internal static class StringPageSelfTest
         List<LayoutNailMm> layout = StringStage.LayoutNailsOf(nails);
         Expect(failures, layout.Count == 2, "every nail of an anchored run must be drawn");
         Expect(failures, layout.Count == 2 && layout[0] == new LayoutNailMm(3, 1.5, -2, 4) && layout[1] == new LayoutNailMm(4, 0, 7.25, 4),
-            "an anchored nail must keep its id, its centre in mm and its diameter");
+            "an anchored nail must keep its id, its center in mm and its diameter");
     }
 
     // The anchored nails stay on the stage while the inputs of their run hold: the same set, image, support, frame, geometry,
@@ -193,19 +193,19 @@ internal static class StringPageSelfTest
         new ImageGeometry(0, false, false), new ImageAdjustments(0, 0, 1, 0, null, false, false, "auto"),
         new StringPlacement(100, new PlacementPoint(0, 0), new PlacementCrop(0, 0, 1, 1)), frame);
 
-    // The gray of a target is cut to the proportions of the support box, centred, so the run does not stretch it over the box. A gray
+    // The gray of a target is cut to the proportions of the support box, centered, so the run does not stretch it over the box. A gray
     // of the box's proportions keeps all its pixels.
     private static void CheckCoverGray(List<string> failures)
     {
         var wide = new PlacementGray(new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 }, 4, 2);
         PlacementGray cut = StringStage.CoverGrayOf(wide, 1, 1);
         Expect(failures, cut.Width == 2 && cut.Height == 2 && cut.Luma.SequenceEqual(new byte[] { 1, 2, 5, 6 }),
-            "a gray wider than its box must keep the centred columns of the box's proportions");
+            "a gray wider than its box must keep the centered columns of the box's proportions");
 
         var tall = new PlacementGray(new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 }, 2, 4);
         PlacementGray upright = StringStage.CoverGrayOf(tall, 1, 1);
         Expect(failures, upright.Width == 2 && upright.Height == 2 && upright.Luma.SequenceEqual(new byte[] { 2, 3, 4, 5 }),
-            "a gray taller than its box must keep the centred rows of the box's proportions");
+            "a gray taller than its box must keep the centered rows of the box's proportions");
 
         var square = new PlacementGray(new byte[16], 4, 4);
         for (int i = 0; i < square.Luma.Length; i++)
@@ -279,7 +279,7 @@ internal static class StringPageSelfTest
             "a solid image with no solid shape must give no areas, and no refusal");
     }
 
-    // The zone of a solid shape leaves its hole out: a centre inside the hole is not in the zone, and the cells around it are. The
+    // The zone of a solid shape leaves its hole out: a center inside the hole is not in the zone, and the cells around it are. The
     // minimum distance is 3 mm, so the hole lies in the band along the outline.
     private static void CheckSolidHoleOutOfZone(List<string> failures)
     {
@@ -291,11 +291,11 @@ internal static class StringPageSelfTest
         };
         const double minDistance = 3;
         Expect(failures, NoNailZone.Contains(support, shape, minDistance, -9.5, 0),
-            "a centre in the solid part of a shape, near its outline, must be in the zone");
+            "a center in the solid part of a shape, near its outline, must be in the zone");
         Expect(failures, !NoNailZone.Contains(support, shape, minDistance, -8, 0),
-            "a centre inside the hole of a shape must not be in the zone");
+            "a center inside the hole of a shape must not be in the zone");
         Expect(failures, NoNailZone.Contains(support, shape, minDistance, -8, 5),
-            "a centre beside the hole, in the solid part of a shape, must be in the zone");
+            "a center beside the hole, in the solid part of a shape, must be in the zone");
         var window = (Left: -10.0, Bottom: -10.0, Right: 10.0, Top: 10.0);
         IReadOnlyList<(double X, double Y, double Width, double Height)> cells =
             NoNailZone.Rectangles(support, shape, minDistance, 1, window);
@@ -320,7 +320,7 @@ internal static class StringPageSelfTest
         Expect(failures, shifted, "the nailing area of a fixed set must be its shape moved by the offset of the set, point by point");
     }
 
-    // The image rectangle is the image fitted in the support box, zoomed and centred at its pan (mm from the centre, y up): a square image
+    // The image rectangle is the image fitted in the support box, zoomed and centered at its pan (mm from the center, y up): a square image
     // at 100 % covers a square support, a wide image is fitted to the width, and an unknown canvas gives no rectangle.
     private static void CheckImageRectangle(List<string> failures)
     {
@@ -328,7 +328,7 @@ internal static class StringPageSelfTest
         Expect(failures, SameBounds(StringStage.ImageRectangleMm(fill, (10, 10), (200, 200)), -100, -100, 100, 100),
             "an image of the proportions of its support at 100 % must cover the support");
         Expect(failures, SameBounds(StringStage.ImageRectangleMm(fill, (100, 50), (200, 200)), -100, -50, 100, 50),
-            "a wide image at 100 % must be fitted to the width of the support and centred");
+            "a wide image at 100 % must be fitted to the width of the support and centered");
         var zoomed = new StringPlacement(50, new PlacementPoint(0.25, -0.5), new PlacementCrop(0, 0, 1, 1));
         Expect(failures, SameBounds(StringStage.ImageRectangleMm(zoomed, (100, 50), (200, 200)), -25, -50, 75, 0),
             "an image at 50 % must be half its fitted size, moved by its pan, with y up");
@@ -358,7 +358,7 @@ internal static class StringPageSelfTest
             "the Show strings check box must start checked and disabled, as no path is computed yet");
         Expect(failures, (string?)box.Content == "Show strings"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(box) == "Show strings",
-            "the Show strings check box must be labelled and named Show strings");
+            "the Show strings check box must be labeled and named Show strings");
         Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(box) == "string.show-strings-check",
             "the Show strings check box must have the id string.show-strings-check");
         Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetHelpText(box)
@@ -929,8 +929,8 @@ internal static class StringPageSelfTest
             "the anchored count must not group the digits of a large count");
     }
 
-    // The tip of a heart (the point lowest on the support picker) is drawn below the centre on the picker, in a layout thumbnail
-    // and on the String stage. The core is y up, so the tip has the least y. The stage draws y as centre - y * scale, so the
+    // The tip of a heart (the point lowest on the support picker) is drawn below the center on the picker, in a layout thumbnail
+    // and on the String stage. The core is y up, so the tip has the least y. The stage draws y as center - y * scale, so the
     // stage outline is the core outline, and the thumbnail draws the tip where the stage does.
     private static void CheckStageOrientation(List<string> failures)
     {
@@ -942,12 +942,12 @@ internal static class StringPageSelfTest
                 tip = i / 2;
         }
         double lowest = heart[2 * tip + 1];
-        Expect(failures, lowest < 0, "the tip of the heart must lie below the centre in the core (y up)");
+        Expect(failures, lowest < 0, "the tip of the heart must lie below the center in the core (y up)");
         Expect(failures, Near(LayoutDrawing.PolylinePoints(heart, 1, 0)[tip].Y, -lowest),
                "a layout thumbnail must draw the heart tip where the stage does");
         SupportOutlineMm stage = StringStage.StagePointsOf(heart);
         Expect(failures, Near(stage.Points[tip].Y, lowest), "the String stage outline must be the core outline");
-        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the String stage must draw the heart tip below the centre");
+        Expect(failures, Near(0 - stage.Points[tip].Y, -lowest), "the String stage must draw the heart tip below the center");
     }
 
     // The image pan is stored with y up, as the mm position of the image is: a pan down on the stage (positive pixels) is a

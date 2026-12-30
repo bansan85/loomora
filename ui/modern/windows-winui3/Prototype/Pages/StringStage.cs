@@ -198,7 +198,7 @@ internal static class StringStage
         return refs.ImageType == SolidShapesToken ? NoNailArea.SolidShapes : NoNailArea.None;
     }
 
-    // The areas of the rings of loomora_placement_solid_shapes, in mm from the centre of the box: the points, and the rings as the index
+    // The areas of the rings of loomora_placement_solid_shapes, in mm from the center of the box: the points, and the rings as the index
     // of their first point, their point count and their kind. Each ring is one area, so the zone cuts the areas with the even-odd rule and
     // a hole lies outside its shape. Null when a ring has fewer than three points, runs past the points, or has an unknown kind.
     internal static List<SupportOutlineMm>? RingAreasOf(List<(double X, double Y)> points, List<(long First, long Count, int Kind)> rings)
@@ -215,7 +215,7 @@ internal static class StringStage
         return areas;
     }
 
-    // The solid shapes of a gray raster as the areas of the no-nail zone, in mm from the centre of the box (y up). The core
+    // The solid shapes of a gray raster as the areas of the no-nail zone, in mm from the center of the box (y up). The core
     // traces the whole raster on each call: the first call measures the shapes, the second fills buffers of the measured sizes.
     // Null when the core refuses the raster or fails. Call it off the UI thread.
     internal static unsafe List<SupportOutlineMm>? SolidAreasOf(PlacementGray gray, double widthMm, double heightMm)
@@ -250,8 +250,8 @@ internal static class StringStage
         return flat == null ? null : NoNailZone.Moved(StagePointsOf(flat), offset);
     }
 
-    // The photograph area of a String as the stage places it, in mm from the centre of the support (y up): the image fitted in the
-    // support box, zoomed by the placement, centred at its pan (a fraction of the shown size) and cut to its crop (fractions of the
+    // The photograph area of a String as the stage places it, in mm from the center of the support (y up): the image fitted in the
+    // support box, zoomed by the placement, centered at its pan (a fraction of the shown size) and cut to its crop (fractions of the
     // shown image, from its top left corner). The crop part outside the image gives no nail, so it is left out. Null when the canvas or
     // the support has no size, or when the crop holds no part of the image.
     internal static SupportOutlineMm? ImageRectangleMm(StringPlacement placement, (int Width, int Height) canvas,
@@ -317,7 +317,7 @@ internal static class StringStage
         return CoverGrayOf(ImagesPage.PlacementGrayOf(target, maxSide), width, height);
     }
 
-    // The gray of a target cut to the proportions of its support box, centred, as the core cuts a job target (frame_window). The run
+    // The gray of a target cut to the proportions of its support box, centered, as the core cuts a job target (frame_window). The run
     // maps the gray onto the box, so a gray of other proportions would be stretched. A box with no size keeps the gray.
     internal static PlacementGray CoverGrayOf(PlacementGray gray, double widthMm, double heightMm)
     {
@@ -347,7 +347,7 @@ internal static class StringStage
         return new PlacementRequest(json, width, height, frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), gray);
     }
 
-    // The nails of a run as the stage draws them: each keeps its id, its centre in mm (y up) and its diameter.
+    // The nails of a run as the stage draws them: each keeps its id, its center in mm (y up) and its diameter.
     internal static List<LayoutNailMm> LayoutNailsOf(IReadOnlyList<Native.LoomoraNail> nails)
     {
         var list = new List<LayoutNailMm>(nails.Count);
@@ -357,7 +357,7 @@ internal static class StringStage
     }
 
     // Draws the anchored nails of a run with the support outline, in one call as the fixed nails are. The run places them from the
-    // centre of the support, so the offset of the stage is zero.
+    // center of the support, so the offset of the stage is zero.
     internal static void DrawAnchoredNails(JobStage stage, FrameInfo frame, IReadOnlyList<LayoutNailMm> nails)
     {
         stage.SetLayoutShapes(StageOutlineOf(frame), nails, frame.Id);

@@ -28,15 +28,15 @@ internal enum NailFileFormat
 }
 
 // The choices of the template on the page: A3 paper (false: A4), the overlap of two tiles and the print margin, in
-// millimetres (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
+// millimeters (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
 internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double MarginMm);
 
 // The nails a template or a nail file is made from: the nails of a result on a 2D support (Result), or those of the fixed
 // nail set chosen on the page (Result is null then). Layout is the fixed nail set whose frame gives the bounding box in
-// millimetres (the template is centred on it).
+// millimeters (the template is centered on it).
 internal sealed record NailSource(uint? Result, uint Layout, double WidthMm, double HeightMm);
 
-// The nail plan of a nailing area: its nails in millimetres, one label entry per nail (null for a nail without one), the shape JSON
+// The nail plan of a nailing area: its nails in millimeters, one label entry per nail (null for a nail without one), the shape JSON
 // of the nailing area and its name.
 internal sealed record NailingAreaPlan(IReadOnlyList<Prototype.LayoutNailMm> Nails, IReadOnlyList<string?> Labels,
                                 string ShapeJson, string NailingAreaName);
@@ -163,15 +163,15 @@ internal static class NailExports
 }
 
 // The exports of the Nail positioning page, as operations of the session: refused like the project export when the
-// project cannot be exported now, run on a worker thread, cancelled through the session operation (Cancel of the progress
-// dialog), and a failed or cancelled one leaves no file behind.
+// project cannot be exported now, run on a worker thread, canceled through the session operation (Cancel of the progress
+// dialog), and a failed or canceled one leaves no file behind.
 internal sealed partial class ProjectSession
 {
     private const string NailNotWritten =
         "No file was written: the project is unchanged and a file already at that place was left intact.";
 
     // The PDF template of the layout of `source` (loomora_export_nail_template), written to `path`. `progress` is called
-    // after each page; the operation can be cancelled (CancelOperation or `cancel`).
+    // after each page; the operation can be canceled (CancelOperation or `cancel`).
     public async Task<SessionResult> ExportTemplateAsync(string path, NailSource source, TemplateSettings settings,
                                                          Action<ulong, ulong>? progress = null,
                                                          CancellationToken cancel = default)
@@ -201,7 +201,7 @@ internal sealed partial class ProjectSession
     }
 
     // One nail file of the layout of `source` in `format` (loomora_nails_export), written to `path`. The feed rate is
-    // the G-code feed in millimetres per minute; the other formats ignore it.
+    // the G-code feed in millimeters per minute; the other formats ignore it.
     public async Task<SessionResult> ExportNailFileAsync(string path, NailSource source, NailFileFormat format,
                                                          double feedMmMin, CancellationToken cancel = default)
     {
@@ -230,7 +230,7 @@ internal sealed partial class ProjectSession
 
     // The nail plan of a layout, written to `path` at actual size: the nails of the layout, their labels (one entry per nail,
     // null for none), the outline of its nailing area and its name (`plan`). The paper, the margin and the overlap come from `settings`.
-    // Refused like the other nail exports of `source`, and cancelled through `cancel` like them.
+    // Refused like the other nail exports of `source`, and canceled through `cancel` like them.
     public async Task<SessionResult> ExportNailingAreaPlanAsync(string path, NailSource source, NailingAreaPlan plan, TemplateSettings settings,
                                                          CancellationToken cancel = default)
     {
@@ -397,7 +397,7 @@ internal static unsafe class NailBackend
         {
             return Publish(partial, path, Native.ErrIo);
         }
-        return Publish(partial, path, writeFailed && code == Native.ErrCancelled ? Native.ErrIo : code);
+        return Publish(partial, path, writeFailed && code == Native.ErrCanceled ? Native.ErrIo : code);
     }
 
     // The nail plan of a nailing area (loomora_export_nail_template with the outline of the nailing area), streamed into a partial file that
@@ -456,7 +456,7 @@ internal static unsafe class NailBackend
         if (set.Count == 0)
             return Native.ErrInvalidItem;
         if (cancel.IsCancellationRequested)
-            return Native.ErrCancelled;
+            return Native.ErrCanceled;
         nint[]? labels = ReadLabels(set);
         if (labels == null)
             return Native.ErrInternal;

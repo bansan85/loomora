@@ -14,7 +14,7 @@ A guide for the owner to check the feature end to end. Nothing here is run by th
 1. Core tests for the export: `python tools/verify.py --changed`, or the Catch2 test cases tagged `[exports]` in `core/tests`.
 2. UI scenario `nails-nailing-area-plan-pdf`: run with the Windows UI runner on the scenario file in `tests/ui/scenarios/`.
 
-Expected: all tests pass. The scenario checks the disabled states, the file written, and the cancelled export.
+Expected: all tests pass. The scenario checks the disabled states, the file written, and the canceled export.
 
 ## Manual check
 
@@ -28,7 +28,7 @@ Expected: all tests pass. The scenario checks the disabled states, the file writ
 
 Expected:
 
-- The outline is a rectangle of 200 by 150 mm, and the crosshair is at its centre.
+- The outline is a rectangle of 200 by 150 mm, and the crosshair is at its center.
 - Each nail is a circle with its number, numbered from its identifier (no label on a fresh composition).
 - The sheets overlap by 10 mm and have a 5 mm margin.
 - Printing at 100 % without fit-to-page gives a rectangle of 200 by 150 mm (measure with a ruler, within 0.5 mm).
@@ -43,4 +43,4 @@ Expected:
 
 ## Positioning template
 
-Open the Positioning page on a result. Export the template. The sheets show the nail numbers and the crosshair at the centre of the frame.
+Open the Positioning page on a result. Export the template. The sheets show the nail numbers and the crosshair at the center of the frame.

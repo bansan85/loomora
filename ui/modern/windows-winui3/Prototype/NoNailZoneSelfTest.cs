@@ -17,7 +17,7 @@ internal static class NoNailZoneSelfTest
     // The minimum distance of the checks, in mm.
     private const double MinDistance = 2;
 
-    // A 10 mm square support centred on the origin, and a nailing area that covers all of it.
+    // A 10 mm square support centered on the origin, and a nailing area that covers all of it.
     private static readonly SupportOutlineMm Support = new(new[] { (-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0) });
     private static readonly SupportOutlineMm Covering = new(new[] { (-10.0, -10.0), (10.0, -10.0), (10.0, 10.0), (-10.0, 10.0) });
 
@@ -61,7 +61,7 @@ internal static class NoNailZoneSelfTest
             "a crop outside the image must give no photograph area");
     }
 
-    // The photograph area of a 100 mm image on a 100 mm support at 100 %, centred, with the crop given.
+    // The photograph area of a 100 mm image on a 100 mm support at 100 %, centered, with the crop given.
     private static SupportOutlineMm? PhotographAreaOf(PlacementCrop crop) =>
         StringStage.ImageRectangleMm(new StringPlacement(100, new PlacementPoint(0, 0), crop), (100, 100), (100, 100));
 
@@ -153,7 +153,7 @@ internal static class NoNailZoneSelfTest
         Expect(failures, !NoNailZone.Contains(Support, RightHalf, MinDistance, -4, 0),
             "a point outside the nailing area must not be in the zone");
 
-    // The band of 2 mm inside a 10 mm square is 100 - 6 * 6 = 64 mm2. The cells of 1 mm count when their centres are in the zone.
+    // The band of 2 mm inside a 10 mm square is 100 - 6 * 6 = 64 mm2. The cells of 1 mm count when their centers are in the zone.
     private static void CheckBandArea(List<string> failures)
     {
         double area = 0;
@@ -175,16 +175,16 @@ internal static class NoNailZoneSelfTest
         Expect(failures, NoNailZone.Rectangles(Support, Covering, 0, 1, Everywhere).Count == 0 && !NoNailZone.Contains(Support, Covering, 0, -4, 0),
             "a minimum distance of zero must give no zone");
 
-    // A window of 5 mm by 10 mm at the left of the square keeps the cells whose centres lie in it: 32 of them are in the zone.
+    // A window of 5 mm by 10 mm at the left of the square keeps the cells whose centers lie in it: 32 of them are in the zone.
     private static void CheckWindow(List<string> failures)
     {
         double area = 0;
         foreach (var rectangle in NoNailZone.Rectangles(Support, Covering, MinDistance, 1, (-5, -5, 0, 5)))
             area += rectangle.Width * rectangle.Height;
-        Expect(failures, Math.Abs(area - 32) < 1e-9, "a window must keep the cells whose centres lie in it");
+        Expect(failures, Math.Abs(area - 32) < 1e-9, "a window must keep the cells whose centers lie in it");
     }
 
-    // An irregular outline on whole millimetres, and a nailing area that covers its box. No cell centre (x.5) lies on an edge, so
+    // An irregular outline on whole millimeters, and a nailing area that covers its box. No cell center (x.5) lies on an edge, so
     // the checks have no tie at the boundary.
     private static readonly SupportOutlineMm Irregular = new(new[]
     {
@@ -192,8 +192,8 @@ internal static class NoNailZoneSelfTest
     });
     private static readonly SupportOutlineMm Broad = new(new[] { (-12.0, -10.0), (12.0, -10.0), (12.0, 10.0), (-12.0, 10.0) });
 
-    // The rectangles cover exactly the cells whose centres the per-cell rule (Contains) puts in the zone. The windows are on whole
-    // millimetres: the whole box, the middle, and a window that crosses the outline. The minimum distance of 25 mm reaches every
+    // The rectangles cover exactly the cells whose centers the per-cell rule (Contains) puts in the zone. The windows are on whole
+    // millimeters: the whole box, the middle, and a window that crosses the outline. The minimum distance of 25 mm reaches every
     // edge, as a high zoom does.
     private static void CheckCellsFollowContains(List<string> failures)
     {

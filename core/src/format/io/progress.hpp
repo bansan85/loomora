@@ -1,6 +1,6 @@
 // Progress reporting through a loomora_progress_fn: called about every limits().progress_interval_bytes
 // (4 MiB by default) processed. A non-zero return from the callback ends the operation with
-// FormatError(LOOMORA_ERR_CANCELLED). Used by the reader, the validator and the writer.
+// FormatError(LOOMORA_ERR_CANCELED). Used by the reader, the validator and the writer.
 #ifndef LOOMORA_FORMAT_IO_PROGRESS_HPP
 #define LOOMORA_FORMAT_IO_PROGRESS_HPP
 
@@ -20,7 +20,7 @@ class Progress {
         : callback_(callback), user_(user), total_(total), done_(0), reported_(0) {}
 
     // Adds `bytes` processed; calls the callback when the interval since the last call is reached.
-    // Throws FormatError(LOOMORA_ERR_CANCELLED) when the callback asks to stop.
+    // Throws FormatError(LOOMORA_ERR_CANCELED) when the callback asks to stop.
     void advance(std::uint64_t bytes) {
         done_ += bytes;
         if (callback_ != nullptr && done_ - reported_ >= limits().progress_interval_bytes)
@@ -39,7 +39,7 @@ class Progress {
     void report() {
         reported_ = done_;
         if (callback_(user_, done_, total_) != 0)
-            throw FormatError(LOOMORA_ERR_CANCELLED, "operation cancelled by the caller");
+            throw FormatError(LOOMORA_ERR_CANCELED, "operation canceled by the caller");
     }
 
     loomora_progress_fn callback_;

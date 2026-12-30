@@ -1,4 +1,4 @@
-// Colour swatches of the prototype: the real colour of a spool, drawn as a brush.
+// Color swatches of the prototype: the real color of a spool, drawn as a brush.
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype;

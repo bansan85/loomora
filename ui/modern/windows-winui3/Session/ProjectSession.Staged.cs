@@ -134,7 +134,7 @@ internal sealed partial class ProjectSession
     }
 
     // Checks the text of compute.json against the items of the editor (loomora_jobs_validate) without
-    // staging anything. On success Normalised is the text to store; on a refusal Message names the field.
+    // staging anything. On success Normalized is the text to store; on a refusal Message names the field.
     public async Task<JobsCheck> CheckJobsAsync(string json)
     {
         SessionResult ensured = await EnsureEditorAsync();
@@ -145,7 +145,7 @@ internal sealed partial class ProjectSession
 }
 
 // The outcome of CheckJobsAsync.
-internal sealed record JobsCheck(bool Succeeded, byte[]? Normalised, string Message);
+internal sealed record JobsCheck(bool Succeeded, byte[]? Normalized, string Message);
 
 internal static unsafe class ExtensionBackend
 {

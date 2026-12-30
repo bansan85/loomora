@@ -27,7 +27,7 @@
 //   entry.crc          the CRC-32 of the data differs from the declared one
 //   entry.bomb         the ratio guard of FR-026 (LOOMORA_ERR_BOMB)
 // All the others are LOOMORA_ERR_CORRUPT. Cancellation through the Progress is
-// LOOMORA_ERR_CANCELLED, an allocation that fails LOOMORA_ERR_NO_MEMORY, a failed read
+// LOOMORA_ERR_CANCELED, an allocation that fails LOOMORA_ERR_NO_MEMORY, a failed read
 // LOOMORA_ERR_IO. Every allocation is sized from a value already checked against the archive size
 // (the content of an entry is never allocated from its declared size).
 #ifndef LOOMORA_FORMAT_ZIP_ZIP_READER_HPP

@@ -1,8 +1,8 @@
 // The checks of the Images page: the sub-tabs of the editor and the tab it opens on, the anchored fill list (the fill checks
 // read the core), the options group of a fill, the groups of the anchored nails (on a page built without a window), the range of
-// the maximum number of nails, the reset of the customisation, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
+// the maximum number of nails, the reset of the customization, the threshold of the image, the step and the rounding of the gamma, the notice of a fill reset on an image
 // type change, and the pure parts of the anchored nails preview (the luminance, the size cap, the frame of the image box and the
-// fit of the box on the stage), the nail colour, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
+// fit of the box on the stage), the nail color, the outline of the frame of the image, the reason that disables the Import button, the empty stage once the list is
 // shown, the hint under the Width (cm) field, the row of the Width (cm) label, its field and the height, the nails shown only on their own frame, and the anchored nail sets of an image (their default names, their owner, the
 // duplicate-name message, the note of a set that Strings use, and their controls). The defaults and the layout of the anchored
 // nails are checked too: the 10 mm minimum distance, the accent + button, the Fill placeholder, the width block under the stage,
@@ -49,7 +49,7 @@ internal static class ImagesPageSelfTest
         CheckAnchoredPreview(failures);
         CheckAnchoredNailsOneFrame(failures);
         CheckNailsOnOwnFrameChanges(failures);
-        CheckNailColour(failures);
+        CheckNailColor(failures);
         CheckImportBlockReason(failures);
         CheckStageImageOnList(failures);
         CheckAnchoredWidthHint(failures);
@@ -120,11 +120,11 @@ internal static class ImagesPageSelfTest
         Expect(failures, (string?)nails.Content == "Show nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(nails) == "Show nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(nails) == "images.anchored-show-nails-check",
-               "the Show nails check box must be labelled and named Show nails, with the id images.anchored-show-nails-check");
+               "the Show nails check box must be labeled and named Show nails, with the id images.anchored-show-nails-check");
         Expect(failures, (string?)enlarge.Content == "Enlarge nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(enlarge) == "Enlarge nails"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(enlarge) == "images.anchored-enlarge-nails-check",
-               "the Enlarge nails check box must be labelled and named Enlarge nails, with the id images.anchored-enlarge-nails-check");
+               "the Enlarge nails check box must be labeled and named Enlarge nails, with the id images.anchored-enlarge-nails-check");
         if (page.FindName("Workbench") is not Microsoft.UI.Xaml.Controls.Grid workbench
             || page.FindName("StageHost") is not Microsoft.UI.Xaml.Controls.Border host
             || page.FindName("WidthPanel") is not Microsoft.UI.Xaml.Controls.StackPanel width
@@ -180,7 +180,7 @@ internal static class ImagesPageSelfTest
         Expect(failures, page.FindName("WidthHintText") is Microsoft.UI.Xaml.Controls.TextBlock { Text: hint },
                "the Anchored nails tab must show, under the Width (cm) field, the hint that the width is indicative only");
         Expect(failures, page.FindName("WidthCmBox") is Microsoft.UI.Xaml.Controls.NumberBox width
-                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(width) == "Width of the image in centimetres",
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(width) == "Width of the image in centimeters",
                "the Width (cm) field must keep its automation name");
     }
 
@@ -201,13 +201,13 @@ internal static class ImagesPageSelfTest
 
     // The anchored nails preview. The luminance of a pixel is Rec. 601 over white for its alpha. A transparent pixel reads as white
     // (no solid). The image sent to the placement keeps at most 4096 px a side (nearest sampling). The box of the image is its width
-    // in mm and the height of the image as customised. The stage draws the box at the base scale of the support stage.
+    // in mm and the height of the image as customized. The stage draws the box at the base scale of the support stage.
     private static void CheckAnchoredPreview(List<string> failures)
     {
         Expect(failures, ImagesPage.LumaOf(255, 0, 0, 255) == 76, "a pure red opaque pixel must have the luminance 76");
         Expect(failures, ImagesPage.LumaOf(255, 255, 255, 255) == 255, "a white opaque pixel must have the luminance 255");
         Expect(failures, ImagesPage.LumaOf(0, 0, 0, 255) == 0, "a black opaque pixel must have the luminance 0");
-        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 0) == 255, "a transparent pixel must read as white whatever its colour");
+        Expect(failures, ImagesPage.LumaOf(255, 0, 0, 0) == 255, "a transparent pixel must read as white whatever its color");
         Expect(failures, ImagesPage.LumaOf(255, 0, 0, 128) == 165, "a half transparent red pixel must blend over white to 165");
 
         Expect(failures, ImagesPage.CapSize(300, 200, 4096) == (300, 200), "an image within the cap must keep its size");
@@ -304,24 +304,24 @@ internal static class ImagesPageSelfTest
                "with no frame, no nail must show");
     }
 
-    // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail colour
+    // The nails of the Images tab (the anchored preview dots and the fill icons, shared with the Supports page) take the nail color
     // of the Supports stage: the one constant DrawingStyle.NailColor, which JobStage gives its nails too.
-    private static void CheckNailColour(List<string> failures)
+    private static void CheckNailColor(List<string> failures)
     {
-        Expect(failures, SameColour(new ImageStage().NailFill, DrawingStyle.NailColor),
-               "the anchored preview dots must take the nail colour of the Supports stage");
+        Expect(failures, SameColor(new ImageStage().NailFill, DrawingStyle.NailColor),
+               "the anchored preview dots must take the nail color of the Supports stage");
         var fillIcon = new Microsoft.UI.Xaml.Controls.Canvas();
         PlacementIcons.Fill(fillIcon, 0);
-        Expect(failures, SameColour(fillIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
-               "the nails of an anchored fill icon must take the nail colour of the Supports stage");
+        Expect(failures, SameColor(fillIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of an anchored fill icon must take the nail color of the Supports stage");
         var fixedIcon = new Microsoft.UI.Xaml.Controls.Canvas();
         PlacementIcons.FixedSetFill(fixedIcon, 0);
-        Expect(failures, SameColour(fixedIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
-               "the nails of a fixed nail fill icon must take the nail colour of the Supports stage");
+        Expect(failures, SameColor(fixedIcon.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>().LastOrDefault()?.Fill, DrawingStyle.NailColor),
+               "the nails of a fixed nail fill icon must take the nail color of the Supports stage");
     }
 
-    // True when the brush is a solid brush of the colour `expected`, alpha included.
-    private static bool SameColour(Microsoft.UI.Xaml.Media.Brush? brush, Windows.UI.Color expected) =>
+    // True when the brush is a solid brush of the color `expected`, alpha included.
+    private static bool SameColor(Microsoft.UI.Xaml.Media.Brush? brush, Windows.UI.Color expected) =>
         brush is Microsoft.UI.Xaml.Media.SolidColorBrush solid && solid.Color.A == expected.A && solid.Color.R == expected.R
         && solid.Color.G == expected.G && solid.Color.B == expected.B;
 
@@ -342,7 +342,7 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.HeightCmOf(12, 4000, 3000) == 9, "the height must keep the pixel ratio of the image");
         Expect(failures, ImagesPage.HeightCmOf(10, 0, 32) is null, "an image with no pixel width must show no height");
         Expect(failures, ImagesPage.HeightCmOf(0, 16, 32) is null, "a refused width must show no height");
-        // The height is taken from the size of the image as customised: a 16 by 32 px image turned a quarter turn is 32 by 16 px,
+        // The height is taken from the size of the image as customized: a 16 by 32 px image turned a quarter turn is 32 by 16 px,
         // so it is 5 cm high at 10 cm wide, not 20 cm.
         Expect(failures, ImagesPage.HeightCmOf(10, 32, 16) == 5,
             "an image of 16 by 32 px turned a quarter turn (32 by 16 px) must be 5 cm high at 10 cm wide");
@@ -351,7 +351,7 @@ internal static class ImagesPageSelfTest
     }
 
     // The image JSON writes the width of the image (width_cm) when it has one and omits it when it has none. A rename, a
-    // replacement or a colour change sends the current width, so the core keeps it.
+    // replacement or a color change sends the current width, so the core keeps it.
     private static void CheckImageJsonWidth(List<string> failures)
     {
         System.Text.Json.Nodes.JsonObject? withWidth = ParsedObject(ImagesPage.ImageJson("Logo", "bw", 32, 16, 12.5));
@@ -373,12 +373,12 @@ internal static class ImagesPageSelfTest
         Expect(failures, ImagesPage.ImportedName("C:\\a\\   .png") == "Image", "a blank file name must give the name Image");
     }
 
-    // The sub-tabs of the image editor are Source, Customisation and Anchored nails, in this order.
+    // The sub-tabs of the image editor are Source, Customization and Anchored nails, in this order.
     private static void CheckTabs(List<string> failures)
     {
         Expect(failures,
-               Enum.GetValues<ImagesPage.Tab>().SequenceEqual(new[] { ImagesPage.Tab.Source, ImagesPage.Tab.Customisation, ImagesPage.Tab.Anchored }),
-               "the sub-tabs of the image editor must be Source, Customisation and Anchored nails, in this order");
+               Enum.GetValues<ImagesPage.Tab>().SequenceEqual(new[] { ImagesPage.Tab.Source, ImagesPage.Tab.Customization, ImagesPage.Tab.Anchored }),
+               "the sub-tabs of the image editor must be Source, Customization and Anchored nails, in this order");
     }
 
     // The editor of an image opens on Source, a new one as a listed one.
@@ -662,7 +662,7 @@ internal static class ImagesPageSelfTest
     }
 
     // The threshold is off (null) while its check is off, whatever the slider shows. While the check is on, it is the slider
-    // value rounded to a whole number (Math.Round rounds a half to the even neighbour: 127.5 gives 128).
+    // value rounded to a whole number (Math.Round rounds a half to the even neighbor: 127.5 gives 128).
     private static void CheckThreshold(List<string> failures)
     {
         Expect(failures, ImagesPage.ThresholdOf(true, 128) == 128, "an enabled threshold at 128 must be 128");
@@ -683,7 +683,7 @@ internal static class ImagesPageSelfTest
                "the Gamma slider must move by 0.1 with the keyboard and snap to 0.1 steps");
     }
 
-    // The gamma that the Customisation stores has one decimal: a step of 0.1 can leave a binary rounding error (1.0000000000000002
+    // The gamma that the Customization stores has one decimal: a step of 0.1 can leave a binary rounding error (1.0000000000000002
     // becomes 1), and the rounding is half away from zero.
     private static void CheckGammaRounding(List<string> failures)
     {
@@ -789,9 +789,9 @@ internal static class ImagesPageSelfTest
                "the row must hold the Width (cm) label, then its field, then the height, in this order");
         Expect(failures, widthBox.Header == null,
                "the Width (cm) field must have no header above it, since its label sits on its row");
-        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(widthBox) == "Width of the image in centimetres"
+        Expect(failures, Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(widthBox) == "Width of the image in centimeters"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(widthBox) == "images.anchored-width-number"
-                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(height) == "Height of the image in centimetres"
+                         && Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(height) == "Height of the image in centimeters"
                          && Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(height) == "images.anchored-height-text",
                "the Width (cm) field and the height text must keep their automation names and ids");
     }

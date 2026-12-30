@@ -178,7 +178,7 @@ enum class Method { kBlue, kPoissonVariable, kPoissonConstant, kDartVariable, kD
 const Method kAllMethods[] = {Method::kBlue,          Method::kPoissonVariable, Method::kPoissonConstant,
                               Method::kDartVariable,  Method::kDartConstant,    Method::kVoronoi};
 
-// The frame of the tests: 10 by 5 mm, centred on the origin.
+// The frame of the tests: 10 by 5 mm, centered on the origin.
 const FrameBox kFrame = {10.0, 5.0};
 
 // A field of width by height cells, every rho equal to value.
@@ -381,7 +381,7 @@ TEST_CASE("an attempt that asks to stop cancels a density method", "[placement][
     const DensityField field = flat_field(16, 8, 1.0);
     for (Method method : kAllMethods) {
         const Run run_result = run(method, field, kFrame, 500, 20, 1, 0);
-        REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+        REQUIRE(run_result.result.end == DensityEnd::kCanceled);
         REQUIRE(run_result.nails.empty());
     }
 }
@@ -402,7 +402,7 @@ TEST_CASE("an attempt that asks to stop cancels the Voronoi method at once",
     // step.
     const DensityField field = flat_field(100, 100, 1.0);
     const Run run_result = run(Method::kVoronoi, field, kFrame, 100, 3000, 5, 1);
-    REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+    REQUIRE(run_result.result.end == DensityEnd::kCanceled);
     REQUIRE(run_result.nails.empty());
     REQUIRE(run_result.calls <= 3u);
 }
@@ -413,7 +413,7 @@ TEST_CASE("the Voronoi method calls attempt() once per cell of a Lloyd step",
     // the step) asks to stop, so the method stops inside its first Lloyd step (research R10).
     const DensityField field = flat_field(100, 100, 1.0);
     const Run run_result = run(Method::kVoronoi, field, kFrame, 100, 3000, 5, 999);
-    REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+    REQUIRE(run_result.result.end == DensityEnd::kCanceled);
     REQUIRE(run_result.calls == 1000u);
 }
 
@@ -426,7 +426,7 @@ using loomora::placement::ContourNailingAreaResult;
 using loomora::placement::ContourPlacement;
 using loomora::placement::Point;
 
-// A closed square of the given side in millimetres, centred on (cx, cy).
+// A closed square of the given side in millimeters, centered on (cx, cy).
 std::vector<Point> square_mm(double cx, double cy, double side) {
     const double h = side / 2.0;
     const Point corners[] = {{cx - h, cy - h}, {cx + h, cy - h}, {cx + h, cy + h}, {cx - h, cy + h}};
@@ -485,7 +485,7 @@ TEST_CASE("the count above floor(L / d_min) is dropped, not placed", "[placement
     const ContourPlacement placement = place_contours(field, 2000, 20, one, 0.0, 0.0, 8);
     REQUIRE(placement.contours[0].share == 20);
     REQUIRE(placement.contours[0].placed <= 8);
-    REQUIRE(placement.contours[0].end != DensityEnd::kCancelled);
+    REQUIRE(placement.contours[0].end != DensityEnd::kCanceled);
 }
 
 TEST_CASE("no two contour nails of a run are closer than d_min", "[placement][density]") {
