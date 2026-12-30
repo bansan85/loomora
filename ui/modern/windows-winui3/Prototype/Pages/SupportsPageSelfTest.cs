@@ -5,7 +5,8 @@
 // shapes and the default specs of a nailing area, and the stage orientation are checked here too. The editor stores its
 // changes in order (SerialWork), a new support starts on the defaults of its tile, and Enter is the key that commits a value.
 // The view options of Fixed nails (the check boxes of the stage) are checked too. The page listens to the session only while
-// it is loaded.
+// it is loaded. The nail sets of a support on its list thumbnail (the dots of one set, the badge of two or more sets) and the
+// placement of their dots are checked too.
 // Called by Settings.SelfTest. Each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
@@ -78,6 +79,68 @@ internal static class SupportsPageSelfTest
         CheckColourCase(failures);
         CheckFixedSetNames(failures);
         CheckSessionListenerFollowsLoad(failures);
+        CheckNailSetMarks(failures);
+        CheckNailSetCount(failures);
+        CheckNailDotPlacement(failures);
+    }
+
+    // A support with no nail set shows no mark, one set shows its dots, and two or more sets show a badge with their count. The badge
+    // is black or white, whichever reads on the fill, and its text is the other one.
+    private static void CheckNailSetMarks(List<string> failures)
+    {
+        SupportItem none = ListRow(0);
+        SupportItem one = ListRow(1);
+        SupportItem two = ListRow(2);
+        SupportItem five = ListRow(5);
+        Expect(failures, none.DotsVisibility == Visibility.Collapsed && none.BadgeVisibility == Visibility.Collapsed,
+            "a support with no nail set must show neither dots nor a badge");
+        Expect(failures, one.DotsVisibility == Visibility.Visible && one.BadgeVisibility == Visibility.Collapsed,
+            "a support with one nail set must show its dots and no badge");
+        Expect(failures, two.DotsVisibility == Visibility.Collapsed && two.BadgeVisibility == Visibility.Visible && two.BadgeText == "2",
+            "a support with two nail sets must show a badge with the count 2 and no dots");
+        Expect(failures, five.BadgeVisibility == Visibility.Visible && five.BadgeText == "5",
+            "a support with five nail sets must show a badge with the count 5");
+        Expect(failures, SameRgb(((Microsoft.UI.Xaml.Media.SolidColorBrush)two.BadgeFill).Color, Microsoft.UI.Colors.Black)
+            && SameRgb(((Microsoft.UI.Xaml.Media.SolidColorBrush)two.BadgeForeground).Color, Microsoft.UI.Colors.White),
+            "on a white support the badge must be black, with white text");
+    }
+
+    // A 2D support as the list shows it, with a number of nail sets and no outline: only its marks are read.
+    private static SupportItem ListRow(int sets) =>
+        new SupportItem(1, "Support", false, new ShapeSpec("Circle", 200, 200, new ShapeDetails()), null,
+            Array.Empty<ZoneItem>(), "{}", "#ffffff", Array.Empty<double>())
+        { NailSets = new SupportNailSets(sets) };
+
+    // A support counts the 2D layouts of its own frame as its nail sets. A layout of another frame, or a 3D one, is not counted.
+    private static void CheckNailSetCount(List<string> failures)
+    {
+        var layouts = new List<LayoutInfo>
+        {
+            new LayoutInfo(1, "Top", 7, false, 10, "{}"),
+            new LayoutInfo(2, "Bottom", 7, false, 3, "{}"),
+            new LayoutInfo(3, "Other", 8, false, 3, "{}"),
+            new LayoutInfo(4, "Model", 7, true, 3, "{}"),
+        };
+        Expect(failures, SupportStore.NailSetsOf(7, layouts) == 2,
+            "a support must count the 2D layouts of its own frame as its nail sets");
+        Expect(failures, SupportStore.NailSetsOf(9, layouts) == 0,
+            "a support with no layout must count no nail set");
+    }
+
+    // The dots of a set are placed as the outline is in the list thumbnail: a nail at the centre of the support lies at the centre of the
+    // 48 px square, and a nail on the outline lies where the outline draws that point.
+    private static void CheckNailDotPlacement(List<string> failures)
+    {
+        double[] rectangle = { -100, -50, 100, -50, 100, 50, -100, 50 };
+        List<Point>? dots = SupportPoints.FitNails(rectangle, new[] { (0.0, 0.0), (100.0, 50.0) }, 48);
+        Microsoft.UI.Xaml.Media.PointCollection outline = SupportPoints.Fit(rectangle, 48)!;
+        Expect(failures, dots != null && dots.Count == 2, "every nail of a set must get a dot position");
+        Expect(failures, dots != null && NearExact(dots[0].X, 24) && NearExact(dots[0].Y, 24),
+            "a nail at the centre of the support must lie at the centre of the 48 px square");
+        Expect(failures, dots != null && NearExact(dots[1].X, outline[2].X) && NearExact(dots[1].Y, outline[2].Y),
+            "a nail on the outline must lie where the outline draws its point");
+        Expect(failures, SupportPoints.FitNails(new double[] { 0, 0, 0, 0 }, new[] { (0.0, 0.0) }, 48) == null,
+            "a support with no extent must get no dot position");
     }
 
     // A new fixed nail set takes its description, numbered from 2 while a set of the support holds that name.

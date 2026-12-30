@@ -8,7 +8,8 @@
 
     <Page.Resources>
         <!-- The outline of a support is solid, filled with the colour of the support. Its stroke and its thickness are the support
-             outline of DrawingStyle, through SupportItem (OutlineStroke, OutlineThickness): the same drawing as the editor's preview. -->
+             outline of DrawingStyle, through SupportItem (OutlineStroke, OutlineThickness): the same drawing as the editor's preview.
+             A 2D support adds its nail sets: the dots of one set, or a badge with the count of two or more (SupportItem.NailSets). -->
         <DataTemplate x:Key="SupportItemTemplate">
             <Grid Style="{StaticResource ListRow}">
                 <Grid.ColumnDefinitions>
@@ -16,14 +17,25 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Canvas Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}">
-                    <!-- The box of the thumbnail: a geometry of its own, never shared between elements. -->
-                    <Canvas.Clip>
-                        <RectangleGeometry Rect="0,0,48,48" />
-                    </Canvas.Clip>
-                    <Polygon Points="{Binding Outline}" Fill="{Binding OutlineFill}" Stroke="{Binding OutlineStroke}"
-                             StrokeThickness="{Binding OutlineThickness}" />
-                </Canvas>
+                <Grid Width="{StaticResource ListThumbnailSize}" Height="{StaticResource ListThumbnailSize}">
+                    <Canvas>
+                        <!-- The box of the thumbnail: a geometry of its own, never shared between elements. -->
+                        <Canvas.Clip>
+                            <RectangleGeometry Rect="0,0,48,48" />
+                        </Canvas.Clip>
+                        <Polygon Points="{Binding Outline}" Fill="{Binding OutlineFill}" Stroke="{Binding OutlineStroke}"
+                                 StrokeThickness="{Binding OutlineThickness}" />
+                        <!-- The nails of the one set, read after the list is filled (SupportItem.NailSets.Dots). -->
+                        <Path Data="{Binding NailSets.Dots}" Fill="{Binding DotFill}" Visibility="{Binding DotsVisibility}" />
+                    </Canvas>
+                    <!-- The count of two or more sets, centred on the thumbnail. Raw view: a screen reader reads the row name instead. -->
+                    <Border HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="4" Padding="4,0"
+                            Background="{Binding BadgeFill}" Visibility="{Binding BadgeVisibility}">
+                        <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeForeground}"
+                                   Style="{ThemeResource CaptionTextBlockStyle}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </Border>
+                </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Visibility="{Binding SummaryVisibility}" Style="{StaticResource Hint}" />

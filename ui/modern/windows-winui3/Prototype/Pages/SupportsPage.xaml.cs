@@ -219,9 +219,13 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
             RefreshFixedNails();
     }
 
+    // Counts the reloads of the list. A nail read that started for an earlier list is dropped when it ends (ReadSingleSetDotsAsync).
+    private int _reloadTicket;
+
     private void Reload()
     {
-        IReadOnlyList<SupportItem> rows = SupportStore.Read(Session);
+        IReadOnlyList<LayoutInfo> sets = ReadLayouts();
+        IReadOnlyList<SupportItem> rows = WithNailSets(SupportStore.Read(Session), sets);
         _reloading = true;
         try
         {
@@ -232,6 +236,59 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         finally
         {
             _reloading = false;
+        }
+        int ticket = ++_reloadTicket;
+        _ = ReadSingleSetDotsAsync(rows, sets, ticket);
+    }
+
+    // The layouts of the project, which are its nail sets, with their frames. Read on the UI thread, as the editor they may come from
+    // is held there. Empty without a project.
+    private static IReadOnlyList<LayoutInfo> ReadLayouts()
+    {
+        if (!Session.HasProject)
+            return Array.Empty<LayoutInfo>();
+        var store = new LayoutStore(Session);
+        return store.Layouts(store.Frames());
+    }
+
+    // The rows with the count of their nail sets (SupportStore.NailSetsOf).
+    private static IReadOnlyList<SupportItem> WithNailSets(IReadOnlyList<SupportItem> rows, IReadOnlyList<LayoutInfo> sets) =>
+        rows.Select(row => row with { NailSets = new SupportNailSets(SupportStore.NailSetsOf(row.Id, sets)) }).ToList();
+
+    // Draws the nails of each 2D support with a single set on its thumbnail. The nails are read off the UI thread (LayoutDrawing.SampleAsync)
+    // and placed as the outline is (SupportPoints.FitNails). A read that ends after another reload is dropped: its rows are not shown.
+    private async Task ReadSingleSetDotsAsync(IReadOnlyList<SupportItem> rows, IReadOnlyList<LayoutInfo> sets, int ticket)
+    {
+        var store = new LayoutStore(Session);
+        foreach (SupportItem support in rows.Where(item => item.NailSets.Count == 1))
+        {
+            LayoutInfo layout = sets.First(item => item.Frame == support.Id && !item.Is3D);
+            List<(double X, double Y)>? nails = await SampleSetAsync(store, layout, support.Name);
+            if (ticket != _reloadTicket)
+                return;
+            if (nails == null)
+                continue;
+            var points = SupportPoints.FitNails(support.StoredOutline, nails, SupportItem.ThumbnailSide);
+            if (points != null)
+                support.NailSets.Dots = LayoutDrawing.DotsAt(points, SupportItem.NailDotRadius);
+        }
+    }
+
+    // The nails of a fixed nail set, or null when they cannot be read: the reason is logged, and the row keeps its outline.
+    private async Task<List<(double X, double Y)>?> SampleSetAsync(LayoutStore store, LayoutInfo layout, string support)
+    {
+        string which = "fixed nail set " + layout.Name + " of support " + support;
+        try
+        {
+            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(store, Session, layout);
+            if (nails == null)
+                Console.Error.WriteLine("loomora: the nails of " + which + " could not be read.");
+            return nails;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("loomora: reading the nails of " + which + " failed: " + ex);
+            return null;
         }
     }
 

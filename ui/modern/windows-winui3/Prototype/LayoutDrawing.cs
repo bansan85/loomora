@@ -116,14 +116,18 @@ internal static class LayoutDrawing
     {
         double scale = Scale(frame, size);
         double centre = size / 2 + margin;
-        var group = new GeometryGroup();
+        var points = new List<Point>();
         foreach ((double x, double y) in nails)
-            group.Children.Add(new EllipseGeometry
-            {
-                Center = new Point(StageMapping.PixelX(centre, x, scale), StageMapping.PixelY(centre, y, scale)),
-                RadiusX = radius,
-                RadiusY = radius,
-            });
+            points.Add(new Point(StageMapping.PixelX(centre, x, scale), StageMapping.PixelY(centre, y, scale)));
+        return DotsAt(points, radius);
+    }
+
+    // A dot of `radius` px centred on each point, as one geometry.
+    internal static Geometry DotsAt(IEnumerable<Point> centres, double radius)
+    {
+        var group = new GeometryGroup();
+        foreach (Point centre in centres)
+            group.Children.Add(new EllipseGeometry { Center = centre, RadiusX = radius, RadiusY = radius });
         return group;
     }
 
