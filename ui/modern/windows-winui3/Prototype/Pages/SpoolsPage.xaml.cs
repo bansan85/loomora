@@ -128,9 +128,27 @@ public sealed partial class SpoolsPage : Page, IEditorTab, ISubWindowTab
         RegisterFields();
         Notice.WireAll(this);
         SpoolList.ItemsSource = _items;
-        ProjectState.Changed += ProjectState_Changed;
+        Loaded += SpoolsPage_Loaded;
+        Unloaded += SpoolsPage_Unloaded;
         ShowList();
         RefreshAll();
+    }
+
+    // True between Loaded and Unloaded. The page listens to the project only then: a page that is not shown is not refreshed.
+    internal bool IsListeningToProject { get; private set; }
+
+    internal void SpoolsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        ProjectState.Changed += ProjectState_Changed;
+        IsListeningToProject = true;
+    }
+
+    // Stops the listener at once, so a change of the project after the page is left does not refresh it.
+    internal void SpoolsPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        IsListeningToProject = false;
     }
 
     // Each time the tab is opened, the highlighted layer of the introduction image blinks.

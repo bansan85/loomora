@@ -104,13 +104,33 @@ public sealed partial class PositioningPage : Page
         OverlapBox.TextChanged += (sender, e) => SetTemplate(template => template with { OverlapMm = ParseNumber(OverlapBox.Text) });
         NailFeedBox.TextChanged += (sender, e) => SetNailFile(nailFile => nailFile with { FeedRate = ParseNumber(NailFeedBox.Text) });
         PlanPaperBox.SelectionChanged += (sender, e) => SetPlanPaper();
-        ProjectState.Changed += (sender, e) =>
-        {
-            ApplyState();
-            ReloadExport();
-        };
+        Loaded += PositioningPage_Loaded;
+        Unloaded += PositioningPage_Unloaded;
         ReloadExport();
         ShowOnly(OverviewPanel);
+    }
+
+    // True between Loaded and Unloaded. The page listens to the project only then: a page that is not shown is not reloaded.
+    internal bool IsListeningToProject { get; private set; }
+
+    internal void PositioningPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        ProjectState.Changed += ProjectState_Changed;
+        IsListeningToProject = true;
+    }
+
+    // Stops the listener at once, so a change of the project after the page is left does not reload it.
+    internal void PositioningPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        IsListeningToProject = false;
+    }
+
+    private void ProjectState_Changed(object? sender, EventArgs e)
+    {
+        ApplyState();
+        ReloadExport();
     }
 
     private void OpenTemplate_Click(object sender, RoutedEventArgs e)

@@ -60,9 +60,27 @@ public sealed partial class PathExportPage : Page
         MachineFileRadios.SelectionChanged += (sender, e) => UpdateFeedRate();
         SafetyMarginBox.ValueChanged += (sender, e) => SetSafetyMargin();
         FeedRateBox.ValueChanged += (sender, e) => SetFeedRate();
-        ProjectState.Changed += ProjectState_Changed;
+        Loaded += PathExportPage_Loaded;
+        Unloaded += PathExportPage_Unloaded;
         UpdateFeedRate();
         ReloadExport();
+    }
+
+    // True between Loaded and Unloaded. The page listens to the project only then: a page that is not shown is not reloaded.
+    internal bool IsListeningToProject { get; private set; }
+
+    internal void PathExportPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        ProjectState.Changed += ProjectState_Changed;
+        IsListeningToProject = true;
+    }
+
+    // Stops the listener at once, so a change of the project after the page is left does not reload it.
+    internal void PathExportPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        ProjectState.Changed -= ProjectState_Changed;
+        IsListeningToProject = false;
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => ReloadExport();

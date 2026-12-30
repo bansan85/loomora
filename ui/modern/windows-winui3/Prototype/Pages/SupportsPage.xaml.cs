@@ -131,7 +131,6 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
         _zoneGate.Add(ZoneXBox, ZoneXFrame, ZoneXRule.Problem, ZoneEditorShown);
         _zoneGate.Add(ZoneYBox, ZoneYFrame, ZoneYRule.Problem, ZoneEditorShown);
-        Session.Changed += Session_Changed;
         Loaded += SupportsPage_Loaded;
         Unloaded += SupportsPage_Unloaded;
         _projectKey = ProjectKey();
@@ -182,7 +181,8 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
 
     private void StartSessionRefresh()
     {
-        if (_sessionRefreshWaiting)
+        // A change queued before Unloaded runs after it: the refresh is not started then.
+        if (!IsListeningToSession || _sessionRefreshWaiting)
             return;
         _sessionRefreshWaiting = true;
         if (_sessionRefresh == null)
@@ -235,17 +235,28 @@ public sealed partial class SupportsPage : Page, IEditorTab, ISubWindowTab
         }
     }
 
+    // True between Loaded and Unloaded. The page listens to the session only then: a page that is not shown is not refreshed.
+    internal bool IsListeningToSession { get; private set; }
+
     // ShellWindow.ThemeChanged is static, so the page listens to it only while it is loaded. A change of theme rebuilds the rows,
     // whose outlines read the accent when they are bound, and redraws the open editor, whose preview keeps the brush it was given.
-    private void SupportsPage_Loaded(object sender, RoutedEventArgs e)
+    internal void SupportsPage_Loaded(object sender, RoutedEventArgs e)
     {
         _lifetime = new CancellationTokenSource();
         ShellWindow.ThemeChanged += ShellWindow_ThemeChanged;
+        Session.Changed -= Session_Changed;
+        Session.Changed += Session_Changed;
+        IsListeningToSession = true;
     }
 
-    private void SupportsPage_Unloaded(object sender, RoutedEventArgs e)
+    // Stops the session listener and the pending refresh: the refresh flag is cleared, so the next load starts a new one.
+    internal void SupportsPage_Unloaded(object sender, RoutedEventArgs e)
     {
         ShellWindow.ThemeChanged -= ShellWindow_ThemeChanged;
+        Session.Changed -= Session_Changed;
+        IsListeningToSession = false;
+        _sessionRefresh?.Stop();
+        _sessionRefreshWaiting = false;
         _lifetime.Cancel();
     }
 

@@ -316,6 +316,9 @@ internal sealed class Settings
             PlacementRunSelfTest.Run(failures);
             SpinStepSelfTest.Run(failures);
             SpoolsPageSelfTest.Run(failures);
+            PathExportPageSelfTest.Run(failures);
+            PositioningPageSelfTest.Run(failures);
+            WorkshopPageSelfTest.Run(failures);
             SupportsPageSelfTest.Run(failures);
             BusySelfTest.Run(failures);
             FileStampSelfTest.Run(failures);
